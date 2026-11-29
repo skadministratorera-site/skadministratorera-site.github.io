@@ -521,11 +521,13 @@ function tabNotify(){
   if(NT.state==='error'&&NT.err==='noauth')return connectCard(h);
   if(NT.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(NT.state==='nosql'?'Notifications are not installed yet. Run supabase-notifications.sql in the Supabase SQL Editor.':'Could not load. '+esc(NT.err))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="nt-refresh">Try again</button></div></div>';
   var dt=function(v){try{return new Date(v).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
-  return h+'<div class="ad-card"><h3>New update</h3><div class="nt-form"><label class="f">Title<input id="nt-t" maxlength="80" autocomplete="off" placeholder="For example: Points are live"></label>'+
+  return h+'<div class="ad-card"><h3>New notification</h3><div class="nt-form"><label class="f">Type<select id="nt-k"><option value="update">Normal website update</option><option value="important">Important notice (unmuted)</option></select></label>'+
+    '<label class="f">Target user (optional)<input id="nt-u" maxlength="120" autocomplete="off" placeholder="Email or user ID — leave empty for everyone"></label>'+
+    '<label class="f">Title<input id="nt-t" maxlength="80" autocomplete="off" placeholder="For example: Points are live"></label>'+
     '<label class="f">Message<textarea id="nt-b" maxlength="400" rows="3" placeholder="A short message (up to 400 characters)"></textarea></label>'+
     '<label class="f">Link (optional)<input id="nt-l" maxlength="200" autocomplete="off" placeholder="points, or https://..."></label>'+
-    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="nt-send">Send to everyone</button></div></div></div>'+
-    '<div class="ad-card"><h3>Sent updates</h3>'+(NT.list.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Update</th><th>Link</th><th>Sent</th><th></th></tr></thead><tbody>'+NT.list.map(function(n){return '<tr><td><b>'+esc(n.title)+'</b><span>'+esc(n.body||'')+'</span></td><td>'+esc(n.link||'-')+'</td><td>'+esc(dt(n.created_at))+'</td><td><button class="btn btn-ghost btn-sm" type="button" data-act="nt-del" data-id="'+n.id+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">Nothing sent yet.</p>')+'</div>';
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="nt-send">Send notification</button></div></div></div>'+
+    '<div class="ad-card"><h3>Sent notifications</h3>'+(NT.list.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Message</th><th>Type</th><th>Link</th><th>Sent</th><th></th></tr></thead><tbody>'+NT.list.map(function(n){return '<tr><td><b>'+esc(n.title)+'</b><span>'+esc(n.body||'')+'</span></td><td><em class="chip'+(n.kind==='important'||n.kind==='warn'?' warn':'')+'">'+esc(n.kind||'update')+'</em></td><td>'+esc(n.link||'-')+'</td><td>'+esc(dt(n.created_at))+'</td><td><button class="btn btn-ghost btn-sm" type="button" data-act="nt-del" data-id="'+n.id+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">Nothing sent yet.</p>')+'</div>';
 }
 function tabOrders(){
   var h='<div class="ad-head"><h1>Orders</h1><p class="ad-muted">Orders placed from the Buy now page. Mark them paid once you have checked the payment.</p></div>';
@@ -879,9 +881,9 @@ function onClick(e){
   if(a==='a-refresh'){loadAnalysis();return}
   if(a==='o-refresh'){loadOrders();return}
   if(a==='nt-refresh'){loadNotify();return}
-  if(a==='nt-send'){var tt=(document.getElementById('nt-t')||{}).value||'',bb=(document.getElementById('nt-b')||{}).value||'',ll=(document.getElementById('nt-l')||{}).value||'';
+  if(a==='nt-send'){var tt=(document.getElementById('nt-t')||{}).value||'',bb=(document.getElementById('nt-b')||{}).value||'',ll=(document.getElementById('nt-l')||{}).value||'',kk=(document.getElementById('nt-k')||{}).value||'update',uu=(document.getElementById('nt-u')||{}).value||'';
     if(!tt.trim()){flash('Write a title first.','err');return}
-    uApi('admin_notify_create',{p_title:tt.trim(),p_body:bb.trim(),p_link:ll.trim()}).then(function(){flash('Sent. Users see it in their bell.');loadNotify()},function(er){flash(/Bad link/.test(er.message||'')?'The link must be a page name like points, or start with https://':(er.message||'Failed.'),'err')});return}
+    uApi('admin_notify_create',{p_title:tt.trim(),p_body:bb.trim(),p_link:ll.trim(),p_kind:kk,p_target:uu.trim()}).then(function(){flash('Sent. Users see it in their bell.');loadNotify()},function(er){flash(/Bad link/.test(er.message||'')?'The link must be a page name like points, or start with https://':/No such user/.test(er.message||'')?'No user found with that email or ID.':(er.message||'Failed.'),'err')});return}
   if(a==='nt-del'){var nid=+t.dataset.id;ask('Delete this update for everyone?','Delete',true).then(function(ok){if(ok)uApi('admin_notify_delete',{p_id:nid}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
   if(a==='pt-refresh'){loadPoints();return}
   if(a==='pt-block'||a==='pt-blockbox'){var who=a==='pt-block'?t.dataset.who:(document.getElementById('pt-who')||{}).value,blk=t.dataset.b==='1';
