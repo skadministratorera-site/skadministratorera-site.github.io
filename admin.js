@@ -660,11 +660,14 @@ function tabOverview(){
 var PVFILE={home:'index.html',graphics:'graphics.html',video:'video.html',code:'code.html',about:'about.html'};
 var PVNAME=[['home','Home'],['graphics','Graphics'],['video','Video'],['code','Code'],['about','About']];
 var DEVW={desktop:1280,tablet:768,phone:390},stT=0,stWired=false;
-/* the live site is on another address, so the draft travels in the frame's name (the site reads it only when framed) */
+/* the live site is on another address, so the draft travels via verified postMessage to SITE's exact origin */
 function pvLoad(f,file){
-  var raw='';try{raw=localStorage.getItem(SK.DRAFT_KEY)||''}catch(e){}
-  /* a fresh frame each time, so the name is in place before the page inside it starts */
-  var n=document.createElement('iframe');n.id='st-frame';n.title='Your website';n.dataset.f=file;n.name=raw?'skdraft:'+raw:'';
+  var n=document.createElement('iframe');n.id='st-frame';n.title='Your website';n.dataset.f=file;
+  n.addEventListener('load',function(){
+    var target='*';try{target=new URL(SITE).origin}catch(e){return}
+    var send=function(tok){try{if(n.contentWindow)n.contentWindow.postMessage({type:'sk-preview-draft',draft:draft,token:tok||''},target)}catch(e){}};
+    if(window.skUser&&window.skUser.token)window.skUser.token().then(send,function(){send('')});else send('');
+  });
   if(f.parentNode)f.parentNode.replaceChild(n,f);
   n.src=SITE+file;fitFrame();
 }
