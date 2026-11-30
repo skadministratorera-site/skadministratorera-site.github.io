@@ -316,7 +316,7 @@ function forgotView(){
 
 
 /* ---------------- logged-in app ---------------- */
-var NAVI={"notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
+var NAVI={"notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
 
 /* ---------------- users (needs Supabase + supabase-admin.sql and supabase-owner.sql) ---------------- */
 var U={state:'idle',list:[],q:'',open:null,err:'',who:'all',st:'all',sort:'new'};
@@ -603,7 +603,7 @@ function fbMenu(btn,id){
     uApi('admin_set_feedback',{p_id:id,p_status:v}).then(function(){loadFeedback(true)},function(e){flash(e.message||'Failed.','err');renderApp()});
   });
 }
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
 var animT=0;
 /* fade the old view out, then draw the new one and let it fade in (about 0.8 s in total) */
 function smooth(fn){
@@ -627,7 +627,7 @@ function renderApp(){
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
     '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+
     TABS.map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
-  var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
+  var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
   app.innerHTML='<div class="ad-shell">'+h+'</div>';
   enhance(app);
   if(ui.tab==='security'&&ui.chgOpen&&!ui.setup){var host=$('#chg-host');if(host)setupForm(host,true)}
@@ -809,6 +809,54 @@ function tabPages(){
     SECTIONS.map(function(s){return tg('section',s[0],s[1],'#'+s[0],sc[s[0]]!==false)}).join('')+'</div></div>'+
    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="submit">Save</button></div></form>';
 }
+var APP_DEF={appName:'SK App',appSubtitle:'B&W Mobile Edition',maintenance:false,maintenanceMsg:'SK App is undergoing quick maintenance. Please check back shortly.',announcementOn:false,announcementTitle:'',announcementText:'',defaultCurrency:'PKR',minVersion:'1.0.0',supportEmail:'skillsknowledge.site@gmail.com',sections:{home:true,portfolio:true,about:true,video:true,graphics:true,code:true,checkout:true,points:true,account:true}};
+var APP_SEC=[['home','Home','Main welcome overview & highlights'],['portfolio','Portfolio','Case studies & website preview'],['about','About SK','Profile story & credentials'],['video','Video Editing','Reels, editing timelines & specs'],['graphics','Graphics Design','Brand identity & artwork studio'],['code','Coding Lab','Web engineering & interactive builds'],['checkout','Checkout','Project orders & packages'],['points','Points & Rewards','Coins, codes & referral rewards'],['account','Account & Settings','Profile, username, phone & notifications']];
+var APP_CFG={state:'idle',d:null,err:''};
+function loadAppConfig(){
+  APP_CFG.state='loading';renderApp();
+  uApi('get_app_config').then(function(r){
+    var merged=Object.assign({},APP_DEF,r||{});
+    merged.sections=Object.assign({},APP_DEF.sections,(r&&r.sections)||{});
+    APP_CFG.d=merged;APP_CFG.state='ready';renderApp();
+  },function(e){
+    APP_CFG.state=e.message==='noauth'?'noauth':(e.status===404?'nosql':'error');
+    APP_CFG.err=e.message||'Failed';
+    if(APP_CFG.state==='nosql'&&!APP_CFG.d){APP_CFG.d=clone(APP_DEF)}
+    renderApp();
+  });
+}
+function tabApp(){
+  var h='<div class="ad-head"><div><h1>Mobile App Infrastructure</h1><p class="ad-muted">Control live Android SK App configuration, sections, banners, and maintenance directly from Supabase.</p></div>'+
+    '<button type="button" class="btn btn-ghost btn-sm" data-act="app-refresh">Refresh</button></div>';
+  if(APP_CFG.state==='idle'){loadAppConfig();return h+'<div class="ad-card"><p class="ad-muted">Loading app configuration…</p></div>'}
+  if(APP_CFG.state==='loading'&&!APP_CFG.d)return h+'<div class="ad-card"><p class="ad-muted">Loading app configuration…</p></div>';
+  if(APP_CFG.state==='noauth')return h+stateCard('','noauth',APP_CFG.err,'App configuration','app-refresh');
+  var c=Object.assign({},APP_DEF,APP_CFG.d||{});
+  c.sections=Object.assign({},APP_DEF.sections,(c.sections)||{});
+  var warn=APP_CFG.state==='nosql'?'<p class="ad-msg warn">Run the updated <b>supabase-notifications.sql</b> in Supabase SQL Editor first so live app settings save to the database.</p>':(APP_CFG.state==='error'?'<p class="ad-msg err">'+esc(APP_CFG.err)+'</p>':'');
+  function tg(id,label,sub,on){return '<div class="ad-toggle"><div><b>'+esc(label)+'</b><span>'+esc(sub)+'</span></div><label class="ad-sw"><input type="checkbox" name="sec:'+esc(id)+'"'+(on?' checked':'')+' aria-label="'+esc(label)+'"><i></i></label></div>'}
+  return h+warn+'<form id="app-cfg-form" class="ad-form" novalidate>'+
+    '<div class="ad-card"><h2>Branding & Defaults</h2><div class="ad-grid2">'+
+      '<label class="f">App Title<input type="text" name="appName" maxlength="40" value="'+esc(c.appName)+'"></label>'+
+      '<label class="f">App Subtitle<input type="text" name="appSubtitle" maxlength="60" value="'+esc(c.appSubtitle)+'"></label>'+
+      '<label class="f">Support Email<input type="email" name="supportEmail" maxlength="100" value="'+esc(c.supportEmail)+'"></label>'+
+      '<label class="f">Minimum App Version<input type="text" name="minVersion" maxlength="16" value="'+esc(c.minVersion)+'"></label>'+
+      '<label class="f">Default Currency<select name="defaultCurrency" data-dd><option value="PKR"'+(c.defaultCurrency==='PKR'?' selected':'')+'>PKR</option><option value="USD"'+(c.defaultCurrency==='USD'?' selected':'')+'>USD</option><option value="SAR"'+(c.defaultCurrency==='SAR'?' selected':'')+'>SAR</option></select></label>'+
+    '</div></div>'+
+    '<div class="ad-card"><h2>Maintenance & Live Banner</h2><div class="ad-rows" style="margin-bottom:12px">'+
+      '<div class="ad-toggle"><div><b>Maintenance Mode</b><span>Pause normal app browsing and display a maintenance notice</span></div><label class="ad-sw"><input type="checkbox" name="maintenance"'+(c.maintenance?' checked':'')+'><i></i></label></div>'+
+      '<div class="ad-toggle"><div><b>Announcement Banner</b><span>Show an important notice strip inside the SK App</span></div><label class="ad-sw"><input type="checkbox" name="announcementOn"'+(c.announcementOn?' checked':'')+'><i></i></label></div>'+
+    '</div><div class="ad-form">'+
+      '<label class="f">Maintenance Message<input type="text" name="maintenanceMsg" maxlength="200" value="'+esc(c.maintenanceMsg)+'"></label>'+
+      '<label class="f">Announcement Title<input type="text" name="announcementTitle" maxlength="80" value="'+esc(c.announcementTitle)+'"></label>'+
+      '<label class="f">Announcement Text<textarea name="announcementText" maxlength="240">'+esc(c.announcementText)+'</textarea></label>'+
+    '</div></div>'+
+    '<div class="ad-card"><h2>App Sections Visibility</h2><p>Choose which screens appear inside the Android mobile app. Existing database accounts, points, orders, and notifications stay unchanged.</p><div class="ad-rows">'+
+      APP_SEC.map(function(s){return tg(s[0],s[1],s[2],c.sections[s[0]]!==false)}).join('')+
+    '</div></div>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="submit" id="app-cfg-save">Save App Infrastructure</button></div>'+
+  '</form>';
+}
 function tabSettings(){
   var st=draft.settings,autoN=SK.list('home:svc-list').length,tx=st.texts||{},dt=D._texts||{};
   return '<form id="settings-form" class="ad-form" novalidate><div class="ad-card"><h2>Skills count</h2>'+
@@ -878,6 +926,7 @@ function onClick(e){
   if(a==='publish'){publish();return}
   if(a==='discard'){ask('Discard your saved changes and go back to the published version?','Discard',true).then(function(ok){if(ok){store.del(SK.DRAFT_KEY);draft=null;loadDraft();flash('Changes discarded.');renderApp()}});return}
   if(a==='u-refresh'){loadUsers();return}
+  if(a==='app-refresh'){loadAppConfig();return}
   if(a==='a-refresh'){loadAnalysis();return}
   if(a==='o-refresh'){loadOrders();return}
   if(a==='nt-refresh'){loadNotify();return}
@@ -951,6 +1000,34 @@ app.addEventListener('submit',function(e){
     if(Object.keys(pg).length)draft.settings.pages=pg;else delete draft.settings.pages;
     if(Object.keys(sc).length)draft.settings.sections=sc;else delete draft.settings.sections;
     save();flash('Saved. Press Publish at the top when you want it live.');renderApp();return;
+  }
+  if(id==='app-cfg-form'){
+    e.preventDefault();var fa=e.target,btn=$('#app-cfg-save');
+    var secs={};
+    APP_SEC.forEach(function(s){var ch=fa.querySelector('input[name="sec:'+s[0]+'"]');secs[s[0]]=ch?!!ch.checked:true});
+    var cfg={
+      appName:(fa.elements.appName.value||'').trim()||APP_DEF.appName,
+      appSubtitle:(fa.elements.appSubtitle.value||'').trim()||APP_DEF.appSubtitle,
+      supportEmail:(fa.elements.supportEmail.value||'').trim()||APP_DEF.supportEmail,
+      minVersion:(fa.elements.minVersion.value||'').trim()||'1.0.0',
+      defaultCurrency:fa.elements.defaultCurrency.value||'PKR',
+      maintenance:!!fa.elements.maintenance.checked,
+      maintenanceMsg:(fa.elements.maintenanceMsg.value||'').trim()||APP_DEF.maintenanceMsg,
+      announcementOn:!!fa.elements.announcementOn.checked,
+      announcementTitle:(fa.elements.announcementTitle.value||'').trim(),
+      announcementText:(fa.elements.announcementText.value||'').trim(),
+      sections:secs
+    };
+    if(btn){btn.disabled=true;btn.textContent='Saving…'}
+    uApi('admin_set_app_config',{p_config:cfg}).then(function(res){
+      APP_CFG.d=res||cfg;APP_CFG.state='ready';APP_CFG.err='';
+      if(btn){btn.disabled=false;btn.textContent='Save App Infrastructure'}
+      flash('App infrastructure updated live.');renderApp();
+    },function(er){
+      if(btn){btn.disabled=false;btn.textContent='Save App Infrastructure'}
+      flash(er.status===404?'Run updated supabase-notifications.sql in Supabase first.':(er.message||'Failed.'),'err');
+    });
+    return;
   }
   if(id==='settings-form'){
     e.preventDefault();var f2=e.target,v=function(n){return f2.elements[n].value.trim()};
