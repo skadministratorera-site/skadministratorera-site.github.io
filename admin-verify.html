@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Verifying…</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:600 16px system-ui,sans-serif;color:#111;background:#fff}</style></head>
+<body><p id="m">Verifying…</p>
+<script>
+/* Receives the result of the verification window and hands it to the admin page that opened it (same address only). */
+(function(){
+  var h=new URLSearchParams(location.hash.replace(/^#/,'')),q=new URLSearchParams(location.search);
+  var access=h.get('access_token')||'',refresh=h.get('refresh_token')||'';
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  var ok=!!access&&!(q.get('error')||h.get('error'));
+  document.getElementById('m').textContent=ok?'Verified. You can close this window.':'Verification did not finish. You can close this window.';
+  try{if(window.opener)window.opener.postMessage({type:'sk-admin-verify',access:ok?access:'',refresh:ok?refresh:''},location.origin)}catch(e){}
+  setTimeout(function(){window.close()},ok?400:1500);
+})();
+</script></body></html>

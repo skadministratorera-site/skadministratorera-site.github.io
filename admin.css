@@ -414,3 +414,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.ad-nav::-webkit-scrollbar,.ad-s
 .nt-form{display:grid;gap:.8rem;max-width:620px}.nt-form textarea{width:100%;resize:vertical}
 .pt-hint{margin:0 0 1rem;font-size:.84rem;line-height:1.5}
 
+
+/* password window after verification */
+.md-pw{width:min(380px,100%);text-align:left;display:grid;gap:.7rem}.md-pw h3{margin:0;font-size:1.2rem}.md-pw p{margin:0}.md-pw form{display:grid;gap:.7rem}.md-pw .md-row{justify-content:flex-end}
+.md-pw .btn-solid{background:#000;color:#fff}

@@ -362,21 +362,54 @@ function uRows(){
   }).join('');
 }
 function connectCard(h){
-  return h+'<div class="ad-card ad-narrow"><h2>Connect your data</h2><p>Users, Orders, Feedback and Analysis are read from the server, which only accepts your owner account. Log in with its email and password (set the password once on your Profile page). No Google needed.</p>'+
-   '<form class="ad-form" id="connect-form" novalidate><label class="f">Email<input type="email" id="c-email" autocomplete="username" autocapitalize="off" spellcheck="false"></label>'+
-   '<label class="f">Password<input type="password" id="c-pw" autocomplete="current-password"></label>'+
-   '<p class="ad-msg err" id="c-err" role="alert" hidden></p><button class="ad-black" type="submit" id="c-go"><span>Connect</span></button></form></div>';
+  return h+'<div class="ad-card ad-narrow"><h2>Connect your data</h2><p>Users, Orders, Feedback and Analysis are read from the server, which only accepts your admin account. Press Verify to confirm it is you. A window opens, then you enter your password.</p>'+
+   '<p class="ad-msg err" id="c-err" role="alert" hidden></p><button class="ad-black" type="button" id="c-verify" data-act="c-verify"><span>Verify</span></button></div>';
+}
+/* step 1: a pop-up proves the account (it never shows a brand name). Step 2: the password window. Both must pass. */
+function verifyStart(){
+  var C=window.SK_CFG||{},err=$('#c-err'),go=$('#c-verify');
+  function bad(t){if(err){err.textContent=t;err.hidden=false}}
+  if(err)err.hidden=true;
+  if(!(C.url&&C.anon))return bad('The server is not connected.');
+  var back=location.origin+location.pathname.replace(/[^\/]*$/,'')+'admin-verify.html';
+  var w=window.open(C.url.replace(/\/+$/,'')+'/auth/v1/authorize?provider=google&prompt=select_account&redirect_to='+encodeURIComponent(back),'sk-verify','width=480,height=660');
+  if(!w)return bad('The window was blocked. Allow pop-ups for this page and press Verify again.');
+  go.disabled=true;go.lastChild.textContent='Waiting…';
+  var timer=setInterval(function(){if(w.closed){end();go.disabled=false;go.lastChild.textContent='Verify'}},600);
+  function end(){clearInterval(timer);window.removeEventListener('message',onMsg)}
+  function onMsg(e){
+    if(e.origin!==location.origin||e.source!==w||!e.data||e.data.type!=='sk-admin-verify')return;
+    end();try{w.close()}catch(x){}
+    go.disabled=false;go.lastChild.textContent='Verify';
+    if(!e.data.access)return bad('Verification did not finish. Please try again.');
+    fetch(C.url.replace(/\/+$/,'')+'/auth/v1/user',{headers:{apikey:C.anon,Authorization:'Bearer '+e.data.access}}).then(function(r){return r.ok?r.json():null}).then(function(u){
+      if(!u||!u.email)return bad('Verification did not finish. Please try again.');
+      passwordStep(u.email)},function(){bad('Cannot reach the server. Check your connection.')});
+  }
+  window.addEventListener('message',onMsg);
+}
+function passwordStep(email){
+  var b=document.createElement('div');b.className='md-back';
+  b.innerHTML='<div class="md-box md-pw" role="dialog" aria-modal="true" aria-label="Enter your password"><h3>Enter your password</h3><p>Verified. One more step for extra security.</p>'+
+    '<form id="connect-form" novalidate><input type="hidden" id="c-email" value="'+esc(email)+'"><label class="f">Password<input type="password" id="c-pw" autocomplete="current-password"></label>'+
+    '<p class="ad-msg err" id="c-err2" role="alert" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="0">Cancel</button><button class="btn btn-solid btn-sm" type="submit" id="c-go"><span>Connect</span></button></div></form></div>';
+  function key(e){if(e.key==='Escape')close()}
+  function close(){document.removeEventListener('keydown',key);b.remove()}
+  b.addEventListener('click',function(e){if(e.target===b||(e.target.dataset&&e.target.dataset.r==='0'))close()});
+  $('#connect-form',b).addEventListener('submit',function(e){e.preventDefault();connect(e.target)});
+  document.addEventListener('keydown',key);document.body.appendChild(b);$('#c-pw',b).focus();
 }
 function connect(form){
-  var err=$('#c-err',form),em=$('#c-email',form).value.trim(),pw=$('#c-pw',form).value,go=$('#c-go',form),C=window.SK_CFG||{};
+  var err=$('#c-err2',form),em=$('#c-email',form).value.trim(),pw=$('#c-pw',form).value,go=$('#c-go',form),C=window.SK_CFG||{};
   function bad(t){err.textContent=t;err.hidden=false}
-  err.hidden=true;if(!em||!pw)return bad('Enter your email and password.');
+  err.hidden=true;if(!em||!pw)return bad('Enter your password.');
   go.disabled=true;go.lastChild.textContent='Connecting…';
   fetch((C.url||'').replace(/\/+$/,'')+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:C.anon,'Content-Type':'application/json'},body:JSON.stringify({email:em,password:pw})}).then(function(r){return r.json().then(function(j){return [r,j]})}).then(function(a){
     var r=a[0],j=a[1];
-    if(!r.ok||!j.access_token){go.disabled=false;go.lastChild.textContent='Connect';bad(/banned|blocked/i.test(j&&(j.msg||j.error_description)||'')?'This account is blocked.':'Wrong email or password. If you only ever used Google, set a password on your Profile page first.');return}
+    if(!r.ok||!j.access_token){go.disabled=false;go.lastChild.textContent='Connect';bad(/banned|blocked/i.test(j&&(j.msg||j.error_description)||'')?'This account is blocked.':'Wrong password. If you never set a password, set one on your Profile page first.');return}
     try{localStorage.setItem('sk_sess',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,provider:'email'}))}catch(e){}
     U.state='idle';A.state='idle';O.state='idle';F.state='idle';ME=null;
+    var pwb=document.querySelector('.md-pw');if(pwb&&pwb.parentNode)pwb.parentNode.remove();
     if(window.skUser&&window.skUser.get)window.skUser.get(true);
     uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(){renderApp()});renderApp();
   },function(){go.disabled=false;go.lastChild.textContent='Connect';bad('Cannot reach the server. Check your connection.')});
@@ -394,7 +427,7 @@ function tabUsers(){
   if(U.state!=='ready')return stateCard(h,U.state,U.err,'The user list','u-refresh');
   var tot=U.list.length,bl=U.list.filter(function(x){return x.blocked}).length,on=U.list.filter(isOnline).length,ad=U.list.filter(function(x){return x.is_admin}).length;
   return h+'<div class="ad-kpis">'+[['Total users',tot],['Online now',on],['Blocked',bl],['Admins',ad]].map(function(k){return '<div class="ad-kpi"><div><span>'+k[0]+'</span><b>'+k[1]+'</b></div></div>'}).join('')+'</div>'+
-    '<div class="ad-card"><div class="seg" role="tablist" aria-label="Who">'+[['all','All',tot],['users','Users',tot-ad],['admins','Admins',ad]].map(function(s){return '<button type="button" role="tab" data-act="u-who" data-v="'+s[0]+'"'+(U.who===s[0]?' aria-current="true"':'')+'>'+s[1]+'<i>'+s[2]+'</i></button>'}).join('')+'</div>'+
+    '<div class="ad-card"><div class="seg" role="tablist" aria-label="Who">'+[['all','All',tot],['users','Users',tot-ad],['admins','Admins',ad]].map(function(s){return '<button type="button" role="tab" data-act="u-who" data-v="'+s[0]+'"'+(U.who===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(U.who===s[0],s[2])+'</button>'}).join('')+'</div>'+
     '<div class="u-bar"><input id="u-q" type="text" placeholder="Search by name, username, email or phone" value="'+esc(U.q)+'" aria-label="Search users">'+
       sortSel('u-st',U.st,[['all','Any status'],['online','Online'],['offline','Offline'],['blocked','Blocked'],['active','Not blocked']],'Filter by status')+
       sortSel('u-sort',U.sort,[['new','Newest first'],['old','Oldest first'],['az','Name A to Z'],['za','Name Z to A'],['seen','Last seen']],'Sort users')+
@@ -582,13 +615,13 @@ function tabFeedback(){
   var body;
   if(F.kind==='appeal'){
     var cur=F.ap.filter(function(x){return x.status==='open'}),old=F.ap.filter(function(x){return x.status!=='open'}),L=fbSort(F.av==='closed'?old:cur);
-    body='<div class="seg seg-sub" role="tablist" aria-label="Appeals">'+[['open','Current',cur.length],['closed','Closed',old.length]].map(function(s){return '<button type="button" role="tab" data-act="f-av" data-v="'+s[0]+'"'+(F.av===s[0]?' aria-current="true"':'')+'>'+s[1]+'<i>'+s[2]+'</i></button>'}).join('')+'</div>'+
+    body='<div class="seg seg-sub" role="tablist" aria-label="Appeals">'+[['open','Current',cur.length],['closed','Closed',old.length]].map(function(s){return '<button type="button" role="tab" data-act="f-av" data-v="'+s[0]+'"'+(F.av===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(F.av===s[0],s[2])+'</button>'}).join('')+'</div>'+
       (L.length?'<div class="u-appeals">'+L.map(appealCard).join('')+'</div>':'<p class="ad-muted ad-empty">'+(F.av==='closed'?'No closed appeals.':'No current appeals.')+'</p>')}
   else{var all=F.list.filter(function(f){return F.kind==='all'||f.kind===F.kind}),cur2=all.filter(function(f){return f.status!=='done'}),old2=all.filter(function(f){return f.status==='done'}),shown=fbSort(F.av==='closed'?old2:cur2);
-    body='<div class="seg seg-sub" role="tablist" aria-label="Status">'+[['open','Current',cur2.length],['closed','Done',old2.length]].map(function(s){return '<button type="button" role="tab" data-act="f-av" data-v="'+s[0]+'"'+(F.av===s[0]?' aria-current="true"':'')+'>'+s[1]+'<i>'+s[2]+'</i></button>'}).join('')+'</div>'+
+    body='<div class="seg seg-sub" role="tablist" aria-label="Status">'+[['open','Current',cur2.length],['closed','Done',old2.length]].map(function(s){return '<button type="button" role="tab" data-act="f-av" data-v="'+s[0]+'"'+(F.av===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(F.av===s[0],s[2])+'</button>'}).join('')+'</div>'+
       (shown.length?'<div class="fb-list">'+shown.map(fbCard).join('')+'</div>':'<p class="ad-muted ad-empty">'+(F.av==='closed'?'Nothing marked done yet.':'Nothing waiting for you.')+'</p>')}
   return h+'<div class="ad-kpis">'+[['Comments',cm.length],['Average rating',avg],['Complaints',cp.length],['Open appeals',openAp]].map(function(k){return '<div class="ad-kpi"><div><span>'+k[0]+'</span><b>'+k[1]+'</b></div></div>'}).join('')+'</div>'+
-    '<div class="ad-card"><div class="seg" role="tablist" aria-label="Show">'+segs.map(function(s){return '<button type="button" role="tab" data-act="f-kind" data-v="'+s[0]+'"'+(F.kind===s[0]?' aria-current="true"':'')+'>'+s[1]+'<i>'+s[2]+'</i></button>'}).join('')+'</div>'+
+    '<div class="ad-card"><div class="seg" role="tablist" aria-label="Show">'+segs.map(function(s){return '<button type="button" role="tab" data-act="f-kind" data-v="'+s[0]+'"'+(F.kind===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(F.kind===s[0],s[2])+'</button>'}).join('')+'</div>'+
     '<div class="u-bar fb-sortbar"><span class="ad-muted">Sort</span>'+sortSel('f-sort',F.sort,[['new','Newest first'],['old','Oldest first']].concat(F.kind==='appeal'?[]:[['high','Highest rating'],['low','Lowest rating']]),'Sort feedback')+'</div>'+body+'</div>';
 }
 function fbMenu(btn,id){
@@ -603,6 +636,7 @@ function fbMenu(btn,id){
     uApi('admin_set_feedback',{p_id:id,p_status:v}).then(function(){loadFeedback(true)},function(e){flash(e.message||'Failed.','err');renderApp()});
   });
 }
+function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
 var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
 var animT=0;
 /* fade the old view out, then draw the new one and let it fade in (about 0.8 s in total) */
@@ -626,7 +660,7 @@ function renderApp(){
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">Publish'+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
     '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+
-    TABS.map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
+    TABS.filter(function(t){return t[0]!=='admins'||ME.is_owner}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
   var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
   app.innerHTML='<div class="ad-shell">'+h+'</div>';
   enhance(app);
@@ -942,6 +976,7 @@ function onClick(e){
   if(a==='pt-bonus'){var ex=document.querySelector('.pt-ex[data-who="'+t.dataset.who+'"]');var nv=parseInt(ex&&ex.value,10);if(isNaN(nv)||nv<0){flash('Enter 0 or a bigger number.','err');return}
     uApi('admin_points_bonus',{p_who:t.dataset.who,p_extra:nv}).then(function(){flash('Extra codes saved.');loadPoints()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='pt-rate'){uApi('admin_refresh_rate').then(function(r){flash(r?'Rate updated: 1 USD = '+r+' PKR.':'Rate could not be read.');loadPoints()},function(er){flash('Could not update. Turn on the http and pg_cron extensions in Supabase first.','err')});return}
+  if(a==='c-verify'){verifyStart();return}
   if(a==='pt-view'){PT.view=t.dataset.v;renderApp();if(PT.view==='phones'){uApi('admin_phone_list').then(function(r){PT.ph=r||[];renderApp()},function(er){PT.ph=[];flash(er.message||'Failed.','err');renderApp()})}return}
   if(a==='pt-phone'){var pb=t.dataset.b==='1';uApi('admin_set_phone_verified',{p_who:t.dataset.who,p_flag:pb}).then(function(){flash(pb?'Phone verified.':'Verification removed.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='pt-grant'){var gw=((document.getElementById('pg-who')||{}).value||'').trim(),gn=parseInt((document.getElementById('pg-n')||{}).value,10),gt=((document.getElementById('pg-note')||{}).value||'').trim();
