@@ -418,3 +418,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.ad-nav::-webkit-scrollbar,.ad-s
 /* password window after verification */
 .md-pw{width:min(380px,100%);text-align:left;display:grid;gap:.7rem}.md-pw h3{margin:0;font-size:1.2rem}.md-pw p{margin:0}.md-pw form{display:grid;gap:.7rem}.md-pw .md-row{justify-content:flex-end}
 .md-pw .btn-solid{background:#000;color:#fff}
+
+/* app logo field and the set-password link */
+.app-logo small{display:block;margin-top:.35rem;color:var(--muted,#64748b);font-weight:500}
+.al-row{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
+.al-box{width:72px;height:72px;border-radius:16px;background:rgba(127,127,127,.12);display:grid;place-items:center;overflow:hidden;flex:none}
+.al-box img{width:100%;height:100%;object-fit:cover}.al-box i{font-style:normal;font-size:.72rem;color:var(--muted,#64748b)}
+.al-btns{display:flex;gap:.5rem;flex-wrap:wrap}
+.md-link{border:0;background:none;padding:.2rem 0;color:inherit;opacity:.7;font:600 .82rem var(--f-body);cursor:pointer;justify-self:start}.md-link:hover{opacity:1}
+.md-pw form[hidden]{display:none}
+.app-logo{grid-column:1/-1}

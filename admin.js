@@ -384,19 +384,39 @@ function verifyStart(){
     if(!e.data.access)return bad('Verification did not finish. Please try again.');
     fetch(C.url.replace(/\/+$/,'')+'/auth/v1/user',{headers:{apikey:C.anon,Authorization:'Bearer '+e.data.access}}).then(function(r){return r.ok?r.json():null}).then(function(u){
       if(!u||!u.email)return bad('Verification did not finish. Please try again.');
-      passwordStep(u.email)},function(){bad('Cannot reach the server. Check your connection.')});
+      passwordStep(u.email,e.data.access)},function(){bad('Cannot reach the server. Check your connection.')});
   }
   window.addEventListener('message',onMsg);
 }
-function passwordStep(email){
+function passwordStep(email,gtoken){
+  var C=window.SK_CFG||{};
   var b=document.createElement('div');b.className='md-back';
   b.innerHTML='<div class="md-box md-pw" role="dialog" aria-modal="true" aria-label="Enter your password"><h3>Enter your password</h3><p>Verified. One more step for extra security.</p>'+
     '<form id="connect-form" novalidate><input type="hidden" id="c-email" value="'+esc(email)+'"><label class="f">Password<input type="password" id="c-pw" autocomplete="current-password"></label>'+
-    '<p class="ad-msg err" id="c-err2" role="alert" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="0">Cancel</button><button class="btn btn-solid btn-sm" type="submit" id="c-go"><span>Connect</span></button></div></form></div>';
+    '<p class="ad-msg err" id="c-err2" role="alert" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="0">Cancel</button><button class="btn btn-solid btn-sm" type="submit" id="c-go"><span>Connect</span></button></div>'+
+    '<button type="button" class="md-link" id="c-new">I have not set a password yet</button></form>'+
+    '<form id="setpw-form" novalidate hidden><label class="f">New password<input type="password" id="s-pw1" autocomplete="new-password" placeholder="At least 8 characters, with a letter and a number"></label><label class="f">Repeat password<input type="password" id="s-pw2" autocomplete="new-password"></label>'+
+    '<p class="ad-msg err" id="s-err" role="alert" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" id="s-back">Back</button><button class="btn btn-solid btn-sm" type="submit" id="s-go">Set password</button></div></form></div>';
   function key(e){if(e.key==='Escape')close()}
   function close(){document.removeEventListener('keydown',key);b.remove()}
   b.addEventListener('click',function(e){if(e.target===b||(e.target.dataset&&e.target.dataset.r==='0'))close()});
-  $('#connect-form',b).addEventListener('submit',function(e){e.preventDefault();connect(e.target)});
+  var cf=$('#connect-form',b),sf=$('#setpw-form',b);
+  cf.addEventListener('submit',function(e){e.preventDefault();connect(e.target)});
+  $('#c-new',b).addEventListener('click',function(){cf.hidden=true;sf.hidden=false;$('#s-pw1',b).focus()});
+  $('#s-back',b).addEventListener('click',function(){sf.hidden=true;cf.hidden=false;$('#c-pw',b).focus()});
+  sf.addEventListener('submit',function(e){
+    e.preventDefault();var er=$('#s-err',b),p1=$('#s-pw1',b).value,p2=$('#s-pw2',b).value,go=$('#s-go',b);
+    function bad(t){er.textContent=t;er.hidden=false}
+    er.hidden=true;
+    if(p1.length<8||!/[a-z]/i.test(p1)||!/[0-9]/.test(p1))return bad('Use at least 8 characters with a letter and a number.');
+    if(p1!==p2)return bad('The two passwords are not the same.');
+    go.disabled=true;go.textContent='Saving…';
+    fetch((C.url||'').replace(/\/+$/,'')+'/auth/v1/user',{method:'PUT',headers:{apikey:C.anon,Authorization:'Bearer '+gtoken,'Content-Type':'application/json'},body:JSON.stringify({password:p1})}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return [r,j]})}).then(function(a){
+      go.disabled=false;go.textContent='Set password';
+      if(!a[0].ok)return bad((a[1]&&(a[1].msg||a[1].message||a[1].error_description))||'The password could not be saved.');
+      sf.hidden=true;cf.hidden=false;$('#c-pw',b).value=p1;connect(cf);
+    },function(){go.disabled=false;go.textContent='Set password';bad('Cannot reach the server. Check your connection.')});
+  });
   document.addEventListener('keydown',key);document.body.appendChild(b);$('#c-pw',b).focus();
 }
 function connect(form){
@@ -408,7 +428,7 @@ function connect(form){
     var r=a[0],j=a[1];
     if(!r.ok||!j.access_token){go.disabled=false;go.lastChild.textContent='Connect';bad(/banned|blocked/i.test(j&&(j.msg||j.error_description)||'')?'This account is blocked.':'Wrong password. If you never set a password, set one on your Profile page first.');return}
     try{localStorage.setItem('sk_sess',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,provider:'email'}))}catch(e){}
-    U.state='idle';A.state='idle';O.state='idle';F.state='idle';ME=null;
+    U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ME={is_owner:false,name:'Admin',email:null,limited:true};
     var pwb=document.querySelector('.md-pw');if(pwb&&pwb.parentNode)pwb.parentNode.remove();
     if(window.skUser&&window.skUser.get)window.skUser.get(true);
     uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(){renderApp()});renderApp();
@@ -843,7 +863,7 @@ function tabPages(){
     SECTIONS.map(function(s){return tg('section',s[0],s[1],'#'+s[0],sc[s[0]]!==false)}).join('')+'</div></div>'+
    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="submit">Save</button></div></form>';
 }
-var APP_DEF={appName:'SK App',appSubtitle:'B&W Mobile Edition',maintenance:false,maintenanceMsg:'SK App is undergoing quick maintenance. Please check back shortly.',announcementOn:false,announcementTitle:'',announcementText:'',defaultCurrency:'PKR',minVersion:'1.0.0',supportEmail:'skillsknowledge.site@gmail.com',sections:{home:true,portfolio:true,about:true,video:true,graphics:true,code:true,checkout:true,points:true,account:true}};
+var APP_DEF={appLogo:'',appName:'SK App',appSubtitle:'B&W Mobile Edition',maintenance:false,maintenanceMsg:'SK App is undergoing quick maintenance. Please check back shortly.',announcementOn:false,announcementTitle:'',announcementText:'',defaultCurrency:'PKR',minVersion:'1.0.0',supportEmail:'skillsknowledge.site@gmail.com',sections:{home:true,portfolio:true,about:true,video:true,graphics:true,code:true,checkout:true,points:true,account:true}};
 var APP_SEC=[['home','Home','Main welcome overview & highlights'],['portfolio','Portfolio','Case studies & website preview'],['about','About SK','Profile story & credentials'],['video','Video Editing','Reels, editing timelines & specs'],['graphics','Graphics Design','Brand identity & artwork studio'],['code','Coding Lab','Web engineering & interactive builds'],['checkout','Checkout','Project orders & packages'],['points','Points & Rewards','Coins, codes & referral rewards'],['account','Account & Settings','Profile, username, phone & notifications']];
 var APP_CFG={state:'idle',d:null,err:''};
 function loadAppConfig(){
@@ -867,10 +887,11 @@ function tabApp(){
   if(APP_CFG.state==='noauth')return h+stateCard('','noauth',APP_CFG.err,'App configuration','app-refresh');
   var c=Object.assign({},APP_DEF,APP_CFG.d||{});
   c.sections=Object.assign({},APP_DEF.sections,(c.sections)||{});
-  var warn=APP_CFG.state==='nosql'?'<p class="ad-msg warn">Run the updated <b>supabase-notifications.sql</b> in Supabase SQL Editor first so live app settings save to the database.</p>':(APP_CFG.state==='error'?'<p class="ad-msg err">'+esc(APP_CFG.err)+'</p>':'');
+  var warn=APP_CFG.state==='nosql'?'<p class="ad-msg warn">App settings cannot be saved yet because the database part is missing. Open Supabase, then SQL Editor, and run <b>supabase-notifications.sql</b> once. Then press Refresh.</p>':(APP_CFG.state==='error'?'<p class="ad-msg err">'+esc(APP_CFG.err)+'</p>':'');
   function tg(id,label,sub,on){return '<div class="ad-toggle"><div><b>'+esc(label)+'</b><span>'+esc(sub)+'</span></div><label class="ad-sw"><input type="checkbox" name="sec:'+esc(id)+'"'+(on?' checked':'')+' aria-label="'+esc(label)+'"><i></i></label></div>'}
   return h+warn+'<form id="app-cfg-form" class="ad-form" novalidate>'+
     '<div class="ad-card"><h2>Branding & Defaults</h2><div class="ad-grid2">'+
+      '<div class="f app-logo"><span>App Logo</span><div class="al-row"><span class="al-box"><img id="al-img" alt="" src="'+(c.appLogo?esc(c.appLogo):'')+'"'+(c.appLogo?'':' hidden')+'><i id="al-none"'+(c.appLogo?' hidden':'')+'>No logo</i></span><input type="hidden" name="appLogo" value="'+esc(c.appLogo||'')+'"><div class="al-btns"><label class="btn btn-ghost btn-sm">Choose image<input type="file" id="al-file" accept="image/*" hidden></label><button type="button" class="btn btn-ghost btn-sm" data-act="al-clear">Remove</button></div></div><small>A square picture works best. It is shown inside the app. The icon on the phone home screen changes only when the app is built again.</small></div>'+
       '<label class="f">App Title<input type="text" name="appName" maxlength="40" value="'+esc(c.appName)+'"></label>'+
       '<label class="f">App Subtitle<input type="text" name="appSubtitle" maxlength="60" value="'+esc(c.appSubtitle)+'"></label>'+
       '<label class="f">Support Email<input type="email" name="supportEmail" maxlength="100" value="'+esc(c.supportEmail)+'"></label>'+
@@ -961,6 +982,7 @@ function onClick(e){
   if(a==='discard'){ask('Discard your saved changes and go back to the published version?','Discard',true).then(function(ok){if(ok){store.del(SK.DRAFT_KEY);draft=null;loadDraft();flash('Changes discarded.');renderApp()}});return}
   if(a==='u-refresh'){loadUsers();return}
   if(a==='app-refresh'){loadAppConfig();return}
+  if(a==='al-clear'){var hf=$('input[name="appLogo"]');if(hf)hf.value='';var im=$('#al-img'),nn=$('#al-none');if(im){im.hidden=true;im.removeAttribute('src')}if(nn)nn.hidden=false;return}
   if(a==='a-refresh'){loadAnalysis();return}
   if(a==='o-refresh'){loadOrders();return}
   if(a==='nt-refresh'){loadNotify();return}
@@ -1041,6 +1063,7 @@ app.addEventListener('submit',function(e){
     var secs={};
     APP_SEC.forEach(function(s){var ch=fa.querySelector('input[name="sec:'+s[0]+'"]');secs[s[0]]=ch?!!ch.checked:true});
     var cfg={
+      appLogo:(fa.elements.appLogo&&fa.elements.appLogo.value)||'',
       appName:(fa.elements.appName.value||'').trim()||APP_DEF.appName,
       appSubtitle:(fa.elements.appSubtitle.value||'').trim()||APP_DEF.appSubtitle,
       supportEmail:(fa.elements.supportEmail.value||'').trim()||APP_DEF.supportEmail,
@@ -1074,6 +1097,17 @@ app.addEventListener('submit',function(e){
     if(Object.keys(tx).length)draft.settings.texts=tx;else delete draft.settings.texts;
     save();flash('Saved. Press Publish at the top when you want it live.');renderApp();return;
   }
+});
+app.addEventListener('change',function(e){
+  if(e.target.id!=='al-file')return;
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  if(!/^image\//.test(f.type)){flash('Please choose an image file.','err');return}
+  var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
+    var c=document.createElement('canvas'),m=Math.min(im.width,im.height),S=192;c.width=c.height=S;
+    c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);
+    var u=c.toDataURL('image/png');if(u.length>130000)u=c.toDataURL('image/jpeg',.88);
+    var hf=$('input[name="appLogo"]');if(hf)hf.value=u;var g=$('#al-img'),nn=$('#al-none');if(g){g.src=u;g.hidden=false}if(nn)nn.hidden=true};
+    im.onerror=function(){flash('That image could not be read.','err')};im.src=r.result};r.readAsDataURL(f);
 });
 app.addEventListener('change',function(e){
   var t=e.target;
