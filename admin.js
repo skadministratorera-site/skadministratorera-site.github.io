@@ -83,6 +83,45 @@ function touch(){if(!loggedIn())return;var n=Date.now();if(n-lastTouch<20000)ret
 
 /* ---------------- small widgets: confirm box, styled dropdowns, black verified mark ---------------- */
 var VB='<svg class="vb" viewBox="0 0 24 24" role="img" aria-label="Verified"><circle cx="12" cy="12" r="11"/><path d="M7.2 12.4l3.2 3.2 6.4-6.8"/></svg>';
+
+/* simple image editor: move, zoom, rotate, then crop to a square */
+function editImage(file,S){
+  return new Promise(function(res){
+    var r=new FileReader();r.onerror=function(){flash('That image could not be read.','err');res(null)};
+    r.onload=function(){var im=new Image();im.onerror=function(){flash('That image could not be read.','err');res(null)};im.onload=function(){
+      var V=300,st={x:0,y:0,z:1,rot:0,tilt:0};
+      var b=document.createElement('div');b.className='md-back';
+      b.innerHTML='<div class="md-box ie-box" role="dialog" aria-modal="true" aria-label="Edit picture"><h3>Edit picture</h3><p class="ad-muted">Drag the picture to move it. Everything inside the square is kept.</p>'+
+        '<canvas class="ie-cv" width="'+V+'" height="'+V+'"></canvas>'+
+        '<label class="ie-r"><span>Size</span><input type="range" id="ie-z" min="0.3" max="4" step="0.01" value="1"></label>'+
+        '<label class="ie-r"><span>Tilt</span><input type="range" id="ie-t" min="-45" max="45" step="1" value="0"></label>'+
+        '<div class="ie-b"><button type="button" class="btn btn-ghost btn-sm" data-e="l">Rotate left</button><button type="button" class="btn btn-ghost btn-sm" data-e="r">Rotate right</button><button type="button" class="btn btn-ghost btn-sm" data-e="0">Reset</button></div>'+
+        '<div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-e="x">Cancel</button><button type="button" class="btn btn-solid btn-sm" data-e="ok">Use picture</button></div></div>';
+      var cv=$('.ie-cv',b),cx=cv.getContext('2d');
+      function draw(c,size,fillBg){
+        var k=size/V;c.clearRect(0,0,size,size);if(fillBg){c.fillStyle='#fff';c.fillRect(0,0,size,size)}
+        var base=Math.max(V/im.width,V/im.height);
+        c.save();c.translate(size/2+st.x*k,size/2+st.y*k);c.rotate((st.rot+st.tilt)*Math.PI/180);c.scale(base*st.z*k,base*st.z*k);c.drawImage(im,-im.width/2,-im.height/2);c.restore();
+      }
+      function paint(){draw(cx,V,false);cx.save();cx.fillStyle='rgba(0,0,0,0)';cx.restore()}
+      paint();
+      var drag=null;
+      cv.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,ox:st.x,oy:st.y};cv.setPointerCapture(e.pointerId)});
+      cv.addEventListener('pointermove',function(e){if(!drag)return;st.x=drag.ox+(e.clientX-drag.x)*(V/cv.getBoundingClientRect().width);st.y=drag.oy+(e.clientY-drag.y)*(V/cv.getBoundingClientRect().height);paint()});
+      cv.addEventListener('pointerup',function(){drag=null});cv.addEventListener('pointercancel',function(){drag=null});
+      $('#ie-z',b).addEventListener('input',function(){st.z=+this.value;paint()});
+      $('#ie-t',b).addEventListener('input',function(){st.tilt=+this.value;paint()});
+      function done(v){document.removeEventListener('keydown',key);b.remove();res(v)}
+      function key(e){if(e.key==='Escape')done(null)}
+      b.addEventListener('click',function(e){var a=e.target.dataset&&e.target.dataset.e;
+        if(a==='l'){st.rot-=90;paint()}else if(a==='r'){st.rot+=90;paint()}
+        else if(a==='0'){st.x=st.y=st.tilt=0;st.z=1;st.rot=0;$('#ie-z',b).value=1;$('#ie-t',b).value=0;paint()}
+        else if(a==='x'||e.target===b)done(null);
+        else if(a==='ok'){var o=document.createElement('canvas');o.width=o.height=S;draw(o.getContext('2d'),S,false);var u=o.toDataURL('image/png');if(u.length>130000){var o2=document.createElement('canvas');o2.width=o2.height=S;draw(o2.getContext('2d'),S,true);u=o2.toDataURL('image/jpeg',.9)}done(u)}});
+      document.addEventListener('keydown',key);document.body.appendChild(b);
+    };im.src=r.result};r.readAsDataURL(file);
+  });
+}
 function ask(text,okLabel,danger){
   return new Promise(function(res){
     var b=document.createElement('div');b.className='md-back';
@@ -902,7 +941,7 @@ function loadAppConfig(){
 /* ---------------- Apps store (needs supabase-store.sql) ---------------- */
 var ST={state:'idle',list:[],err:'',cur:null,busy:'',msg:''};
 function loadStore(){ST.state='loading';renderApp();uApi('admin_store_list').then(function(r){ST.list=r||[];ST.state='ready';renderApp()},function(e){ST.state=e.message==='noauth'?'noauth':(e.status===404?'nosql':'error');ST.err=e.message||'';renderApp()})}
-function storeBlank(){return {id:'',name:'',tagline:'',category:'Apps',version:'1.0.0',size_text:'',description:'',icon:'',shots:[],apk_url:'',featured:false,published:true,sort:0}}
+function storeBlank(){return {_new:true,id:'',name:'',tagline:'',category:'Apps',version:'1.0.0',size_text:'',description:'',icon:'',shots:[],apk_url:'',featured:false,published:true,sort:0}}
 function readStoreForm(){
   var f=$('#store-form');if(!f||!ST.cur)return;
   var g=function(n){return f.elements[n]};
@@ -932,7 +971,7 @@ function tabStore(){
 }
 function storeForm(){
   var a=ST.cur,B=ST.busy;
-  return '<form id="store-form" class="ad-form" novalidate><div class="ad-card"><h2>'+(a.id?'Edit app':'New app')+'</h2><div class="ad-grid2">'+
+  return '<form id="store-form" class="ad-form" novalidate><div class="ad-card"><h2>'+(a._new?'New app':'Edit app')+'</h2><div class="ad-grid2">'+
     '<label class="f">App name<input type="text" name="name" maxlength="60" value="'+esc(a.name)+'" required></label>'+
     '<label class="f">Short line<input type="text" name="tagline" maxlength="120" value="'+esc(a.tagline)+'" placeholder="One sentence about the app"></label>'+
     '<label class="f">Category<input type="text" name="category" maxlength="30" value="'+esc(a.category)+'" placeholder="Tools, Games…"></label>'+
@@ -945,7 +984,7 @@ function storeForm(){
       '<div class="f"><span>Screenshots (up to 5)</span><div class="sa-shots">'+a.shots.map(function(u,i){return '<span class="sa-sh"><img alt="" src="'+esc(u)+'"><button type="button" data-act="st-sh-rm" data-i="'+i+'" aria-label="Remove screenshot">&times;</button></span>'}).join('')+
       (a.shots.length<5?'<input type="file" id="sa-sh" accept="image/*" multiple hidden><label class="sa-add" for="sa-sh">+ Add</label>':'')+'</div></div></div>'+
     '<div class="ad-card"><h2>Download file</h2><p class="ad-muted">Upload the APK here (up to 50 MB), or paste a link to the file if it is stored somewhere else.</p>'+
-      '<div class="al-row"><input type="file" id="sa-apk" accept=".apk,application/vnd.android.package-archive" hidden><label class="btn btn-ghost btn-sm" for="sa-apk">'+(B==='apk'?'Uploading…':'Upload APK')+'</label><span class="ad-muted" id="sa-apk-st">'+(a.apk_url?'A file is set.':'No file yet.')+'</span></div>'+
+      '<div class="al-row"><input type="file" id="sa-apk" accept=".apk,application/vnd.android.package-archive" hidden><label class="btn btn-ghost btn-sm" for="sa-apk">'+(B==='apk'?'Uploading…':'Upload APK')+'</label><span class="ad-muted" id="sa-apk-st">'+(a.apk_url?'A file is set.':'No file yet.')+'</span>'+(storagePath(a.apk_url)?'<button type="button" class="btn btn-ghost btn-sm sa-del" data-act="st-apk-rm">Remove file</button>':'')+'</div>'+
       '<label class="f">File link<input type="url" name="apk_url" value="'+esc(a.apk_url)+'" placeholder="https://…"></label></div>'+
     '<div class="ad-card"><div class="ad-toggle"><div><b>Show on the website</b><span>Turn off to keep it hidden while you work on it.</span></div><label class="ad-sw"><input type="checkbox" name="published"'+(a.published?' checked':'')+' aria-label="Show on the website"><i></i></label></div>'+
       '<div class="ad-toggle"><div><b>Featured</b><span>Shows it in the big row at the top of the page.</span></div><label class="ad-sw"><input type="checkbox" name="featured"'+(a.featured?' checked':'')+' aria-label="Featured"><i></i></label></div></div>'+
@@ -957,16 +996,17 @@ function storeAct(a,t){
   if(a==='st-new'){ST.cur=storeBlank();ST.msg='';renderApp();return}
   if(a==='st-edit'){var o=ST.list[i];ST.cur=Object.assign(storeBlank(),o,{shots:(o.shots||[]).slice()});ST.msg='';renderApp();return}
   if(a==='st-cancel'){ST.cur=null;renderApp();return}
+  if(a==='st-apk-rm'){readStoreForm();ask('Delete the uploaded file from storage? People will not be able to download it until you upload a new one.','Delete file',true).then(function(ok){if(!ok)return;var u=ST.cur.apk_url;ST.cur.apk_url='';ST.cur.size_text='';deleteStored(u);ST.msg={t:'File deleted. Press Save app to finish.'};renderApp()});return}
   if(a==='st-ic-clear'){readStoreForm();ST.cur.icon='';renderApp();return}
   if(a==='st-sh-rm'){readStoreForm();ST.cur.shots.splice(i,1);renderApp();return}
   if(a==='st-toggle'){var x=ST.list[i];uApi('admin_store_save',{p:{id:x.id,published:!x.published}}).then(function(){ST.msg={t:x.published?'Hidden from the website.':'Now live on the website.'};loadStore()},function(er){ST.msg={t:er.message||'Failed.',err:1};renderApp()});return}
-  if(a==='st-del'){var d=ST.list[i];ask('Delete "'+d.name+'"? This cannot be undone.','Delete',true).then(function(ok){if(ok)uApi('admin_store_delete',{p_id:d.id}).then(function(){ST.msg={t:'Deleted.'};loadStore()},function(er){ST.msg={t:er.message||'Failed.',err:1};renderApp()})});return}
+  if(a==='st-del'){var d=ST.list[i];ask('Delete "'+d.name+'"? This cannot be undone.','Delete',true).then(function(ok){if(ok)uApi('admin_store_delete',{p_id:d.id}).then(function(){deleteStored(d.apk_url);ST.msg={t:'Deleted.'};loadStore()},function(er){ST.msg={t:er.message||'Failed.',err:1};renderApp()})});return}
 }
 function saveStore(f){
   readStoreForm();var a=ST.cur;
   if(!a.name.trim()){ST.msg={t:'Please write the app name.',err:1};renderApp();return}
   ST.busy='save';renderApp();
-  var p=Object.assign({},a);if(!p.id)delete p.id;
+  var p=Object.assign({},a);delete p._new;if(!p.id)delete p.id;
   uApi('admin_store_save',{p:p}).then(function(){ST.busy='';ST.cur=null;ST.msg={t:'Saved.'};loadStore()},function(er){ST.busy='';ST.msg={t:er.status===404?'Run supabase-store.sql in Supabase first.':(er.message||'Could not save.'),err:1};renderApp()});
 }
 function resizeImg(file,max,mode){return new Promise(function(ok,no){
@@ -978,19 +1018,27 @@ function resizeImg(file,max,mode){return new Promise(function(ok,no){
 function uploadApk(file){
   var C=window.SK_CFG||{},S=window.skUser;
   return S.token().then(function(t){if(!t)throw new Error('Please connect first.');
-    var path='apk/'+Date.now()+'-'+file.name.replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80);
+    if(!ST.cur.id)ST.cur.id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)});
+    var path='apk/'+ST.cur.id+'.apk';
     return fetch(C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-apps/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':file.type||'application/vnd.android.package-archive','x-upsert':'true'},body:file})
       .then(function(r){if(!r.ok)return r.text().then(function(x){var m='Upload failed.';try{m=JSON.parse(x).message||m}catch(e){}if(r.status===404||/bucket/i.test(m))m='Run supabase-store.sql first (it creates the file storage).';if(r.status===413)m='The file is too big (50 MB is the limit).';throw new Error(m)});
-        return C.url.replace(/\/+$/,'')+'/storage/v1/object/public/sk-apps/'+path})})}
+        return C.url.replace(/\/+$/,'')+'/storage/v1/object/public/sk-apps/'+path+'?v='+Date.now()})})}
+function storagePath(u){var m=String(u||'').match(/\/storage\/v1\/object\/public\/sk-apps\/([^?#]+)/);return m?decodeURIComponent(m[1]):''}
+function deleteStored(u){var p=storagePath(u),C=window.SK_CFG||{},S=window.skUser;if(!p||!S)return Promise.resolve();return S.token().then(function(t){if(!t)return;return fetch(C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-apps/'+p.split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:C.anon,Authorization:'Bearer '+t}})}).catch(function(){})}
 app.addEventListener('change',function(e){
   var t=e.target;if(!ST.cur)return;
-  if(t.id==='sa-ic'&&t.files[0]){readStoreForm();resizeImg(t.files[0],192,'sq').then(function(u){ST.cur.icon=u;renderApp()},function(){flash('That image could not be read.','err')});return}
+  if(t.id==='sa-ic'&&t.files[0]){var icf=t.files[0];t.value='';if(!/^image\//.test(icf.type)){flash('Please choose an image file.','err');return}readStoreForm();editImage(icf,192).then(function(u){if(u){ST.cur.icon=u}renderApp()});return}
   if(t.id==='sa-sh'&&t.files.length){readStoreForm();var fs=[].slice.call(t.files).slice(0,5-ST.cur.shots.length);
     Promise.all(fs.map(function(f){return resizeImg(f,720,'fit')})).then(function(us){ST.cur.shots=ST.cur.shots.concat(us);renderApp()},function(){flash('An image could not be read.','err')});return}
-  if(t.id==='sa-apk'&&t.files[0]){var f=t.files[0];
+  if(t.id==='sa-apk'&&t.files[0]){var f=t.files[0];t.value='';
     if(f.size>50*1048576){flash('The file is over 50 MB. Upload it somewhere else and paste the link.','err');return}
-    readStoreForm();ST.busy='apk';renderApp();
-    uploadApk(f).then(function(u){ST.cur.apk_url=u;ST.cur.size_text=(f.size/1048576).toFixed(1)+' MB';ST.busy='';ST.msg={t:'File uploaded. Press Save app.'};renderApp()},function(er){ST.busy='';ST.msg={t:er.message||'Upload failed.',err:1};renderApp()});return}
+    readStoreForm();
+    var go=function(){ST.busy='apk';renderApp();
+      uploadApk(f).then(function(u){var old=ST.cur.apk_url;ST.cur.apk_url=u;ST.cur.size_text=(f.size/1048576).toFixed(1)+' MB';
+        if(old&&storagePath(old)&&storagePath(old)!==storagePath(u))deleteStored(old);
+        ST.busy='';ST.msg={t:'File uploaded'+(old?' and the old one replaced':'')+'. Press Save app.'};renderApp()},function(er){ST.busy='';ST.msg={t:er.message||'Upload failed.',err:1};renderApp()})};
+    if(ST.cur.apk_url)ask('This app already has a file'+(ST.cur.version?' (version '+ST.cur.version+')':'')+'. The new file will replace it and the old one will be deleted. Continue?','Replace file',true).then(function(ok){if(ok)go()});else go();
+    return}
 });
 
 function tabApp(){
@@ -1218,12 +1266,8 @@ app.addEventListener('change',function(e){
   if(e.target.id!=='al-file')return;
   var f=e.target.files&&e.target.files[0];if(!f)return;
   if(!/^image\//.test(f.type)){flash('Please choose an image file.','err');return}
-  var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
-    var c=document.createElement('canvas'),m=Math.min(im.width,im.height),S=192;c.width=c.height=S;
-    c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);
-    var u=c.toDataURL('image/png');if(u.length>130000)u=c.toDataURL('image/jpeg',.88);
-    var hf=$('input[name="appLogo"]');if(hf)hf.value=u;var g=$('#al-img'),nn=$('#al-none');if(g){g.src=u;g.hidden=false}if(nn)nn.hidden=true};
-    im.onerror=function(){flash('That image could not be read.','err')};im.src=r.result};r.readAsDataURL(f);
+  editImage(f,192).then(function(u){e.target.value='';if(!u)return;
+    var hf=$('input[name="appLogo"]');if(hf)hf.value=u;var g=$('#al-img'),nn=$('#al-none');if(g){g.src=u;g.hidden=false}if(nn)nn.hidden=true});
 });
 app.addEventListener('change',function(e){
   var t=e.target;
