@@ -316,7 +316,7 @@ function forgotView(){
 
 
 /* ---------------- logged-in app ---------------- */
-var NAVI={"notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
+var NAVI={"store": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/>", "notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
 
 /* ---------------- users (needs Supabase + supabase-admin.sql and supabase-owner.sql) ---------------- */
 var U={state:'idle',list:[],q:'',open:null,err:'',who:'all',st:'all',sort:'new'};
@@ -428,7 +428,7 @@ function connect(form){
     var r=a[0],j=a[1];
     if(!r.ok||!j.access_token){go.disabled=false;go.lastChild.textContent='Connect';bad(/banned|blocked/i.test(j&&(j.msg||j.error_description)||'')?'This account is blocked.':'Wrong password. If you never set a password, set one on your Profile page first.');return}
     try{localStorage.setItem('sk_sess',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,provider:'email'}))}catch(e){}
-    U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ME={is_owner:false,name:'Admin',email:null,limited:true};
+    U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ST.state='idle';ST.cur=null;ME={is_owner:false,name:'Admin',email:null,limited:true};
     var pwb=document.querySelector('.md-pw');if(pwb&&pwb.parentNode)pwb.parentNode.remove();
     if(window.skUser&&window.skUser.get)window.skUser.get(true);
     uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(){renderApp()});renderApp();
@@ -538,6 +538,26 @@ function ptBtn(x){
   if(!x.blocked)return 'Block';
   return ({limit:x.until?'End wait now':'Unblock (60-day wait starts)',ban:'Unban account'})[x.kind]||'Unblock';
 }
+
+/* codes grouped by person: person > their codes (1st, 2nd, ...) > people who joined with that code */
+function codesByPerson(codes,refs,dt){
+  if(!codes.length)return '<p class="ad-muted">No codes yet.</p>';
+  var by={},order=[];
+  codes.forEach(function(c){var k=String(c.owner_id);if(!by[k]){by[k]={id:k,name:c.owner_name,email:c.owner_email,codes:[]};order.push(k)}by[k].codes.push(c)});
+  var ord=function(n){var m=n%100;return n+((m>=11&&m<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))};
+  var open=PT.open||(PT.open={});
+  var people=order.map(function(k){
+    var P=by[k],cs=P.codes.slice().sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at)}),joined=0,appr=0,act=0,last=cs[cs.length-1];
+    cs.forEach(function(c){joined+=c.joined||0;appr+=c.approved||0;if(c.active)act++});
+    var hay=(P.name+' '+P.email+' '+P.id+' '+cs.map(function(c){return c.code}).join(' ')).toLowerCase();
+    var inner=cs.map(function(c,n){
+      var mem=refs.filter(function(r){return r.code===c.code}),ck='c'+k+'-'+c.code;
+      return '<details class="pc-code" data-k="'+esc(ck)+'"'+(open[ck]?' open':'')+'><summary><b>'+ord(n+1)+' code</b><code>'+esc(c.code)+'</code><span>made '+esc(dt(c.created_at))+' · ends '+esc(dt(c.expires_at))+'</span><span class="pc-n">'+c.joined+' / '+c.max_uses+' joined</span><em class="chip'+(c.active?' ok':'')+'">'+(c.active?'Active':'Ended')+'</em></summary>'+
+        '<div class="pc-mem">'+(mem.length?mem.map(function(r){return '<div class="pc-m"><b>'+esc(r.referred||'-')+'</b><span>'+esc(r.referred_email||'')+'</span><span>'+esc(dt(r.created_at))+'</span><em class="chip'+(r.status==='approved'?' ok':'')+'">'+(r.status==='approved'?'Approved':'Waiting')+'</em></div>'}).join(''):'<p class="ad-muted">Nobody joined with this code.</p>')+'</div></details>'}).join('');
+    return '<details class="pc-person" data-k="p'+esc(k)+'" data-s="'+esc(hay)+'"'+(open['p'+k]?' open':'')+'><summary><span class="pc-who"><b>'+esc(P.name||'-')+'</b><span>'+esc(P.email||'')+' · ID '+esc(k.slice(0,8))+'</span></span>'+
+      '<span class="pc-stat"><b>'+cs.length+'</b> code'+(cs.length>1?'s':'')+'</span><span class="pc-stat"><b>'+joined+'</b> joined</span><span class="pc-stat"><b>'+appr+'</b> approved</span><span class="pc-stat pc-last">last '+esc(dt(last.created_at))+'</span>'+(act?'<em class="chip ok">Active</em>':'<em class="chip">No active code</em>')+'</summary><div class="pc-codes">'+inner+'</div></details>'}).join('');
+  return '<input type="search" id="pc-q" class="pc-q" placeholder="Search a person, email or code" autocomplete="off" aria-label="Search codes"><div class="pc-list" id="pc-list">'+people+'</div>';
+}
 function tabPoints(){
   var h='<div class="ad-head"><h1>Points</h1><p class="ad-muted">Reference codes made by users, who joined with them, and how many points each person has. Points are added by the server only.</p></div>';
   if(PT.state==='idle'){loadPoints();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
@@ -548,11 +568,10 @@ function tabPoints(){
   var act=codes.filter(function(c){return c.active}).length,appr=refs.filter(function(r){return r.status==='approved'}).length,pend=refs.length-appr,tot=bal.reduce(function(a,b){return a+(b.balance||0)},0);
   var k=[['Active codes',act],['People joined',refs.length],['Waiting approval',pend],['Points in wallets',tot]].map(function(x){return '<div class="ad-kpi"><div><span>'+x[0]+'</span><b>'+x[1]+'</b></div></div>'}).join('');
   var dt=function(v){try{return new Date(v).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
-  var views=[['codes','Codes'],['joined','Joined'],['people','People'],['phones','Phones'],['bal','Balances'],['rules','Rules']];
+  var views=[['codes','Codes'],['people','People'],['phones','Phones'],['bal','Balances'],['rules','Rules']];
   var tabs='<div class="seg seg-sub" role="tablist" aria-label="Points views">'+views.map(function(v){return '<button type="button" role="tab" data-act="pt-view" data-v="'+v[0]+'"'+(PT.view===v[0]?' aria-current="true"':'')+'>'+v[1]+'</button>'}).join('')+'</div>';
   var body='';
-  if(PT.view==='codes')body='<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Code</th><th>Owner</th><th>Joined</th><th>Approved</th><th>Made</th><th>Ends</th><th>State</th></tr></thead><tbody>'+(codes.map(function(c){return '<tr><td><b>'+esc(c.code)+'</b></td><td>'+esc(c.owner_name||'-')+'<span>'+esc(c.owner_email||'')+' · ID '+esc(String(c.owner_id).slice(0,8))+'</span></td><td>'+c.joined+' / '+c.max_uses+'</td><td>'+c.approved+'</td><td>'+esc(dt(c.created_at))+'</td><td>'+esc(dt(c.expires_at))+'</td><td><em class="chip'+(c.active?' ok':'')+'">'+(c.active?'Active':'Ended')+'</em></td></tr>'}).join('')||'<tr><td colspan="7" class="ad-muted">No codes yet.</td></tr>')+'</tbody></table></div>';
-  if(PT.view==='joined')body='<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>New member</th><th>Used code</th><th>Code owner</th><th>Joined</th><th>Status</th></tr></thead><tbody>'+(refs.map(function(r){return '<tr><td>'+esc(r.referred||'-')+'<span>'+esc(r.referred_email||'')+'</span></td><td>'+esc(r.code)+'</td><td>'+esc(r.referrer||'-')+'</td><td>'+esc(dt(r.created_at))+'</td><td><em class="chip'+(r.status==='approved'?' ok':'')+'">'+(r.status==='approved'?'Approved':'Waiting')+'</em></td></tr>'}).join('')||'<tr><td colspan="5" class="ad-muted">Nobody has joined with a code yet.</td></tr>')+'</tbody></table></div>';
+  if(PT.view==='codes')body=codesByPerson(codes,refs,dt);
   if(PT.view==='bal')body='<div class="pt-blk"><input id="pg-who" placeholder="Email or user ID" autocomplete="off"><input id="pg-n" placeholder="Points" inputmode="numeric" style="max-width:110px"><input id="pg-note" placeholder="Note shown to the user (optional)" maxlength="200" autocomplete="off"><button class="btn btn-solid btn-sm" type="button" data-act="pt-grant">Give points</button></div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Usable now</th><th>Earned</th><th>Spent</th></tr></thead><tbody>'+(bal.map(function(b){return '<tr><td>'+esc(b.name||'-')+'<span>'+esc(b.email||'')+'</span></td><td><b>'+(b.balance||0)+'</b></td><td>'+b.earned+'</td><td>'+b.spent+'</td></tr>'}).join('')||'<tr><td colspan="4" class="ad-muted">No points earned yet.</td></tr>')+'</tbody></table></div>';
   if(PT.view==='phones'){var ph=PT.ph;
     body='<p class="ad-muted pt-hint">Only people who pressed Verify in their profile appear here. Check the number (for example by calling or messaging it), then press Verify. They get a notification and can use Points. If a person changes the number, it needs a new request.</p>'+
@@ -657,7 +676,7 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
 var animT=0;
 /* fade the old view out, then draw the new one and let it fade in (about 0.8 s in total) */
 function smooth(fn){
@@ -681,7 +700,7 @@ function renderApp(){
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
     '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+
     TABS.filter(function(t){return t[0]!=='admins'||ME.is_owner}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
-  var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
+  var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
   app.innerHTML='<div class="ad-shell">'+h+'</div>';
   enhance(app);
   if(ui.tab==='security'&&ui.chgOpen&&!ui.setup){var host=$('#chg-host');if(host)setupForm(host,true)}
@@ -879,6 +898,101 @@ function loadAppConfig(){
     renderApp();
   });
 }
+
+/* ---------------- Apps store (needs supabase-store.sql) ---------------- */
+var ST={state:'idle',list:[],err:'',cur:null,busy:'',msg:''};
+function loadStore(){ST.state='loading';renderApp();uApi('admin_store_list').then(function(r){ST.list=r||[];ST.state='ready';renderApp()},function(e){ST.state=e.message==='noauth'?'noauth':(e.status===404?'nosql':'error');ST.err=e.message||'';renderApp()})}
+function storeBlank(){return {id:'',name:'',tagline:'',category:'Apps',version:'1.0.0',size_text:'',description:'',icon:'',shots:[],apk_url:'',featured:false,published:true,sort:0}}
+function readStoreForm(){
+  var f=$('#store-form');if(!f||!ST.cur)return;
+  var g=function(n){return f.elements[n]};
+  ['name','tagline','category','version','size_text','description','apk_url'].forEach(function(n){if(g(n))ST.cur[n]=g(n).value});
+  if(g('sort'))ST.cur.sort=parseInt(g('sort').value,10)||0;
+  if(g('published'))ST.cur.published=g('published').checked;
+  if(g('featured'))ST.cur.featured=g('featured').checked;
+}
+function tabStore(){
+  var h='<div class="ad-head"><div><h1>Apps</h1><p class="ad-muted">The apps shown on the SK Apps page of your website. Add an app, upload its file, and switch it on when it is ready.</p></div>'+
+    '<div class="ad-btns"><button type="button" class="btn btn-ghost btn-sm" data-act="st-refresh">Refresh</button>'+(ST.cur?'':'<button type="button" class="btn btn-solid btn-sm" data-act="st-new">Add app</button>')+'</div></div>';
+  if(ST.state==='idle'){loadStore();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(ST.state==='loading'&&!ST.list.length)return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
+  if(ST.state==='noauth')return connectCard(h);
+  if(ST.state==='nosql')return h+'<div class="ad-card"><p class="ad-msg warn">The apps database part is not installed yet. Open Supabase, then SQL Editor, and run <b>supabase-store.sql</b> once. Then press Refresh.</p></div>';
+  if(ST.state==='error')return h+'<div class="ad-card"><p class="ad-msg err">'+esc(ST.err)+'</p></div>';
+  var note=ST.msg?'<p class="ad-msg '+(ST.msg.err?'err':'ok')+'">'+esc(ST.msg.t)+'</p>':'';
+  if(ST.cur)return h+note+storeForm();
+  if(!ST.list.length)return h+note+'<div class="ad-card"><p class="ad-muted">No apps yet. Press <b>Add app</b> to list your first one.</p></div>';
+  return h+note+'<div class="ad-card sa-list">'+ST.list.map(function(a,i){
+    return '<div class="sa-row"><span class="sa-ic">'+(a.icon?'<img src="'+esc(a.icon)+'" alt="">':esc((a.name||'?').charAt(0).toUpperCase()))+'</span>'+
+      '<div class="sa-main"><b>'+esc(a.name)+'</b><span>'+esc(a.tagline||'No short line')+'</span>'+
+      '<em>'+(a.published?'<u class="on">Live</u>':'<u>Hidden</u>')+(a.featured?'<u class="on">Featured</u>':'')+esc([a.category,a.version?'v'+a.version:'',a.size_text,(a.downloads||0)+' downloads'].filter(Boolean).join(' · '))+'</em></div>'+
+      '<div class="sa-btns"><button type="button" class="btn btn-ghost btn-sm" data-act="st-edit" data-i="'+i+'">Edit</button>'+
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="st-toggle" data-i="'+i+'">'+(a.published?'Hide':'Show')+'</button>'+
+      '<button type="button" class="btn btn-ghost btn-sm sa-del" data-act="st-del" data-i="'+i+'">Delete</button></div></div>'}).join('')+'</div>';
+}
+function storeForm(){
+  var a=ST.cur,B=ST.busy;
+  return '<form id="store-form" class="ad-form" novalidate><div class="ad-card"><h2>'+(a.id?'Edit app':'New app')+'</h2><div class="ad-grid2">'+
+    '<label class="f">App name<input type="text" name="name" maxlength="60" value="'+esc(a.name)+'" required></label>'+
+    '<label class="f">Short line<input type="text" name="tagline" maxlength="120" value="'+esc(a.tagline)+'" placeholder="One sentence about the app"></label>'+
+    '<label class="f">Category<input type="text" name="category" maxlength="30" value="'+esc(a.category)+'" placeholder="Tools, Games…"></label>'+
+    '<label class="f">Version<input type="text" name="version" maxlength="20" value="'+esc(a.version)+'"></label>'+
+    '<label class="f">File size<input type="text" name="size_text" maxlength="20" value="'+esc(a.size_text)+'" placeholder="Filled in when you upload"></label>'+
+    '<label class="f">Order (small number shows first)<input type="number" name="sort" value="'+esc(a.sort)+'"></label>'+
+    '</div><label class="f">Description<textarea name="description" rows="5" maxlength="4000">'+esc(a.description)+'</textarea></label></div>'+
+    '<div class="ad-card"><h2>Pictures</h2><div class="f"><span>App icon</span><div class="al-row"><span class="al-box">'+(a.icon?'<img alt="" src="'+esc(a.icon)+'">':'<i>No icon</i>')+'</span>'+
+      '<input type="file" id="sa-ic" accept="image/*" hidden><label class="btn btn-ghost btn-sm" for="sa-ic">Choose icon</label>'+(a.icon?'<button type="button" class="btn btn-ghost btn-sm" data-act="st-ic-clear">Remove</button>':'')+'</div></div>'+
+      '<div class="f"><span>Screenshots (up to 5)</span><div class="sa-shots">'+a.shots.map(function(u,i){return '<span class="sa-sh"><img alt="" src="'+esc(u)+'"><button type="button" data-act="st-sh-rm" data-i="'+i+'" aria-label="Remove screenshot">&times;</button></span>'}).join('')+
+      (a.shots.length<5?'<input type="file" id="sa-sh" accept="image/*" multiple hidden><label class="sa-add" for="sa-sh">+ Add</label>':'')+'</div></div></div>'+
+    '<div class="ad-card"><h2>Download file</h2><p class="ad-muted">Upload the APK here (up to 50 MB), or paste a link to the file if it is stored somewhere else.</p>'+
+      '<div class="al-row"><input type="file" id="sa-apk" accept=".apk,application/vnd.android.package-archive" hidden><label class="btn btn-ghost btn-sm" for="sa-apk">'+(B==='apk'?'Uploading…':'Upload APK')+'</label><span class="ad-muted" id="sa-apk-st">'+(a.apk_url?'A file is set.':'No file yet.')+'</span></div>'+
+      '<label class="f">File link<input type="url" name="apk_url" value="'+esc(a.apk_url)+'" placeholder="https://…"></label></div>'+
+    '<div class="ad-card"><div class="ad-toggle"><div><b>Show on the website</b><span>Turn off to keep it hidden while you work on it.</span></div><label class="ad-sw"><input type="checkbox" name="published"'+(a.published?' checked':'')+' aria-label="Show on the website"><i></i></label></div>'+
+      '<div class="ad-toggle"><div><b>Featured</b><span>Shows it in the big row at the top of the page.</span></div><label class="ad-sw"><input type="checkbox" name="featured"'+(a.featured?' checked':'')+' aria-label="Featured"><i></i></label></div></div>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="submit"'+(B?' disabled':'')+'>'+(B==='save'?'Saving…':'Save app')+'</button><button type="button" class="btn btn-ghost" data-act="st-cancel">Cancel</button></div></form>';
+}
+function storeAct(a,t){
+  var i=+t.dataset.i;
+  if(a==='st-refresh'){ST.msg='';loadStore();return}
+  if(a==='st-new'){ST.cur=storeBlank();ST.msg='';renderApp();return}
+  if(a==='st-edit'){var o=ST.list[i];ST.cur=Object.assign(storeBlank(),o,{shots:(o.shots||[]).slice()});ST.msg='';renderApp();return}
+  if(a==='st-cancel'){ST.cur=null;renderApp();return}
+  if(a==='st-ic-clear'){readStoreForm();ST.cur.icon='';renderApp();return}
+  if(a==='st-sh-rm'){readStoreForm();ST.cur.shots.splice(i,1);renderApp();return}
+  if(a==='st-toggle'){var x=ST.list[i];uApi('admin_store_save',{p:{id:x.id,published:!x.published}}).then(function(){ST.msg={t:x.published?'Hidden from the website.':'Now live on the website.'};loadStore()},function(er){ST.msg={t:er.message||'Failed.',err:1};renderApp()});return}
+  if(a==='st-del'){var d=ST.list[i];ask('Delete "'+d.name+'"? This cannot be undone.','Delete',true).then(function(ok){if(ok)uApi('admin_store_delete',{p_id:d.id}).then(function(){ST.msg={t:'Deleted.'};loadStore()},function(er){ST.msg={t:er.message||'Failed.',err:1};renderApp()})});return}
+}
+function saveStore(f){
+  readStoreForm();var a=ST.cur;
+  if(!a.name.trim()){ST.msg={t:'Please write the app name.',err:1};renderApp();return}
+  ST.busy='save';renderApp();
+  var p=Object.assign({},a);if(!p.id)delete p.id;
+  uApi('admin_store_save',{p:p}).then(function(){ST.busy='';ST.cur=null;ST.msg={t:'Saved.'};loadStore()},function(er){ST.busy='';ST.msg={t:er.status===404?'Run supabase-store.sql in Supabase first.':(er.message||'Could not save.'),err:1};renderApp()});
+}
+function resizeImg(file,max,mode){return new Promise(function(ok,no){
+  var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
+    var c=document.createElement('canvas'),w,h;
+    if(mode==='sq'){var m=Math.min(im.width,im.height);c.width=c.height=max;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,max,max);ok(c.toDataURL('image/png'));return}
+    var k=Math.min(1,max/Math.max(im.width,im.height));w=Math.round(im.width*k);h=Math.round(im.height*k);c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);ok(c.toDataURL('image/jpeg',.82))};
+    im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
+function uploadApk(file){
+  var C=window.SK_CFG||{},S=window.skUser;
+  return S.token().then(function(t){if(!t)throw new Error('Please connect first.');
+    var path='apk/'+Date.now()+'-'+file.name.replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80);
+    return fetch(C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-apps/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':file.type||'application/vnd.android.package-archive','x-upsert':'true'},body:file})
+      .then(function(r){if(!r.ok)return r.text().then(function(x){var m='Upload failed.';try{m=JSON.parse(x).message||m}catch(e){}if(r.status===404||/bucket/i.test(m))m='Run supabase-store.sql first (it creates the file storage).';if(r.status===413)m='The file is too big (50 MB is the limit).';throw new Error(m)});
+        return C.url.replace(/\/+$/,'')+'/storage/v1/object/public/sk-apps/'+path})})}
+app.addEventListener('change',function(e){
+  var t=e.target;if(!ST.cur)return;
+  if(t.id==='sa-ic'&&t.files[0]){readStoreForm();resizeImg(t.files[0],192,'sq').then(function(u){ST.cur.icon=u;renderApp()},function(){flash('That image could not be read.','err')});return}
+  if(t.id==='sa-sh'&&t.files.length){readStoreForm();var fs=[].slice.call(t.files).slice(0,5-ST.cur.shots.length);
+    Promise.all(fs.map(function(f){return resizeImg(f,720,'fit')})).then(function(us){ST.cur.shots=ST.cur.shots.concat(us);renderApp()},function(){flash('An image could not be read.','err')});return}
+  if(t.id==='sa-apk'&&t.files[0]){var f=t.files[0];
+    if(f.size>50*1048576){flash('The file is over 50 MB. Upload it somewhere else and paste the link.','err');return}
+    readStoreForm();ST.busy='apk';renderApp();
+    uploadApk(f).then(function(u){ST.cur.apk_url=u;ST.cur.size_text=(f.size/1048576).toFixed(1)+' MB';ST.busy='';ST.msg={t:'File uploaded. Press Save app.'};renderApp()},function(er){ST.busy='';ST.msg={t:er.message||'Upload failed.',err:1};renderApp()});return}
+});
+
 function tabApp(){
   var h='<div class="ad-head"><div><h1>Mobile App Infrastructure</h1><p class="ad-muted">Control live Android SK App configuration, sections, banners, and maintenance directly from Supabase.</p></div>'+
     '<button type="button" class="btn btn-ghost btn-sm" data-act="app-refresh">Refresh</button></div>';
@@ -982,6 +1096,7 @@ function onClick(e){
   if(a==='discard'){ask('Discard your saved changes and go back to the published version?','Discard',true).then(function(ok){if(ok){store.del(SK.DRAFT_KEY);draft=null;loadDraft();flash('Changes discarded.');renderApp()}});return}
   if(a==='u-refresh'){loadUsers();return}
   if(a==='app-refresh'){loadAppConfig();return}
+  if(a&&a.indexOf('st-')===0){storeAct(a,t);return}
   if(a==='al-clear'){var hf=$('input[name="appLogo"]');if(hf)hf.value='';var im=$('#al-img'),nn=$('#al-none');if(im){im.hidden=true;im.removeAttribute('src')}if(nn)nn.hidden=false;return}
   if(a==='a-refresh'){loadAnalysis();return}
   if(a==='o-refresh'){loadOrders();return}
@@ -1035,6 +1150,7 @@ acts.addEventListener('click',onClick);
 app.addEventListener('input',function(e){if(e.target.id==='u-q'){U.q=e.target.value;var b=$('#u-body');if(b)b.innerHTML=uRows();enhance(app)}});
 app.addEventListener('submit',function(e){
   if(e.target.id==='connect-form'){e.preventDefault();connect(e.target);return}
+  if(e.target.id==='store-form'){e.preventDefault();saveStore(e.target);return}
   var id=e.target.id;
   if(e.target.classList.contains('fb-form')){
     e.preventDefault();var fid=+e.target.dataset.id,txt=$('#f-text').value.trim();
@@ -1137,4 +1253,6 @@ app.addEventListener('change',function(e){
 });
 
 view();
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.dataset&&d.dataset.k&&/^(p|c)/.test(d.dataset.k)&&d.closest('#pc-list')){(PT.open||(PT.open={}))[d.dataset.k]=d.open}},true);
+app.addEventListener('input',function(e){if(e.target.id!=='pc-q')return;var q=e.target.value.trim().toLowerCase();[].forEach.call(document.querySelectorAll('#pc-list>.pc-person'),function(d){d.hidden=!!q&&d.dataset.s.indexOf(q)<0})});
 })();
