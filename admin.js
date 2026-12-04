@@ -414,16 +414,23 @@ function verifyStart(){
   var w=window.open(C.url.replace(/\/+$/,'')+'/auth/v1/authorize?provider=google&prompt=select_account&redirect_to='+encodeURIComponent(back),'sk-verify','width=480,height=660');
   if(!w)return bad('The window was blocked. Allow pop-ups for this page and press Verify again.');
   go.disabled=true;go.lastChild.textContent='Waiting…';
-  var timer=setInterval(function(){if(w.closed){end();go.disabled=false;go.lastChild.textContent='Verify';bad('The window closed before verification finished. If it opened the website instead, the admin address must be added to the Redirect URLs in Supabase (see the setup note).')}},600);
-  function end(){clearInterval(timer);window.removeEventListener('message',onMsg)}
+  var done=false,bc=null;
+  try{localStorage.setItem('sk_vpend',String(Date.now()))}catch(x){}
+  try{bc=new BroadcastChannel('sk-admin-verify');bc.onmessage=function(m){if(m.data&&m.data.type==='sk-admin-verify')finish(m.data.access)}}catch(x){}
+  var timer=setInterval(function(){if(w.closed&&!done){end();go.disabled=false;go.lastChild.textContent='Verify';bad('The window closed before verification finished. Please press Verify and pick your Google account again.')}},900);
+  function end(){clearInterval(timer);window.removeEventListener('message',onMsg);try{localStorage.removeItem('sk_vpend')}catch(x){}try{bc&&bc.close()}catch(x){}}
   function onMsg(e){
     if(e.origin!==location.origin||e.source!==w||!e.data||e.data.type!=='sk-admin-verify')return;
+    finish(e.data.access);
+  }
+  function finish(access){
+    if(done)return;done=true;
     end();try{w.close()}catch(x){}
     go.disabled=false;go.lastChild.textContent='Verify';
-    if(!e.data.access)return bad('Verification did not finish. Please try again.');
-    fetch(C.url.replace(/\/+$/,'')+'/auth/v1/user',{headers:{apikey:C.anon,Authorization:'Bearer '+e.data.access}}).then(function(r){return r.ok?r.json():null}).then(function(u){
+    if(!access)return bad('Verification did not finish. Please try again.');
+    fetch(C.url.replace(/\/+$/,'')+'/auth/v1/user',{headers:{apikey:C.anon,Authorization:'Bearer '+access}}).then(function(r){return r.ok?r.json():null}).then(function(u){
       if(!u||!u.email)return bad('Verification did not finish. Please try again.');
-      passwordStep(u.email,e.data.access)},function(){bad('Cannot reach the server. Check your connection.')});
+      passwordStep(u.email,access)},function(){bad('Cannot reach the server. Check your connection.')});
   }
   window.addEventListener('message',onMsg);
 }
