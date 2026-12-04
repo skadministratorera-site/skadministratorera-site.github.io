@@ -402,7 +402,7 @@ function uRows(){
 }
 function connectCard(h){
   return h+'<div class="ad-card ad-narrow"><h2>Connect your data</h2><p>Users, Orders, Feedback and Analysis are read from the server, which only accepts your admin account. Press Verify to confirm it is you. A window opens, then you enter your password.</p>'+
-   '<p class="ad-msg err" id="c-err" role="alert" hidden></p><button class="ad-black" type="button" id="c-verify" data-act="c-verify"><span>Verify</span></button></div>';
+   '<p class="ad-msg err" id="c-err" role="alert" hidden></p><button class="ad-black ad-pill" type="button" id="c-verify" data-act="c-verify"><span>Verify</span></button></div>';
 }
 /* step 1: a pop-up proves the account (it never shows a brand name). Step 2: the password window. Both must pass. */
 function verifyStart(){
@@ -414,7 +414,7 @@ function verifyStart(){
   var w=window.open(C.url.replace(/\/+$/,'')+'/auth/v1/authorize?provider=google&prompt=select_account&redirect_to='+encodeURIComponent(back),'sk-verify','width=480,height=660');
   if(!w)return bad('The window was blocked. Allow pop-ups for this page and press Verify again.');
   go.disabled=true;go.lastChild.textContent='Waiting…';
-  var timer=setInterval(function(){if(w.closed){end();go.disabled=false;go.lastChild.textContent='Verify'}},600);
+  var timer=setInterval(function(){if(w.closed){end();go.disabled=false;go.lastChild.textContent='Verify';bad('The window closed before verification finished. If it opened the website instead, the admin address must be added to the Redirect URLs in Supabase (see the setup note).')}},600);
   function end(){clearInterval(timer);window.removeEventListener('message',onMsg)}
   function onMsg(e){
     if(e.origin!==location.origin||e.source!==w||!e.data||e.data.type!=='sk-admin-verify')return;
