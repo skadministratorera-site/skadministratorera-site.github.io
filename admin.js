@@ -214,7 +214,7 @@ function view(){
   if(!draft)loadDraft();
   ME=ME||{is_owner:false,name:'Admin',email:null,limited:true,perms:[]};
   app.dataset.view='app';document.body.dataset.v='app';renderApp();
-  uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
+  uApi('admin_whoami').then(function(me){ME=me;if(me&&me.is_owner&&ACC.state==='idle')loadAcc();renderApp()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
 }
 
 /* ---------------- login: first screen, then the admin code (the owner adds Google) ---------------- */
@@ -233,7 +233,7 @@ function loginView(){
    '<label class="f">Username<input type="text" id="a-user" name="username" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+
    '<label class="f">Password<input type="password" id="a-pw" name="password" autocomplete="current-password"></label>'+
    '<p class="ad-msg err" id="a-err" role="alert" hidden></p>'+
-   '<button class="ad-black" type="submit" id="a-go"><span>Log in</span></button></form></div>';
+   '<button class="ad-black" type="submit" id="a-go"><span>Log in</span></button></form></div><div id="code-slot"></div>';
   var f=$('#login-form'),err=$('#a-err');
   function bad(t){err.textContent=t;err.hidden=false}
   if(LOGIN_MSG){bad(LOGIN_MSG);LOGIN_MSG=''}
@@ -244,39 +244,120 @@ function loginView(){
     var go=$('#a-go');go.disabled=true;go.lastChild.textContent='Checking…';
     fnCall({action:'gate',email:em,username:us,password:pw}).then(function(j){
       go.disabled=false;go.lastChild.textContent='Log in';
-      if(j&&j.ok&&j.token){GT=j.token;codeWindow();return}
+      if(j&&j.ok&&j.token){GT=j.token;f.classList.add('ad-done');[].forEach.call(f.querySelectorAll('input'),function(i){i.readOnly=true});go.hidden=true;codeCard();return}
       bad(j&&j.code==='locked'?'Too many tries. Please wait 15 minutes.':j&&j.code==='nogate'?'The login is not set up yet. Follow the setup notes.':'Those details do not match.');
     },function(er){go.disabled=false;go.lastChild.textContent='Log in';bad(er.message)});
   });
 }
-/* the "Enter your admin code" window */
-function codeWindow(){
-  var b=document.createElement('div');b.className='md-back';
-  b.innerHTML='<div class="md-box md-pw" role="dialog" aria-modal="true" aria-label="Enter your admin code"><h3>Enter your admin code</h3>'+
-    '<form id="code-form" novalidate><label class="f">Admin code<input type="text" id="k-in" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX"></label>'+
-    '<p class="ad-msg err" id="k-err" role="alert" hidden></p><div class="md-row md-left"><button class="ad-black ad-pill" type="submit" id="k-go"><span>Verify</span></button></div></form></div>';
-  function key(e){if(e.key==='Escape')close()}
-  function close(){document.removeEventListener('keydown',key);b.classList.add('md-out');setTimeout(function(){b.remove()},220)}
-  b.addEventListener('click',function(e){if(e.target===b)close()});
-  document.addEventListener('keydown',key);document.body.appendChild(b);
-  var inp=$('#k-in',b),err=$('#k-err',b),go=$('#k-go',b);inp.focus();
-  function bad(t){err.textContent=t;err.hidden=false}
-  function busy(on,t){go.disabled=on;go.lastChild.textContent=on?(t||'Checking…'):'Verify'}
-  inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);inp.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v});
-  $('#code-form',b).addEventListener('submit',function(e){
-    e.preventDefault();err.hidden=true;
-    var code=inp.value.replace(/[^A-Za-z0-9]/g,'');
-    if(code.length!==8)return bad('Enter the 8 letters and numbers of your code.');
-    busy(true);
-    fnCall({action:'code',token:GT,code:code}).then(function(j){
-      if(j&&j.ok&&!j.is_owner&&j.session){signedIn(j.session,'code');close();return}
-      if(j&&j.ok&&j.is_owner){busy(true,'Waiting…');googleStep(code,bad,busy,close);return}
-      busy(false);
-      if(j&&j.code==='pass'){close();GT=null;LOGIN_MSG='That step timed out. Please log in again.';loginView();return}
-      bad(j&&j.code==='locked'?'Too many tries. Please wait 15 minutes.':'That code is not correct.'+(j&&j.left!=null?' '+j.left+' '+(j.left===1?'try':'tries')+' left.':''));
-    },function(er){busy(false);bad(er.message)});
-  });
+/* ---------------- the admin code card (slides in under the first screen) ---------------- */
+var RIGHTS=[
+ ['analysis','Analysis','See visitor numbers, page views, countries and trends. Read only: nothing can be changed here.'],
+ ['orders','Orders','See every order and payment, and change an order\'s status (approve, reject, complete).'],
+ ['points','Points','See all points and referral codes, give or remove points, block or unblock a code, and refresh the exchange rate.'],
+ ['notify','Notifications','Write notifications that every user sees on the website, and delete them again.'],
+ ['feedback','Feedback','Read feedback and complaints, reply to them and delete them.'],
+ ['content','Content','Edit the website lists (skills, projects, journal and similar) as a draft and open Publish to send them live.'],
+ ['pages','Pages and sections','Switch website pages and sections on or off, change the website texts and the skills count, and open Publish.'],
+ ['app','App','Control the live mobile app: sections, banners and maintenance mode.'],
+ ['store','Apps','Add, edit and remove apps on the apps page, upload APK files and logos.'],
+ ['users','Users','See every user, block or unblock accounts, confirm emails and phone numbers, change roles and close appeals. Cannot make or remove admins.']];
+function rightName(k){var r=RIGHTS.filter(function(x){return x[0]===k})[0];return r?r[1]:k}
+function dtFmt(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+var CK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+function stepsHtml(list,i){return '<ol class="cs">'+list.map(function(t,k){return '<li class="'+(k<i?'ok':k===i?'run':'')+'"><i>'+(k<i?CK:'')+'</i><span>'+t+'</span></li>'}).join('')+'</ol>'}
+function codeCard(){
+  var slot=$('#code-slot');if(!slot)return;
+  slot.innerHTML='<section class="ad-code" aria-live="polite"><div class="cc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.2"/></svg></div><div class="cc-body" id="cc-body"></div></section>';
+  var card=slot.firstChild,body=$('#cc-body');
+  setTimeout(function(){try{card.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}},120);
+  function put(html){body.classList.remove('cc-in');void body.offsetWidth;body.innerHTML=html;body.classList.add('cc-in')}
+  function timeout(){GT=null;LOGIN_MSG='That step timed out. Please log in again.';loginView()}
+  function enter(msg){
+    put('<h2>Enter your admin code</h2><p class="cc-sub">The first step is done. Now type the 8 letters and numbers of your own code.</p>'+
+      '<form id="cc-form" novalidate><input type="text" id="cc-in" class="cc-in-box" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" aria-label="Admin code">'+
+      '<p class="ad-msg err" id="cc-err" role="alert"'+(msg?'':' hidden')+'>'+esc(msg||'')+'</p>'+
+      '<div class="cc-row"><button class="ad-black ad-pill" type="submit"><span>Verify</span></button><button class="cc-link" type="button" id="cc-forgot">Forgot your code?</button></div></form>');
+    var inp=$('#cc-in',body);inp.focus();
+    inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);inp.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v});
+    $('#cc-forgot',body).addEventListener('click',recover);
+    $('#cc-form',body).addEventListener('submit',function(e){
+      e.preventDefault();var code=inp.value.replace(/[^A-Za-z0-9]/g,'');
+      if(code.length!==8){var er=$('#cc-err',body);er.textContent='Enter the 8 letters and numbers of your code.';er.hidden=false;return}
+      check(code);
+    });
+  }
+  function check(code){
+    var list=['Checking your code','Authorizing'];
+    put('<h2>One moment</h2><p class="cc-sub">Please wait while we check this.</p>'+stepsHtml(list,0));
+    var tries=Promise.all([fnCall({action:'code',token:GT,code:code}),wait(1300)]);
+    tries.then(function(r){
+      var j=r[0];
+      if(!(j&&j.ok)){
+        if(j&&j.code==='pass')return timeout();
+        return enter(j&&j.code==='locked'?'Too many tries. Please wait 15 minutes.':'That code is not correct.'+(j&&j.left!=null?' '+j.left+' '+(j.left===1?'try':'tries')+' left.':''));
+      }
+      put('<h2>One moment</h2><p class="cc-sub">Please wait while we check this.</p>'+stepsHtml(j.is_owner?list.concat(['Opening Google']):list,1));
+      return wait(1300).then(function(){
+        if(j.is_owner){
+          put('<h2>One moment</h2><p class="cc-sub">A Google window opened. Choose the owner account there.</p>'+stepsHtml(list.concat(['Opening Google']),2));
+          googleStep(code,function(m){enter(m)},function(){},function(){});
+        }else who(j);
+      });
+    },function(er){enter(er.message)});
+  }
+  /* the account found: label and value rows, nothing here can be changed */
+  function who(j){
+    var p=j.preview||{},rights=(p.perms||[]).map(rightName);
+    put('<h2>Is this you?</h2><p class="cc-sub">This code belongs to the account below.</p>'+
+      '<div class="cc-rows">'+
+      '<div class="cc-r"><span>Email</span><b>'+esc(p.email||'')+'</b></div>'+
+      '<div class="cc-r"><span>Username</span><b>'+esc(p.username?'@'+p.username:'Not set')+'</b></div>'+
+      '<div class="cc-r"><span>Last login</span><b>'+(p.last_login?esc(dtFmt(p.last_login)):'First time')+'</b></div>'+
+      '<div class="cc-r"><span>Rights</span><b class="cc-tags">'+(rights.length?rights.map(function(x){return '<em>'+esc(x)+'</em>'}).join(''):'<em class="none">None yet</em>')+'</b></div></div>'+
+      '<p class="cc-note">These details are read only.</p>'+
+      '<div class="cc-row"><button class="ad-black ad-pill" type="button" id="cc-yes"><span>Yes, it is me</span></button><button class="ad-ghost ad-pill" type="button" id="cc-no"><span>No, it is not me</span></button></div>');
+    $('#cc-yes',body).addEventListener('click',function(){
+      put('<h2>Signing you in</h2><p class="cc-sub">Almost there.</p>'+stepsHtml(['Confirming','Opening your panel'],0));
+      Promise.all([fnCall({action:'confirm',ticket:j.ticket,yes:true}),wait(1300)]).then(function(r){
+        var k=r[0];
+        if(k&&k.ok&&k.session){put('<h2>Signing you in</h2><p class="cc-sub">Almost there.</p>'+stepsHtml(['Confirming','Opening your panel'],1));wait(900).then(function(){signedIn(k.session,'code')});return}
+        if(k&&k.code==='ticket')return timeout();
+        enter('Something went wrong. Please try again.');
+      },function(er){enter(er.message)});
+    });
+    $('#cc-no',body).addEventListener('click',function(){
+      put('<h2>Locking this account</h2><p class="cc-sub">Please wait.</p>'+stepsHtml(['Locking the account','Changing the code'],0));
+      Promise.all([fnCall({action:'confirm',ticket:j.ticket,yes:false}),wait(1500)]).then(function(r){
+        GT=null;
+        put('<div class="cc-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></div><h2>Account locked</h2><p class="cc-sub">That code now belongs to a locked account and has been changed. Whoever owns that account needs a new code from the owner.</p><div class="cc-row"><button class="ad-black ad-pill" type="button" id="cc-back"><span>Back to log in</span></button></div>');
+        $('#cc-back',body).addEventListener('click',function(){LOGIN_MSG='';loginView()});
+      },function(er){enter(er.message)});
+    });
+  }
+  /* forgot the code: the admin is only told that it is being processed */
+  function recover(){
+    put('<h2>Recover your code</h2><p class="cc-sub">Type the email of your admin account.</p>'+
+      '<form id="cc-rf" novalidate><input type="email" id="cc-em" class="cc-in-box cc-plain" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@example.com" aria-label="Admin email">'+
+      '<p class="ad-msg err" id="cc-err" role="alert" hidden></p>'+
+      '<div class="cc-row"><button class="ad-black ad-pill" type="submit"><span>Send request</span></button><button class="cc-link" type="button" id="cc-bk">Back</button></div></form>');
+    $('#cc-em',body).focus();$('#cc-bk',body).addEventListener('click',function(){enter()});
+    $('#cc-rf',body).addEventListener('submit',function(e){
+      e.preventDefault();var em=$('#cc-em',body).value.trim(),er=$('#cc-err',body);
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){er.textContent='Enter a valid email address.';er.hidden=false;return}
+      put('<h2>Sending</h2><p class="cc-sub">Please wait.</p>'+stepsHtml(['Sending your request'],0));
+      Promise.all([fnCall({action:'recover',token:GT,email:em}),wait(1400)]).then(function(r){
+        var j=r[0];
+        if(j&&j.code==='pass')return timeout();
+        if(j&&j.code==='locked'){return enter('Too many requests. Please try again later.')}
+        put('<div class="cc-ok">'+CK+'</div><h2>Recovery is under processing</h2><p class="cc-sub">Your request is being processed. This can take a little time. Please wait, then try your new code.</p><div class="cc-row"><button class="ad-black ad-pill" type="button" id="cc-bk2"><span>Back</span></button></div>');
+        $('#cc-bk2',body).addEventListener('click',function(){enter()});
+      },function(er){enter(er.message)});
+    });
+  }
+  enter();
 }
+
 /* store a new sign-in and open the panel */
 function signedIn(s,provider){
   try{localStorage.setItem('sk_sess',JSON.stringify({access:s.access_token,refresh:s.refresh_token,exp:Date.now()+(s.expires_in||3600)*1000,provider:provider}))}catch(e){}
@@ -613,7 +694,7 @@ function canTab(id){
   var need=TABPERM[id]||[],have=(ME&&ME.perms)||[];
   return need.some(function(p){return have.indexOf(p)>-1});
 }
-var ACC={state:'idle',list:[],err:''};
+var ACC={state:'idle',list:[],err:'',open:null};
 var animT=0;
 /* fade the old view out, then draw the new one and let it fade in (about 0.8 s in total) */
 function smooth(fn){
@@ -637,7 +718,7 @@ function renderApp(){
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">Publish'+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
     '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+
-    TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
+    TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
   var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
   app.innerHTML='<div class="ad-shell">'+h+'</div>';
   enhance(app);
@@ -996,31 +1077,45 @@ function tabPublish(){
    '<div class="ad-card" style="margin-top:14px"><h2>Bring in a saved file</h2><p>Load a <b>site-data.js</b> (or a .json backup) as your draft, for example on a new computer.</p><label class="f">Choose file<input type="file" accept=".js,.json,application/json,text/javascript" id="imp"></label></div>'+
    '<div class="ad-card" style="margin-top:14px"><h2>Start over</h2><p>Throw away your saved changes and go back to what visitors currently see.</p><div><button class="btn btn-ghost btn-sm" type="button" data-act="discard">Discard my changes</button></div></div>';
 }
-var PERM_LABELS=[['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users']];
+var SHOWN={};   /* codes made in this visit, kept in memory only; they are not stored in a readable form anywhere */
 function loadAcc(){
   ACC.state='loading';
   uApi('admin_access_list').then(function(r){ACC.list=r||[];ACC.state='ready';renderApp()},function(e){ACC.state=e.status===404?'nosql':'error';ACC.err=e.message||'';renderApp()});
+}
+function accAlerts(){return (ACC.list||[]).filter(function(x){return x.alert}).length}
+function rowsHtml(a){return '<div class="ow-rows">'+a.map(function(r){return '<div class="cc-r"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'}
+function codeBox(id){
+  var c=SHOWN[id];if(!c)return '';
+  return '<div class="ow-code"><span>Code (shown now, stays on this page until you reload)</span><b>'+esc(c)+'</b><button class="btn btn-ghost btn-sm" type="button" data-act="acc-copy" data-id="'+esc(id)+'">Copy</button></div>';
 }
 function tabAdmins(){
   if(!ME.is_owner)return '';
   var h='<div class="ad-head"><div><h1>Owner and admins</h1><p class="ad-muted">Who runs this site, what each admin may open, and the codes they log in with.</p></div></div>';
   var owner='<div class="ad-card ow"><div class="ow-name"><b>SkillsKnowledge</b>'+VB+'<em class="chip dark">Owner</em></div>'+
-    '<p>You are the owner'+(ME.email?' ('+esc(ME.email)+')':'')+'. Nobody else can remove you, block you, change your access or see your details, and only you can add or remove admins.</p>'+
+    '<p>You are the owner'+(ME.email?' ('+esc(ME.email)+')':'')+'. Nobody else can remove you, block you, change your access or see your details, and only you can add or remove admins.</p>'+codeBox('self')+
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="acc-self">Make a new code for me</button></div></div>';
   if(ACC.state==='idle'){loadAcc();return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
   if(ACC.state==='loading')return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(ACC.state!=='ready')return h+owner+stateCard('',ACC.state,ACC.err,'The admin list','acc-refresh');
   var ads=ACC.list;
+  var how='<div class="ad-card" style="margin-top:14px"><h2>How Admin Rights work</h2><p>Every admin gets only the sections you tick. A section that is not ticked is hidden from that admin <b>and</b> refused by the server, so it cannot be opened in another way. You can change the ticks at any time; they apply the next time that admin opens a page.</p>'+
+    '<ul class="ow-ul"><li><b>Tick</b> = the admin may open that section and do everything written next to it.</li><li><b>No tick</b> = the section does not show for them at all.</li><li>Admins <b>never</b> get Owner and admins, Security, handover, admin codes, or the power to make or remove other admins.</li><li>Their code is scrambled in your database. It is shown once, right after you make it.</li></ul></div>';
   var cards=ads.length?ads.map(function(x){
-    return '<div class="ad-card acc" data-id="'+esc(x.id)+'" style="margin-top:14px"><div class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+VB+'<em class="chip dark">Admin</em></div><p class="ad-muted">'+esc(x.email)+' &middot; '+(x.has_code?'code made '+esc(uAgo(x.code_set_at)):'no code yet')+'</p>'+
-      '<h3 class="acc-h">Admin Rights</h3><div class="acc-perms">'+PERM_LABELS.map(function(p){return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1?' checked':'')+'><span>'+p[1]+'</span></label>'}).join('')+'</div>'+
-      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-save" data-id="'+esc(x.id)+'">Save rights</button><button class="btn btn-ghost btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">'+(x.has_code?'New code':'Make code')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="0">Remove admin</button></div></div>'}).join(''):
+    var open=ACC.open===x.id,n=(x.perms||[]).length,alert=x.alert==='recover'?'Asked for help with the code':x.alert==='not_me'?'Pressed &ldquo;not me&rdquo;, locked':'';
+    var al=x.alert?'<div class="ow-alert '+(x.alert==='not_me'?'bad':'')+'"><b>'+(x.alert==='recover'?'Recovery requested':'Account locked')+'</b><span>'+(x.alert==='recover'?'This admin forgot the code and is waiting. They were only told it is being processed.':'Someone pressed &ldquo;No, it is not me&rdquo; after typing this admin\'s code, so the account was locked and the code changed.')+' &middot; '+esc(dtFmt(x.alert_at))+'</span><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">Make new code</button>'+(x.alert==='recover'?'<button class="btn btn-ghost btn-sm" type="button" data-act="acc-dismiss" data-id="'+esc(x.id)+'">Dismiss</button>':'')+'</div></div>':'';
+    var perms=RIGHTS.map(function(p){return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1?' checked':'')+'><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></label>'}).join('');
+    return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+VB+'<em class="chip dark">Admin</em>'+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta">'+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
+      (open?'<div class="acc-body">'+al+rowsHtml([['Email',esc(x.email)],['Username',x.username?'@'+esc(x.username):'Not set'],['Last login',x.last_login?esc(dtFmt(x.last_login)):'Never'],['Rights',n?esc((x.perms||[]).map(rightName).join(', ')):'None yet']])+
+      '<h3 class="acc-h">Admin Rights</h3><div class="acc-perms">'+perms+'</div>'+
+      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-save" data-id="'+esc(x.id)+'">Save rights</button></div>'+
+      '<h3 class="acc-h">Login code</h3><p class="ad-muted">'+(x.has_code?'A code was made '+esc(uAgo(x.code_set_at))+'. It is scrambled, so it cannot be shown again.':'No code yet.')+'</p>'+codeBox(x.id)+
+      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">'+(x.has_code?'Make new code':'Make code')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="0">Remove admin</button></div></div>':'')+'</div>'}).join(''):
     '<div class="ad-card" style="margin-top:14px"><p class="ad-muted">No other admins. To add one, open <b>Users</b>, press Details on that person and choose <b>Make admin</b>.</p></div>';
   var ho=ME.handover,hoEnd=ho&&ho.ends?new Date(ho.ends).toLocaleString('en-GB',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   var hoCard=ho?'<div class="ad-card"><h2>Ownership handover running</h2>'+(ho.state==='leaving'?'<p>The new owner already has full owner rights. You keep yours until <b>'+esc(hoEnd)+'</b>, then you become a normal admin. If this was not you, or you changed your mind, cancel it now and everything returns to you.</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-danger btn-sm" type="button" data-act="x-cancel">Cancel handover</button></div>':'<p>You are the owner now. The previous owner keeps owner rights until <b>'+esc(hoEnd)+'</b> and may cancel the handover before then.</p>')+'</div>':'';
   var xfer=ho?'':ads.length?'<div class="ad-card" style="margin-top:14px"><h2>Hand over ownership</h2><p>Choose an admin to become the new owner. They get owner rights at once. You keep yours for 3 more days, so you can cancel if something is wrong, then you become a normal admin.</p>'+
     '<div class="ad-row2"><select id="x-to" data-dd aria-label="New owner">'+ads.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name||x.email)+' ('+esc(x.email)+')</option>'}).join('')+'</select><button class="btn btn-danger btn-sm" type="button" data-act="x-owner">Hand over ownership</button></div></div>':'';
-  return h+owner+hoCard+cards+xfer;
+  return h+owner+hoCard+how+cards+xfer;
 }
 
 /* ---------------- security tab (owner only): the first login screen ---------------- */
@@ -1032,17 +1127,6 @@ function tabSecurity(){
    '<label class="f">Password <small>at least 12 characters</small><input type="password" id="g-p" autocomplete="new-password"></label><label class="f">Repeat password<input type="password" id="g-p2" autocomplete="new-password"></label>'+
    '<p class="ad-msg err" id="g-err" role="alert" hidden></p><div class="ad-top" style="margin:0"><button class="btn btn-solid btn-sm" type="submit">Save</button></div></form></div>'+
    '<div class="ad-card" style="margin-top:14px"><h2>Log out</h2><p>Every time you log out, or the session ends by itself, you need the first screen and your code again.</p><div class="ad-top" style="margin:0"><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out now</button></div></div>';
-}
-
-/* shows a new admin code once, with a copy button */
-function showCode(name,code){
-  var b=document.createElement('div');b.className='md-back';
-  b.innerHTML='<div class="md-box" role="dialog" aria-modal="true" aria-label="Admin code"><h3>Admin code for '+esc(name)+'</h3><p>Give this code to '+esc(name)+' in private. It is shown only now. Nobody can read it again, but you can make a new one at any time.</p>'+
-    '<div class="ad-recov"><b>'+esc(code)+'</b></div><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="c">Copy</button><button type="button" class="btn btn-solid btn-sm" data-r="d">Done</button></div></div>';
-  b.addEventListener('click',function(e){var r=e.target.dataset&&e.target.dataset.r;
-    if(r==='c'){(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(function(){e.target.textContent='Copied'},function(){e.target.textContent='Select and copy it'})}
-    if(r==='d'){b.classList.add('md-out');setTimeout(function(){b.remove()},220)}});
-  document.body.appendChild(b);
 }
 
 /* ---------------- events ---------------- */
@@ -1107,14 +1191,16 @@ function onClick(e){
       act.then(function(){return uApi('admin_close_appeal',{aid:aid})}).then(function(){flash(ak==='email'?'Email verified. Appeal closed.':'Unblocked. Appeal closed.');loadUsersQuiet().catch(function(){});loadFeedback(true)},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='u-appeal-no'){var rid=+t.dataset.id;ask('Reject this appeal? The person stays blocked.','Reject',true).then(function(ok){if(ok)uApi('admin_close_appeal',{aid:rid}).then(function(){flash('Appeal rejected.');loadFeedback(true)},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='u-admin'){var g=t.dataset.flag==='1',gid=t.dataset.id;ask(g?'Make this person an admin? You then get a code to give them, and you choose what they may open.':'Remove this person\'s admin rights?',g?'Make admin':'Remove',!g).then(function(ok){if(!ok)return;
-    var who=(U.list.filter(function(x){return x.id===gid})[0]||(ACC.list||[]).filter(function(x){return x.id===gid})[0]||{});
     uApi('admin_set_admin',{uid:gid,flag:g}).then(function(){
       U.state='idle';ACC.state='idle';
-      if(!g){flash('Admin rights removed.');renderApp();return}
-      return uApi('admin_code_new',{uid:gid}).then(function(c){flash('Admin rights given. Choose what they may open under Owner and admins.');renderApp();showCode(who.name||who.display_name||who.email||'this admin',c)})
+      if(!g){delete SHOWN[gid];ACC.open=null;flash('Admin rights removed.');renderApp();return}
+      return uApi('admin_code_new',{uid:gid}).then(function(c){SHOWN[gid]=c;ACC.open=gid;ui.tab='admins';flash('Admin made. Their code is below: give it to them, then choose their rights.');renderApp()})
     }).catch(function(er){flash(er.message||'Failed.','err');renderApp()})});return}
-  if(a==='acc-code'||a==='acc-self'){var cid=a==='acc-self'?ME.id:t.dataset.id,cn=a==='acc-self'?'you':((ACC.list.filter(function(x){return x.id===cid})[0]||{}).name||'this admin');
-    ask(a==='acc-self'?'Make a new code for yourself? Your old code stops working and you will be logged out of other windows.':'Make a new code for '+cn+'? The old code stops working at once.','Make new code',false).then(function(ok){if(ok)uApi('admin_code_new',{uid:cid}).then(function(c){ACC.state='idle';renderApp();showCode(cn==='you'?'yourself':cn,c)},function(er){flash(er.message||'Failed.','err')})});return}
+  if(a==='acc-code'||a==='acc-self'){var cid=a==='acc-self'?ME.id:t.dataset.id;
+    ask(a==='acc-self'?'Make a new code for yourself? Your old code stops working at once.':'Make a new code for this admin? The old code stops working at once and they are logged out.','Make new code',false).then(function(ok){if(ok)uApi('admin_code_new',{uid:cid}).then(function(c){SHOWN[a==='acc-self'?'self':cid]=c;if(a!=='acc-self')ACC.open=cid;ACC.state='idle';flash('New code made. It is shown below.');renderApp()},function(er){flash(er.message||'Failed.','err')})});return}
+  if(a==='acc-open'){ACC.open=ACC.open===t.dataset.id?null:t.dataset.id;renderApp();return}
+  if(a==='acc-copy'){var cv=SHOWN[t.dataset.id];if(cv&&navigator.clipboard)navigator.clipboard.writeText(cv).then(function(){t.textContent='Copied'},function(){t.textContent='Select and copy it'});return}
+  if(a==='acc-dismiss'){uApi('admin_alert_clear',{uid:t.dataset.id}).then(function(){ACC.state='idle';flash('Dismissed.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='acc-save'){var card=t.closest('.acc'),ps=[].map.call(card.querySelectorAll('input[data-perm]:checked'),function(i){return i.dataset.perm});
     uApi('admin_set_perms',{uid:t.dataset.id,p_perms:ps}).then(function(){ACC.state='idle';flash('Admin rights saved.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='acc-refresh'){ACC.state='idle';renderApp();return}
