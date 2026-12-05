@@ -465,3 +465,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.ad-nav::-webkit-scrollbar,.ad-s
 .ie-r{display:flex;align-items:center;gap:.8rem;margin:.4rem 0}.ie-r span{width:3rem;font-weight:700;font-size:.85rem}.ie-r input{flex:1}
 .ie-b{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center;margin:.7rem 0 1rem}
 .ie-box p{font-weight:500;font-size:.85rem}
+
+/* ---------- admin code window, admin rights ---------- */
+.md-back{animation:mdIn .25s ease both}.md-back.md-out{opacity:0;transition:opacity .2s ease}
+@keyframes mdIn{from{opacity:0}to{opacity:1}}
+.md-row.md-left{justify-content:flex-start}
+.acc-h{margin:.9rem 0 .4rem;font:700 .95rem var(--f-display)}
+.acc-perms{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.45rem .8rem;margin-bottom:.9rem}
+.acc-p{display:flex;align-items:center;gap:.5rem;font:600 .9rem var(--f-body);cursor:pointer}.acc-p input{width:18px;height:18px;accent-color:#0b0b0f}
+.md-pw{background:#fff}.md-pw h3{color:#14193b}.md-pw .f{color:#566083;font:700 .84rem var(--f-body)}
+.md-pw .f input{width:100%;box-sizing:border-box;padding:.75rem .95rem;border-radius:12px;border:1px solid #d9def2;background:#f4f6ff;color:#14193b;font:700 1.05rem var(--f-body);letter-spacing:.14em;outline:0}
+.md-pw .f input:focus{border-color:#14193b}
+.md-pw .ad-msg.err{color:#fff}

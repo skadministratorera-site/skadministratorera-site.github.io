@@ -9,10 +9,10 @@ if(!document.body||!document.body.classList.contains('adm')){document.documentEl
      from the Publish tab and upload it to the website in place of the old one. */
 (function(){
 'use strict';
-var SK=window.SK,store=SK.store,CFG=window.SK_ADMIN,SITE=String(window.SK_SITE||'').replace(/\/?$/,'/');
+var SK=window.SK,store=SK.store,SITE=String(window.SK_SITE||'').replace(/\/?$/,'/');
 var app=document.getElementById('app'),acts=document.getElementById('top-actions');
 var hl0=document.getElementById('ad-home');if(hl0)hl0.href=SITE;
-var ITER=600000,SESSION_MS=60*60*1000,LAST_KEY='sk-admin-last-dl';
+var SESSION_MS=60*60*1000,LAST_KEY='sk-admin-last-dl';
 var D=window.SK_DEFAULTS||{};
 function esc(s){return SK.esc(s==null?'':s)}
 function clone(x){return JSON.parse(JSON.stringify(x))}
@@ -36,47 +36,19 @@ function download(name,text,type){
   plainDownload(name,text,type);return Promise.resolve(true);
 }
 
-/* ---------------- crypto: PBKDF2-SHA256 over email + username + password ---------------- */
-var HAS_CRYPTO=!!(window.crypto&&crypto.subtle&&window.TextEncoder);
-function toB64(u8){var s='';for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s)}
-function fromB64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-function derive(email,user,pw,salt,iter){
-  var material=[email.trim().toLowerCase(),user.trim().toLowerCase(),pw].join('\u0000');
-  return crypto.subtle.importKey('raw',new TextEncoder().encode(material),'PBKDF2',false,['deriveBits']).then(function(k){
-    return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:iter},k,256);
-  }).then(function(bits){return toB64(new Uint8Array(bits))});
-}
-function same(a,b){if(a.length!==b.length)return false;var r=0;for(var i=0;i<a.length;i++)r|=a.charCodeAt(i)^b.charCodeAt(i);return r===0}
-var RK_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function normKey(k){return String(k||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
-function hashKey(k,salt,iter){return crypto.subtle.importKey('raw',new TextEncoder().encode('SK-RECOVERY\u0000'+normKey(k)),'PBKDF2',false,['deriveBits']).then(function(m){return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:iter},m,256)}).then(function(b){return toB64(new Uint8Array(b))})}
-function newRecovery(){
-  var r=crypto.getRandomValues(new Uint8Array(20)),s='',i;for(i=0;i<20;i++){s+=RK_CH[r[i]%RK_CH.length];if(i%4===3&&i<19)s+='-'}
-  var salt=crypto.getRandomValues(new Uint8Array(16));
-  return hashKey(s,salt,ITER).then(function(h){return {key:s,rk:{iter:ITER,salt:toB64(salt),hash:h}}});
-}
-function makeConfig(email,user,pw){
-  var salt=crypto.getRandomValues(new Uint8Array(16)),rec;
-  return newRecovery().then(function(r){rec=r;return derive(email,user,pw,salt,ITER)}).then(function(h){
-    var c={v:1,alg:'PBKDF2-SHA256',iter:ITER,salt:toB64(salt),hash:h,rk:rec.rk};
-    if(CFG&&CFG.mail)c.mail=CFG.mail;
-    c._recovery=rec.key;return c;
-  });
-}
-function configFile(c){
-  c=Object.assign({},c);delete c._recovery;
-  return '/* ADMIN LOGIN KEY. A one-way hash of your email + username + password, with a random salt.\n   Your password is not stored anywhere and cannot be read back from this. Keep this file in the website folder. */\nwindow.SK_ADMIN='+JSON.stringify(c)+';\n';
-}
-function strength(p){
-  var s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^A-Za-z0-9]/.test(p))s++;
-  return Math.min(5,s);
-}
-
 /* ---------------- sign-in state ---------------- */
 var ME=null; /* from Supabase: {is_owner,name,email}; stays the limited default until the server has confirmed an admin */
-function loggedIn(){return SK.admin()}
+var GT=null,LOGIN_MSG='';
+function hasSb(){try{var x=JSON.parse(localStorage.getItem('sk_sess')||'null');return !!(x&&(x.refresh||x.exp>Date.now()))}catch(e){return false}}
+function loggedIn(){return SK.admin()&&hasSb()}
 function startSession(){store.put(SK.SESSION_KEY,{exp:Date.now()+SESSION_MS})}
-function endSession(){store.del(SK.SESSION_KEY)}
+function endSession(){
+  var S=window.skUser;
+  try{if(S&&S.token)S.token().then(function(t){if(t)S.api('/rest/v1/rpc/admin_session_end',{method:'POST',token:t,body:{}}).catch(function(){})},function(){})}catch(e){}
+  store.del(SK.SESSION_KEY);GT=null;
+  try{localStorage.removeItem('sk_sess');localStorage.removeItem('sk_user')}catch(e){}
+}
+function expire(msg){endSession();draft=null;ME=null;LOGIN_MSG=msg||'Your admin session ended. Please log in again.';view()}
 var lastTouch=0;
 function touch(){if(!loggedIn())return;var n=Date.now();if(n-lastTouch<20000)return;lastTouch=n;startSession()}
 ['click','keydown'].forEach(function(e){document.addEventListener(e,touch,true)});
@@ -238,56 +210,21 @@ function uApi(fn,body){var S=window.skUser;if(!S)return Promise.reject({status:0
 function gate(){document.body.dataset.v='gate'}
 function view(){
   acts.innerHTML='';gate();
-  if(!HAS_CRYPTO){app.dataset.view='nocrypto';app.innerHTML='<div class="ad-card ad-narrow"><h1>Secure context needed</h1><p>The admin login needs your browser\'s crypto tools, which only work on https:// addresses, localhost or a file opened directly. Open this page from your https site or from the downloaded folder.</p></div>';return}
-  if(!CFG||!CFG.hash){setupView();return}
   if(!loggedIn()){loginView();return}
   if(!draft)loadDraft();
-  ME=ME||{is_owner:false,name:'Admin',email:null,limited:true};
+  ME=ME||{is_owner:false,name:'Admin',email:null,limited:true,perms:[]};
   app.dataset.view='app';document.body.dataset.v='app';renderApp();
-  uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(){});
+  uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
 }
 
-function setupView(){app.dataset.view='setup';setupForm(app,false)}
-function formHtml(isChange){
-  return '<div class="ad-card ad-narrow"><h1>'+(isChange?'Change admin login':'SETUP')+'</h1>'+
-   '<p>'+(isChange?'Enter the new details. You will get a new <b>admin-config.js</b> to replace the one in your website folder. Until you replace it, the old login keeps working.':'Choose the email, username and password for your admin account. Your browser turns them into a one-way key. <b>Nothing is sent anywhere and your password is never stored.</b>')+'</p>'+
-   '<form class="ad-form" id="setup-form" novalidate autocomplete="off">'+
-   '<label class="f">Email<input type="email" id="s-email" autocomplete="off" required></label>'+
-   '<label class="f">Username<input type="text" id="s-user" autocomplete="off" required></label>'+
-   '<label class="f">Password <small>at least 12 characters; a long sentence is best</small><input type="password" id="s-pw" autocomplete="new-password" required></label>'+
-   '<div class="ad-strength" aria-hidden="true"><i id="s-bar"></i></div>'+
-   '<label class="f">Repeat password<input type="password" id="s-pw2" autocomplete="new-password" required></label>'+
-   '<p class="ad-msg err" id="s-err" role="alert" hidden></p>'+
-   '<button class="ad-black" type="submit" id="s-go"><span>Create my admin key</span></button></form>'+
-   '<p class="ad-muted" style="font-size:.84rem">If you forget the password it cannot be recovered. Put the original admin-config.js (the one that says <code>window.SK_ADMIN=null</code>) back to start again.</p></div>';
+/* ---------------- login: first screen, then the admin code (the owner adds Google) ---------------- */
+function fnCall(body){
+  var C=window.SK_CFG||{};
+  if(!(C.url&&C.anon))return Promise.reject(new Error('The server is not connected.'));
+  return fetch(C.url.replace(/\/+$/,'')+'/functions/v1/admin-access',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anon,Authorization:'Bearer '+C.anon},body:JSON.stringify(body)}).then(function(r){
+    if(r.status===404)throw new Error('The login function is not installed yet. Follow the setup notes.');
+    return r.json().catch(function(){return {}})},function(){throw new Error('Cannot reach the server. Check your connection.')});
 }
-/* the form that makes a new admin-config.js; used for first-time setup and for changing the login later */
-function setupForm(host,isChange){
-  if(ui.setup){host.innerHTML=resultHtml(ui.setup);return}
-  host.innerHTML=formHtml(isChange);
-  var f=$('#setup-form',host),pw=$('#s-pw',host),bar=$('#s-bar',host);
-  pw.addEventListener('input',function(){var n=strength(pw.value);bar.style.width=(n*20)+'%';bar.style.background=n<3?'#ff7a7a':n<4?'#ffc857':'#5ae696'});
-  f.addEventListener('submit',function(e){
-    e.preventDefault();var err=$('#s-err',host);err.hidden=true;
-    var em=$('#s-email',host).value.trim(),us=$('#s-user',host).value.trim(),p=pw.value,p2=$('#s-pw2',host).value;
-    function bad(t){err.textContent=t;err.hidden=false}
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return bad('Enter a valid email address.');
-    if(us.length<3)return bad('Username must be at least 3 characters.');
-    if(p.length<12)return bad('Password must be at least 12 characters.');
-    if(p!==p2)return bad('The two passwords do not match.');
-    var go=$('#s-go',host);go.disabled=true;go.firstChild.textContent='Creating key…';
-    makeConfig(em,us,p).then(function(c){ui.setup={text:configFile(c),recovery:c._recovery};if(isChange)renderApp();else setupForm(host,false)},function(){go.disabled=false;go.firstChild.textContent='Create my admin key';bad('Something went wrong. Please try again.')});
-  });
-}
-function resultHtml(r){
-  return '<div class="ad-card ad-narrow"><h1>Your admin key is ready</h1><p class="ad-msg ok">Created in your browser. Your password was not saved or sent anywhere.</p>'+
-   (r.recovery?'<div class="ad-recov"><span>Your recovery key. Shown once. Write it down and keep it safe.</span><b>'+esc(r.recovery)+'</b></div>':'')+'<ol class="ad-steps"><li>Download <b>admin-config.js</b> below.</li><li>Put it in your website folder, replacing the existing <b>admin-config.js</b>.</li><li>Upload the folder to your host, then open this page again and log in.</li></ol>'+
-   '<div class="ad-top" style="margin:0"><button class="btn btn-solid" type="button" data-act="dl-config">Download admin-config.js</button><button class="btn btn-ghost" type="button" data-act="copy-config">Copy text</button></div>'+
-   '<div class="ad-code" id="cfg-text">'+esc(r.text)+'</div>'+
-   '<p class="ad-muted" style="font-size:.84rem">Keep your password somewhere safe. It cannot be recovered from this key.</p>'+
-   '<button class="btn btn-ghost btn-sm" type="button" data-act="setup-done">Done</button></div>';
-}
-
 function loginView(){
   app.dataset.view='login';
   app.innerHTML='<div class="ad-card ad-narrow"><h1>LOGIN</h1><p>Enter the email, username and password.</p>'+
@@ -296,61 +233,82 @@ function loginView(){
    '<label class="f">Username<input type="text" id="a-user" name="username" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+
    '<label class="f">Password<input type="password" id="a-pw" name="password" autocomplete="current-password"></label>'+
    '<p class="ad-msg err" id="a-err" role="alert" hidden></p>'+
-   '<button class="ad-black" type="submit" id="a-go"><span>Log in</span></button><p class="ad-forgot"><a href="#" id="forgot">Recover details</a></p></form>'+
-   '</div>';
+   '<button class="ad-black" type="submit" id="a-go"><span>Log in</span></button></form></div>';
   var f=$('#login-form'),err=$('#a-err');
-  $('#forgot').addEventListener('click',function(e){e.preventDefault();forgotView()});
   function bad(t){err.textContent=t;err.hidden=false}
+  if(LOGIN_MSG){bad(LOGIN_MSG);LOGIN_MSG=''}
   f.addEventListener('submit',function(e){
     e.preventDefault();err.hidden=true;
     var em=$('#a-email').value,us=$('#a-user').value,pw=$('#a-pw').value;
     if(!em.trim()||!us.trim()||!pw)return bad('Please fill in email, username and password.');
     var go=$('#a-go');go.disabled=true;go.lastChild.textContent='Checking…';
-    derive(em,us,pw,fromB64(CFG.salt),CFG.iter||ITER).then(function(h){
-      if(same(h,CFG.hash)){startSession();draft=null;view();return}
+    fnCall({action:'gate',email:em,username:us,password:pw}).then(function(j){
       go.disabled=false;go.lastChild.textContent='Log in';
-      bad('Those details do not match.');
-    },function(){go.disabled=false;go.lastChild.textContent='Log in';bad('Something went wrong. Please try again.')});
+      if(j&&j.ok&&j.token){GT=j.token;codeWindow();return}
+      bad(j&&j.code==='locked'?'Too many tries. Please wait 15 minutes.':j&&j.code==='nogate'?'The login is not set up yet. Follow the setup notes.':'Those details do not match.');
+    },function(er){go.disabled=false;go.lastChild.textContent='Log in';bad(er.message)});
   });
 }
-
-
-/* ---------------- forgot password: recovery key first, then a code sent to your email ---------------- */
-function forgotView(){
-  app.dataset.view='forgot';document.body.dataset.v='gate';
-  var st={key:false,sent:null,tries:0};
-  function card(inner){app.innerHTML='<div class="ad-card ad-narrow"><h1>RESET</h1>'+inner+'<p class="ad-forgot"><a href="#" id="fg-back">Back to login</a></p></div>';$('#fg-back').addEventListener('click',function(e){e.preventDefault();loginView()})}
-  function msg(t,k){var m=$('#fg-msg');if(m){m.textContent=t;m.className='ad-msg '+(k||'err');m.hidden=false}}
-  function stepKey(){
-    if(!CFG.rk){card('<p>No recovery key exists yet, so the password cannot be reset from here. Log in and create one under <b>Security</b> (it is also made automatically for any new login).</p>');return}
-    card('<p>Step 1 of 3. Enter your recovery key.</p><form class="ad-form" id="fg-f" novalidate><label class="f">Recovery key<input type="text" id="fg-k" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label><p class="ad-msg err" id="fg-msg" hidden></p><button class="ad-black" type="submit"><span>Check key</span></button></form>');
-    $('#fg-f').addEventListener('submit',function(e){e.preventDefault();var v=$('#fg-k').value;if(normKey(v).length!==20)return msg('Enter the full recovery key (20 letters and numbers).');
-      hashKey(v,fromB64(CFG.rk.salt),CFG.rk.iter||ITER).then(function(h){if(same(h,CFG.rk.hash)){st.key=true;stepSend()}else msg('That recovery key is not correct.')},function(){msg('Something went wrong. Please try again.')})});
+/* the "Enter your admin code" window */
+function codeWindow(){
+  var b=document.createElement('div');b.className='md-back';
+  b.innerHTML='<div class="md-box md-pw" role="dialog" aria-modal="true" aria-label="Enter your admin code"><h3>Enter your admin code</h3>'+
+    '<form id="code-form" novalidate><label class="f">Admin code<input type="text" id="k-in" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX"></label>'+
+    '<p class="ad-msg err" id="k-err" role="alert" hidden></p><div class="md-row md-left"><button class="ad-black ad-pill" type="submit" id="k-go"><span>Verify</span></button></div></form></div>';
+  function key(e){if(e.key==='Escape')close()}
+  function close(){document.removeEventListener('keydown',key);b.classList.add('md-out');setTimeout(function(){b.remove()},220)}
+  b.addEventListener('click',function(e){if(e.target===b)close()});
+  document.addEventListener('keydown',key);document.body.appendChild(b);
+  var inp=$('#k-in',b),err=$('#k-err',b),go=$('#k-go',b);inp.focus();
+  function bad(t){err.textContent=t;err.hidden=false}
+  function busy(on,t){go.disabled=on;go.lastChild.textContent=on?(t||'Checking…'):'Verify'}
+  inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);inp.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v});
+  $('#code-form',b).addEventListener('submit',function(e){
+    e.preventDefault();err.hidden=true;
+    var code=inp.value.replace(/[^A-Za-z0-9]/g,'');
+    if(code.length!==8)return bad('Enter the 8 letters and numbers of your code.');
+    busy(true);
+    fnCall({action:'code',token:GT,code:code}).then(function(j){
+      if(j&&j.ok&&!j.is_owner&&j.session){signedIn(j.session,'code');close();return}
+      if(j&&j.ok&&j.is_owner){busy(true,'Waiting…');googleStep(code,bad,busy,close);return}
+      busy(false);
+      if(j&&j.code==='pass'){close();GT=null;LOGIN_MSG='That step timed out. Please log in again.';loginView();return}
+      bad(j&&j.code==='locked'?'Too many tries. Please wait 15 minutes.':'That code is not correct.'+(j&&j.left!=null?' '+j.left+' '+(j.left===1?'try':'tries')+' left.':''));
+    },function(er){busy(false);bad(er.message)});
+  });
+}
+/* store a new sign-in and open the panel */
+function signedIn(s,provider){
+  try{localStorage.setItem('sk_sess',JSON.stringify({access:s.access_token,refresh:s.refresh_token,exp:Date.now()+(s.expires_in||3600)*1000,provider:provider}))}catch(e){}
+  GT=null;startSession();draft=null;
+  U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ST.state='idle';ST.cur=null;ACC.state='idle';ME=null;ui.tab='overview';
+  if(window.skUser&&window.skUser.get)window.skUser.get(true);
+  view();
+}
+/* owner only: a Google window proves the owner account, then the server checks the code for that account */
+function googleStep(code,bad,busy,close){
+  var C=window.SK_CFG||{};
+  if(!(C.url&&C.anon)){busy(false);return bad('The server is not connected.')}
+  var back=location.origin+location.pathname.replace(/[^\/]*$/,'')+'admin-verify.html';
+  var w=window.open(C.url.replace(/\/+$/,'')+'/auth/v1/authorize?provider=google&prompt=select_account&redirect_to='+encodeURIComponent(back),'sk-verify','width=480,height=660');
+  if(!w){busy(false);return bad('The window was blocked. Allow pop-ups for this page and press Verify again.')}
+  var done=false,bc=null;
+  try{localStorage.setItem('sk_vpend',String(Date.now()))}catch(x){}
+  try{bc=new BroadcastChannel('sk-admin-verify');bc.onmessage=function(m){if(m.data&&m.data.type==='sk-admin-verify')finish(m.data)}}catch(x){}
+  var timer=setInterval(function(){if(w.closed&&!done){end();busy(false);bad('The Google window closed before it finished. Press Verify to try again.')}},900);
+  function end(){clearInterval(timer);window.removeEventListener('message',onMsg);try{localStorage.removeItem('sk_vpend')}catch(x){}try{bc&&bc.close()}catch(x){}}
+  function onMsg(e){if(e.origin!==location.origin||e.source!==w||!e.data||e.data.type!=='sk-admin-verify')return;finish(e.data)}
+  function finish(d){
+    if(done)return;done=true;end();try{w.close()}catch(x){}
+    if(!d||!d.access){busy(false);return bad('Google sign-in did not finish. Please try again.')}
+    fetch(C.url.replace(/\/+$/,'')+'/rest/v1/rpc/admin_owner_enter',{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+d.access,'Content-Type':'application/json'},body:JSON.stringify({p_token:GT,p_code:code})}).then(function(r){return r.json().catch(function(){return {}})}).then(function(j){
+      if(j&&j.ok){signedIn({access_token:d.access,refresh_token:d.refresh,expires_in:+d.expires_in||3600},'google');close();return}
+      busy(false);
+      var c=j&&j.code;
+      bad(c==='notowner'?'That Google account is not the owner account.':c==='locked'?'Too many wrong codes. Please wait 15 minutes.':c==='pass'?'That step timed out. Close this window and log in again.':'That code does not belong to this Google account.');
+    },function(){busy(false);bad('Cannot reach the server. Check your connection.')});
   }
-  function stepSend(){
-    var m=CFG.mail;
-    if(!m||!m.service||!m.template||!m.key){card('<p>Recovery key accepted. Step 2 of 3 needs email sending, which is not set up yet. Log in once and add it under <b>Security</b>, or ask the site builder. Without the email code the reset stays locked.</p>');return}
-    card('<p>Recovery key accepted. Step 2 of 3: we will email a 6-digit code to your registered address.</p><form class="ad-form" id="fg-f" novalidate><p class="ad-msg err" id="fg-msg" hidden></p><button class="ad-black" type="submit"><span>Send code to my email</span></button></form>');
-    $('#fg-f').addEventListener('submit',function(e){e.preventDefault();var b=$('#fg-f button');b.disabled=true;b.firstChild.textContent='Sending…';
-      var n=crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000,nonce=toB64(crypto.getRandomValues(new Uint8Array(12))),code=String(n);
-      crypto.subtle.digest('SHA-256',new TextEncoder().encode(code+nonce)).then(function(d){st.sent={h:toB64(new Uint8Array(d)),nonce:nonce,exp:Date.now()+10*60*1000};
-        return fetch('https://api.emailjs.com/api/v1.0/email/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service_id:m.service,template_id:m.template,user_id:m.key,template_params:{code:code,minutes:10,site:'SK admin'}})})}).then(function(r){
-        if(!r.ok)throw new Error('send');stepCode()},function(){st.sent=null;b.disabled=false;b.firstChild.textContent='Send code to my email';msg('The email could not be sent. Check the email settings under Security, then try again.')});
-    });
-  }
-  function stepCode(){
-    card('<p>Step 3 of 3. We sent a code to your email. It works for 10 minutes. Enter it below.</p><form class="ad-form" id="fg-f" novalidate><label class="f">6-digit code<input type="text" id="fg-c" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><p class="ad-msg err" id="fg-msg" hidden></p><button class="ad-black" type="submit"><span>Verify code</span></button></form>');
-    $('#fg-f').addEventListener('submit',function(e){e.preventDefault();var c=$('#fg-c').value.trim();
-      if(!/^\d{6}$/.test(c))return msg('Enter the 6-digit code.');
-      if(!st.sent||Date.now()>st.sent.exp)return msg('The code has expired. Go back and start again.');
-      if(++st.tries>5){st.sent=null;return msg('Too many wrong codes. Start again.')}
-      crypto.subtle.digest('SHA-256',new TextEncoder().encode(c+st.sent.nonce)).then(function(d){
-        if(!same(toB64(new Uint8Array(d)),st.sent.h))return msg('That code is not correct.');
-        if(!st.key)return;app.dataset.view='setup';document.body.dataset.v='gate';ui.setup=null;setupForm(app,false);
-      });
-    });
-  }
-  stepKey();
+  window.addEventListener('message',onMsg);
 }
 
 
@@ -401,84 +359,7 @@ function uRows(){
   }).join('');
 }
 function connectCard(h){
-  return h+'<div class="ad-card ad-narrow"><h2>Connect your data</h2><p>Users, Orders, Feedback and Analysis are read from the server, which only accepts your admin account. Press Verify to confirm it is you. A window opens, then you enter your password.</p>'+
-   '<p class="ad-msg err" id="c-err" role="alert" hidden></p><button class="ad-black ad-pill" type="button" id="c-verify" data-act="c-verify"><span>Verify</span></button></div>';
-}
-/* step 1: a pop-up proves the account (it never shows a brand name). Step 2: the password window. Both must pass. */
-function verifyStart(){
-  var C=window.SK_CFG||{},err=$('#c-err'),go=$('#c-verify');
-  function bad(t){if(err){err.textContent=t;err.hidden=false}}
-  if(err)err.hidden=true;
-  if(!(C.url&&C.anon))return bad('The server is not connected.');
-  var back=location.origin+location.pathname.replace(/[^\/]*$/,'')+'admin-verify.html';
-  var w=window.open(C.url.replace(/\/+$/,'')+'/auth/v1/authorize?provider=google&prompt=select_account&redirect_to='+encodeURIComponent(back),'sk-verify','width=480,height=660');
-  if(!w)return bad('The window was blocked. Allow pop-ups for this page and press Verify again.');
-  go.disabled=true;go.lastChild.textContent='Waiting…';
-  var done=false,bc=null;
-  try{localStorage.setItem('sk_vpend',String(Date.now()))}catch(x){}
-  try{bc=new BroadcastChannel('sk-admin-verify');bc.onmessage=function(m){if(m.data&&m.data.type==='sk-admin-verify')finish(m.data.access)}}catch(x){}
-  var timer=setInterval(function(){if(w.closed&&!done){end();go.disabled=false;go.lastChild.textContent='Verify';bad('The window closed before verification finished. Please press Verify and pick your Google account again.')}},900);
-  function end(){clearInterval(timer);window.removeEventListener('message',onMsg);try{localStorage.removeItem('sk_vpend')}catch(x){}try{bc&&bc.close()}catch(x){}}
-  function onMsg(e){
-    if(e.origin!==location.origin||e.source!==w||!e.data||e.data.type!=='sk-admin-verify')return;
-    finish(e.data.access);
-  }
-  function finish(access){
-    if(done)return;done=true;
-    end();try{w.close()}catch(x){}
-    go.disabled=false;go.lastChild.textContent='Verify';
-    if(!access)return bad('Verification did not finish. Please try again.');
-    fetch(C.url.replace(/\/+$/,'')+'/auth/v1/user',{headers:{apikey:C.anon,Authorization:'Bearer '+access}}).then(function(r){return r.ok?r.json():null}).then(function(u){
-      if(!u||!u.email)return bad('Verification did not finish. Please try again.');
-      passwordStep(u.email,access)},function(){bad('Cannot reach the server. Check your connection.')});
-  }
-  window.addEventListener('message',onMsg);
-}
-function passwordStep(email,gtoken){
-  var C=window.SK_CFG||{};
-  var b=document.createElement('div');b.className='md-back';
-  b.innerHTML='<div class="md-box md-pw" role="dialog" aria-modal="true" aria-label="Enter your password"><h3>Enter your password</h3><p>Verified. One more step for extra security.</p>'+
-    '<form id="connect-form" novalidate><input type="hidden" id="c-email" value="'+esc(email)+'"><label class="f">Password<input type="password" id="c-pw" autocomplete="current-password"></label>'+
-    '<p class="ad-msg err" id="c-err2" role="alert" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="0">Cancel</button><button class="btn btn-solid btn-sm" type="submit" id="c-go"><span>Connect</span></button></div>'+
-    '<button type="button" class="md-link" id="c-new">I have not set a password yet</button></form>'+
-    '<form id="setpw-form" novalidate hidden><label class="f">New password<input type="password" id="s-pw1" autocomplete="new-password" placeholder="At least 8 characters, with a letter and a number"></label><label class="f">Repeat password<input type="password" id="s-pw2" autocomplete="new-password"></label>'+
-    '<p class="ad-msg err" id="s-err" role="alert" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" id="s-back">Back</button><button class="btn btn-solid btn-sm" type="submit" id="s-go">Set password</button></div></form></div>';
-  function key(e){if(e.key==='Escape')close()}
-  function close(){document.removeEventListener('keydown',key);b.remove()}
-  b.addEventListener('click',function(e){if(e.target===b||(e.target.dataset&&e.target.dataset.r==='0'))close()});
-  var cf=$('#connect-form',b),sf=$('#setpw-form',b);
-  cf.addEventListener('submit',function(e){e.preventDefault();connect(e.target)});
-  $('#c-new',b).addEventListener('click',function(){cf.hidden=true;sf.hidden=false;$('#s-pw1',b).focus()});
-  $('#s-back',b).addEventListener('click',function(){sf.hidden=true;cf.hidden=false;$('#c-pw',b).focus()});
-  sf.addEventListener('submit',function(e){
-    e.preventDefault();var er=$('#s-err',b),p1=$('#s-pw1',b).value,p2=$('#s-pw2',b).value,go=$('#s-go',b);
-    function bad(t){er.textContent=t;er.hidden=false}
-    er.hidden=true;
-    if(p1.length<8||!/[a-z]/i.test(p1)||!/[0-9]/.test(p1))return bad('Use at least 8 characters with a letter and a number.');
-    if(p1!==p2)return bad('The two passwords are not the same.');
-    go.disabled=true;go.textContent='Saving…';
-    fetch((C.url||'').replace(/\/+$/,'')+'/auth/v1/user',{method:'PUT',headers:{apikey:C.anon,Authorization:'Bearer '+gtoken,'Content-Type':'application/json'},body:JSON.stringify({password:p1})}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return [r,j]})}).then(function(a){
-      go.disabled=false;go.textContent='Set password';
-      if(!a[0].ok)return bad((a[1]&&(a[1].msg||a[1].message||a[1].error_description))||'The password could not be saved.');
-      sf.hidden=true;cf.hidden=false;$('#c-pw',b).value=p1;connect(cf);
-    },function(){go.disabled=false;go.textContent='Set password';bad('Cannot reach the server. Check your connection.')});
-  });
-  document.addEventListener('keydown',key);document.body.appendChild(b);$('#c-pw',b).focus();
-}
-function connect(form){
-  var err=$('#c-err2',form),em=$('#c-email',form).value.trim(),pw=$('#c-pw',form).value,go=$('#c-go',form),C=window.SK_CFG||{};
-  function bad(t){err.textContent=t;err.hidden=false}
-  err.hidden=true;if(!em||!pw)return bad('Enter your password.');
-  go.disabled=true;go.lastChild.textContent='Connecting…';
-  fetch((C.url||'').replace(/\/+$/,'')+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:C.anon,'Content-Type':'application/json'},body:JSON.stringify({email:em,password:pw})}).then(function(r){return r.json().then(function(j){return [r,j]})}).then(function(a){
-    var r=a[0],j=a[1];
-    if(!r.ok||!j.access_token){go.disabled=false;go.lastChild.textContent='Connect';bad(/banned|blocked/i.test(j&&(j.msg||j.error_description)||'')?'This account is blocked.':'Wrong password. If you never set a password, set one on your Profile page first.');return}
-    try{localStorage.setItem('sk_sess',JSON.stringify({access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,provider:'email'}))}catch(e){}
-    U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ST.state='idle';ST.cur=null;ME={is_owner:false,name:'Admin',email:null,limited:true};
-    var pwb=document.querySelector('.md-pw');if(pwb&&pwb.parentNode)pwb.parentNode.remove();
-    if(window.skUser&&window.skUser.get)window.skUser.get(true);
-    uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(){renderApp()});renderApp();
-  },function(){go.disabled=false;go.lastChild.textContent='Connect';bad('Cannot reach the server. Check your connection.')});
+  return h+'<div class="ad-card ad-narrow"><h2>Signed out</h2><p>Your admin session ended. Please log in again.</p><button class="ad-black ad-pill" type="button" data-act="relogin"><span>Log in</span></button></div>';
 }
 function stateCard(h,state,err,what,retry){
   what=what||'This page';
@@ -723,6 +604,16 @@ function fbMenu(btn,id){
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
 var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
+var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages']};
+/* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
+function canTab(id){
+  if(ME&&ME.is_owner)return true;
+  if(id==='admins'||id==='security')return false;
+  if(id==='overview')return true;
+  var need=TABPERM[id]||[],have=(ME&&ME.perms)||[];
+  return need.some(function(p){return have.indexOf(p)>-1});
+}
+var ACC={state:'idle',list:[],err:''};
 var animT=0;
 /* fade the old view out, then draw the new one and let it fade in (about 0.8 s in total) */
 function smooth(fn){
@@ -733,26 +624,32 @@ function smooth(fn){
 }
 function goTab(t){
   var go=function(){
-    ui.tab=t;ui.edit=null;ui.setup=null;ui.next=null;ui.chgOpen=false;
+    ui.tab=t;ui.edit=null;
     if((t==='users'||t==='admins')&&U.state!=='ready')U.state='idle';
   };
   if(ui.tab==='content'||t==='content'){go();renderApp();return}
   smooth(go);
 }
 function renderApp(){
+  if(!canTab(ui.tab))ui.tab='overview';
   if(ui.tab==='content'&&renderStudio())return;
   delete document.body.dataset.studio;
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">Publish'+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
     '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+
-    TABS.filter(function(t){return t[0]!=='admins'||ME.is_owner}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
+    TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</aside>';
   var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
   app.innerHTML='<div class="ad-shell">'+h+'</div>';
   enhance(app);
-  if(ui.tab==='security'&&ui.chgOpen&&!ui.setup){var host=$('#chg-host');if(host)setupForm(host,true)}
-  var mf=$('#mail-form');if(mf)mf.addEventListener('submit',function(e){e.preventDefault();var s=$('#m-s').value.trim(),t=$('#m-t').value.trim(),k=$('#m-k').value.trim(),er=$('#m-err');
-    if(!s||!t||!k){er.textContent='Please fill in all three fields.';er.hidden=false;return}
-    ui.next=Object.assign({},ui.next||CFG,{mail:{service:s,template:t,key:k}});ui.setup={text:configFile(ui.next)};renderApp()});
+  var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
+    var em=$('#g-e').value.trim(),us=$('#g-u').value.trim(),p=$('#g-p').value,p2=$('#g-p2').value,er=$('#g-err');
+    function bad(t){er.textContent=t;er.hidden=false}er.hidden=true;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return bad('Enter a valid email address.');
+    if(us.length<3)return bad('The username needs at least 3 characters.');
+    if(p.length<12)return bad('The password needs at least 12 characters.');
+    if(p!==p2)return bad('The two passwords do not match.');
+    uApi('admin_gate_set',{p_email:em,p_user:us,p_pw:p}).then(function(){gf.reset();flash('Saved. Use the new details the next time you log in.')},function(x){bad(x.message||'It could not be saved.')});
+  });
 }
 
 function tabOverview(){
@@ -1099,32 +996,53 @@ function tabPublish(){
    '<div class="ad-card" style="margin-top:14px"><h2>Bring in a saved file</h2><p>Load a <b>site-data.js</b> (or a .json backup) as your draft, for example on a new computer.</p><label class="f">Choose file<input type="file" accept=".js,.json,application/json,text/javascript" id="imp"></label></div>'+
    '<div class="ad-card" style="margin-top:14px"><h2>Start over</h2><p>Throw away your saved changes and go back to what visitors currently see.</p><div><button class="btn btn-ghost btn-sm" type="button" data-act="discard">Discard my changes</button></div></div>';
 }
+var PERM_LABELS=[['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users']];
+function loadAcc(){
+  ACC.state='loading';
+  uApi('admin_access_list').then(function(r){ACC.list=r||[];ACC.state='ready';renderApp()},function(e){ACC.state=e.status===404?'nosql':'error';ACC.err=e.message||'';renderApp()});
+}
 function tabAdmins(){
-  var h='<div class="ad-head"><div><h1>Owner and admins</h1><p class="ad-muted">Who runs this site, and who may open this panel.</p></div></div>';
+  if(!ME.is_owner)return '';
+  var h='<div class="ad-head"><div><h1>Owner and admins</h1><p class="ad-muted">Who runs this site, what each admin may open, and the codes they log in with.</p></div></div>';
   var owner='<div class="ad-card ow"><div class="ow-name"><b>SkillsKnowledge</b>'+VB+'<em class="chip dark">Owner</em></div>'+
-    (ME.is_owner?'<p>You are the owner'+(ME.email?' ('+esc(ME.email)+')':'')+'. Nobody else can remove you, block you, change your access or see your details, and only you can add or remove admins.</p>':'<p>The owner of this site is SkillsKnowledge. Only the owner can add or remove admins.</p>')+'</div>';
-  if(!ME.is_owner)return h+owner;
-  if(U.state==='idle'){loadUsers();return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
-  if(U.state!=='ready')return h+owner+stateCard('',U.state,U.err,'The admin list','u-refresh');
-  var ads=U.list.filter(function(x){return x.is_admin&&!x.is_owner});
-  var rows=ads.length?ads.map(function(x){return '<tr><td><b class="u-name">'+esc(nameOf(x))+badges(x)+'</b><span>'+esc(x.email)+'</span></td><td class="u-act"><button class="ad-link u-danger" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="0">Remove admin</button></td></tr>'}).join(''):'<tr><td colspan="2" class="ad-muted">No other admins. To add one, open <b>Users</b>, press Details on that person and choose <b>Make admin</b>.</td></tr>';
+    '<p>You are the owner'+(ME.email?' ('+esc(ME.email)+')':'')+'. Nobody else can remove you, block you, change your access or see your details, and only you can add or remove admins.</p>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="acc-self">Make a new code for me</button></div></div>';
+  if(ACC.state==='idle'){loadAcc();return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(ACC.state==='loading')return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
+  if(ACC.state!=='ready')return h+owner+stateCard('',ACC.state,ACC.err,'The admin list','acc-refresh');
+  var ads=ACC.list;
+  var cards=ads.length?ads.map(function(x){
+    return '<div class="ad-card acc" data-id="'+esc(x.id)+'" style="margin-top:14px"><div class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+VB+'<em class="chip dark">Admin</em></div><p class="ad-muted">'+esc(x.email)+' &middot; '+(x.has_code?'code made '+esc(uAgo(x.code_set_at)):'no code yet')+'</p>'+
+      '<h3 class="acc-h">Admin Rights</h3><div class="acc-perms">'+PERM_LABELS.map(function(p){return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1?' checked':'')+'><span>'+p[1]+'</span></label>'}).join('')+'</div>'+
+      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-save" data-id="'+esc(x.id)+'">Save rights</button><button class="btn btn-ghost btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">'+(x.has_code?'New code':'Make code')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="0">Remove admin</button></div></div>'}).join(''):
+    '<div class="ad-card" style="margin-top:14px"><p class="ad-muted">No other admins. To add one, open <b>Users</b>, press Details on that person and choose <b>Make admin</b>.</p></div>';
   var ho=ME.handover,hoEnd=ho&&ho.ends?new Date(ho.ends).toLocaleString('en-GB',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   var hoCard=ho?'<div class="ad-card"><h2>Ownership handover running</h2>'+(ho.state==='leaving'?'<p>The new owner already has full owner rights. You keep yours until <b>'+esc(hoEnd)+'</b>, then you become a normal admin. If this was not you, or you changed your mind, cancel it now and everything returns to you.</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-danger btn-sm" type="button" data-act="x-cancel">Cancel handover</button></div>':'<p>You are the owner now. The previous owner keeps owner rights until <b>'+esc(hoEnd)+'</b> and may cancel the handover before then.</p>')+'</div>':'';
-  var xfer=ho?'':ads.length?'<div class="ad-card"><h2>Hand over ownership</h2><p>Choose an admin to become the new owner. They get owner rights at once. You keep yours for 3 more days, so you can cancel if something is wrong, then you become a normal admin.</p>'+
-    '<div class="ad-row2"><select id="x-to" data-dd aria-label="New owner">'+ads.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(nameOf(x))+' ('+esc(x.email)+')</option>'}).join('')+'</select><button class="btn btn-danger btn-sm" type="button" data-act="x-owner">Hand over ownership</button></div></div>':'';
-  return h+owner+hoCard+'<div class="ad-card"><h2>Admins</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Admin</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+xfer;
+  var xfer=ho?'':ads.length?'<div class="ad-card" style="margin-top:14px"><h2>Hand over ownership</h2><p>Choose an admin to become the new owner. They get owner rights at once. You keep yours for 3 more days, so you can cancel if something is wrong, then you become a normal admin.</p>'+
+    '<div class="ad-row2"><select id="x-to" data-dd aria-label="New owner">'+ads.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name||x.email)+' ('+esc(x.email)+')</option>'}).join('')+'</select><button class="btn btn-danger btn-sm" type="button" data-act="x-owner">Hand over ownership</button></div></div>':'';
+  return h+owner+hoCard+cards+xfer;
 }
 
-/* ---------------- security tab: change the login, recovery key, reset email ---------------- */
+/* ---------------- security tab (owner only): the first login screen ---------------- */
 function tabSecurity(){
-  if(ui.setup)return resultHtml(ui.setup);
-  return '<div class="ad-card"><h2>Login and key</h2><p>Your login is checked against a one-way key in <b>admin-config.js</b>, built from your email, username and password together with a random salt. The password is not stored and cannot be read back, by anyone, including whoever built this site.</p>'+
-   '<p>Strength depends on your password. A long unique one (16+ characters) is what keeps the key safe if someone ever downloads the file.</p>'+
-   '<p class="ad-msg warn">This site has no server, so the login protects the admin panel in the browser. It does not stop someone who can change your website files on the host. Protect your hosting account too.</p>'+
-   '<div class="ad-top" style="margin:0"><button class="btn btn-solid btn-sm" type="button" data-act="chg-login">Change email, username or password</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out now</button></div></div><div id="chg-host" style="margin-top:14px"></div>'+
-   '<div class="ad-card" style="margin-top:14px"><h2>Recovery key</h2><p>'+(CFG&&CFG.rk?'A recovery key exists. Creating a new one replaces it.':'No recovery key yet.')+' To reset a forgotten password you need <b>both</b> this key and a code emailed to you. The key is shown once; only a one-way hash is stored.</p><div class="ad-top" style="margin:0"><button class="btn btn-solid btn-sm" type="button" data-act="new-recovery">Create a new recovery key</button></div></div>'+
-   '<div class="ad-card" style="margin-top:14px"><h2>Email for reset codes</h2><p>Codes are sent through <b>EmailJS</b> (free). Create an account at emailjs.com, connect your Gmail, make a template that sends to your Gmail address and contains <code>{{code}}</code>, then paste the three IDs here. Your address is stored in EmailJS, not in this website.</p>'+
-   '<form class="ad-form" id="mail-form" novalidate><label class="f">Service ID<input type="text" id="m-s" value="'+esc((CFG&&CFG.mail&&CFG.mail.service)||'')+'" autocomplete="off"></label><label class="f">Template ID<input type="text" id="m-t" value="'+esc((CFG&&CFG.mail&&CFG.mail.template)||'')+'" autocomplete="off"></label><label class="f">Public key<input type="text" id="m-k" value="'+esc((CFG&&CFG.mail&&CFG.mail.key)||'')+'" autocomplete="off"></label><p class="ad-msg err" id="m-err" hidden></p><div class="ad-top" style="margin:0"><button class="btn btn-solid btn-sm" type="submit">Save email settings</button></div></form></div>';
+  if(!ME.is_owner)return '';
+  return '<div class="ad-head"><div><h1>Security</h1><p class="ad-muted">The first login screen, kept scrambled in your Supabase database.</p></div></div>'+
+   '<div class="ad-card"><h2>First login screen</h2><p>Everybody (you and every admin) types these three things first, then their own admin code. Change them here any time. Nobody can read them back, not even from the database.</p>'+
+   '<form class="ad-form" id="gate-form" novalidate autocomplete="off"><label class="f">Email<input type="email" id="g-e" autocomplete="off"></label><label class="f">Username<input type="text" id="g-u" autocomplete="off"></label>'+
+   '<label class="f">Password <small>at least 12 characters</small><input type="password" id="g-p" autocomplete="new-password"></label><label class="f">Repeat password<input type="password" id="g-p2" autocomplete="new-password"></label>'+
+   '<p class="ad-msg err" id="g-err" role="alert" hidden></p><div class="ad-top" style="margin:0"><button class="btn btn-solid btn-sm" type="submit">Save</button></div></form></div>'+
+   '<div class="ad-card" style="margin-top:14px"><h2>Log out</h2><p>Every time you log out, or the session ends by itself, you need the first screen and your code again.</p><div class="ad-top" style="margin:0"><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out now</button></div></div>';
+}
+
+/* shows a new admin code once, with a copy button */
+function showCode(name,code){
+  var b=document.createElement('div');b.className='md-back';
+  b.innerHTML='<div class="md-box" role="dialog" aria-modal="true" aria-label="Admin code"><h3>Admin code for '+esc(name)+'</h3><p>Give this code to '+esc(name)+' in private. It is shown only now. Nobody can read it again, but you can make a new one at any time.</p>'+
+    '<div class="ad-recov"><b>'+esc(code)+'</b></div><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="c">Copy</button><button type="button" class="btn btn-solid btn-sm" data-r="d">Done</button></div></div>';
+  b.addEventListener('click',function(e){var r=e.target.dataset&&e.target.dataset.r;
+    if(r==='c'){(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(function(){e.target.textContent='Copied'},function(){e.target.textContent='Select and copy it'})}
+    if(r==='d'){b.classList.add('md-out');setTimeout(function(){b.remove()},220)}});
+  document.body.appendChild(b);
 }
 
 /* ---------------- events ---------------- */
@@ -1133,7 +1051,8 @@ function onClick(e){
   if(t.dataset.tab){goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
-  if(a==='logout'){endSession();draft=null;ME=null;ui.setup=null;view();return}
+  if(a==='logout'){endSession();draft=null;ME=null;LOGIN_MSG='';view();return}
+  if(a==='relogin'){expire('Please log in again.');return}
   if(a==='add'){ui.edit=listOf(c.id).length;renderApp();return}
   if(a==='edit'){ui.edit=i;renderApp();return}
   if(a==='cancel'){ui.edit=null;renderApp();return}
@@ -1142,11 +1061,6 @@ function onClick(e){
   if(a==='toggle'){editList(c.id,function(L){if(L[i]._off)delete L[i]._off;else L[i]._off=true});renderApp();return}
   if(a==='del'){ask('Delete "'+titleOf(listOf(c.id)[i])+'"? You can bring everything back with "Reset to defaults".','Delete',true).then(function(ok){if(ok){editList(c.id,function(L){L.splice(i,1)});flash('Deleted and saved.');renderApp()}});return}
   if(a==='reset-col'){ask('Reset "'+c.label+'" to the original content?','Reset',true).then(function(ok){if(ok){delete draft.lists[c.id];save();flash('Reset to defaults.');renderApp()}});return}
-  if(a==='chg-login'){ui.setup=null;ui.chgOpen=true;renderApp();return}
-  if(a==='dl-config'){download('admin-config.js',ui.setup.text);return}
-  if(a==='copy-config'){var tx=ui.setup.text;(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(function(){t.textContent='Copied'},function(){var r=document.createRange();r.selectNodeContents($('#cfg-text'));var s=getSelection();s.removeAllRanges();s.addRange(r);t.textContent='Press Ctrl+C'});return}
-  if(a==='new-recovery'){newRecovery().then(function(r){ui.next=Object.assign({},ui.next||CFG,{rk:r.rk});ui.setup={text:configFile(ui.next),recovery:r.key};renderApp()});return}
-  if(a==='setup-done'){ui.setup=null;ui.chgOpen=false;if(app.dataset.view==='setup'){location.reload()}else renderApp();return}
   if(a==='publish'){publish();return}
   if(a==='discard'){ask('Discard your saved changes and go back to the published version?','Discard',true).then(function(ok){if(ok){store.del(SK.DRAFT_KEY);draft=null;loadDraft();flash('Changes discarded.');renderApp()}});return}
   if(a==='u-refresh'){loadUsers();return}
@@ -1192,7 +1106,18 @@ function onClick(e){
       var act=ak==='email'?uApi('admin_confirm_email',{uid:au}):(ak==='points'||ac==='5PB60')?uApi('admin_points_block',{p_who:au,p_block:false,p_reason:''}):uApi('admin_set_blocked',{uid:au,flag:false});
       act.then(function(){return uApi('admin_close_appeal',{aid:aid})}).then(function(){flash(ak==='email'?'Email verified. Appeal closed.':'Unblocked. Appeal closed.');loadUsersQuiet().catch(function(){});loadFeedback(true)},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='u-appeal-no'){var rid=+t.dataset.id;ask('Reject this appeal? The person stays blocked.','Reject',true).then(function(ok){if(ok)uApi('admin_close_appeal',{aid:rid}).then(function(){flash('Appeal rejected.');loadFeedback(true)},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
-  if(a==='u-admin'){var g=t.dataset.flag==='1',gid=t.dataset.id;ask(g?'Give this person full admin rights?':'Remove this person\'s admin rights?',g?'Make admin':'Remove',!g).then(function(ok){if(ok)uAct(uApi('admin_set_admin',{uid:gid,flag:g}),g?'Admin rights given.':'Admin rights removed.')});return}
+  if(a==='u-admin'){var g=t.dataset.flag==='1',gid=t.dataset.id;ask(g?'Make this person an admin? You then get a code to give them, and you choose what they may open.':'Remove this person\'s admin rights?',g?'Make admin':'Remove',!g).then(function(ok){if(!ok)return;
+    var who=(U.list.filter(function(x){return x.id===gid})[0]||(ACC.list||[]).filter(function(x){return x.id===gid})[0]||{});
+    uApi('admin_set_admin',{uid:gid,flag:g}).then(function(){
+      U.state='idle';ACC.state='idle';
+      if(!g){flash('Admin rights removed.');renderApp();return}
+      return uApi('admin_code_new',{uid:gid}).then(function(c){flash('Admin rights given. Choose what they may open under Owner and admins.');renderApp();showCode(who.name||who.display_name||who.email||'this admin',c)})
+    }).catch(function(er){flash(er.message||'Failed.','err');renderApp()})});return}
+  if(a==='acc-code'||a==='acc-self'){var cid=a==='acc-self'?ME.id:t.dataset.id,cn=a==='acc-self'?'you':((ACC.list.filter(function(x){return x.id===cid})[0]||{}).name||'this admin');
+    ask(a==='acc-self'?'Make a new code for yourself? Your old code stops working and you will be logged out of other windows.':'Make a new code for '+cn+'? The old code stops working at once.','Make new code',false).then(function(ok){if(ok)uApi('admin_code_new',{uid:cid}).then(function(c){ACC.state='idle';renderApp();showCode(cn==='you'?'yourself':cn,c)},function(er){flash(er.message||'Failed.','err')})});return}
+  if(a==='acc-save'){var card=t.closest('.acc'),ps=[].map.call(card.querySelectorAll('input[data-perm]:checked'),function(i){return i.dataset.perm});
+    uApi('admin_set_perms',{uid:t.dataset.id,p_perms:ps}).then(function(){ACC.state='idle';flash('Admin rights saved.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
+  if(a==='acc-refresh'){ACC.state='idle';renderApp();return}
   if(a==='x-cancel'){ask('Cancel the handover? The new owner loses owner rights at once.','Cancel handover',true).then(function(ok){if(ok)uApi('admin_cancel_handover').then(function(){U.state='idle';flash('Handover cancelled. You are the only owner again.');uApi('admin_whoami').then(function(me){ME=me;renderApp()},function(){renderApp()})},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='x-owner'){var to=$('#x-to').value;ask('Hand over ownership? The new owner gets owner rights at once. You keep yours for 3 days and can cancel until then.','Hand over',true).then(function(ok){if(ok)uApi('admin_transfer_owner',{uid:to}).then(function(){U.state='idle';flash('Done. The new owner has owner rights now; yours end in 3 days unless you cancel.');return uApi('admin_whoami').then(function(me){ME=me;renderApp()})},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='goto-col'){ui.tab='content';ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
