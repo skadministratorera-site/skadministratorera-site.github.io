@@ -275,7 +275,9 @@ var RIGHTS=[
  ['pages','Pages and sections','Switch website pages and sections on or off, change the website texts and the skills count, and open Publish.'],
  ['app','App','Control the live mobile app: sections, banners and maintenance mode.'],
  ['store','Apps','Add, edit and remove apps on the apps page, upload APK files and logos.'],
- ['users','Users','See every user, block or unblock accounts, confirm emails and phone numbers, change roles and close appeals. Cannot make or remove admins.']];
+ ['users','Users','See every user and who is online. Look only: nothing about a user can be changed with this right.'],
+ ['umanage','User management','Block or unblock accounts, confirm emails and phone numbers, change roles, close appeals and delete users. Cannot make or remove admins.']];
+var RCAP={vadmin:['analysis','pages','content'],sadmin:['analysis','orders','feedback','content','pages','app','store','users'],aadmin:['analysis','orders','points','notify','feedback','content','pages','app','store','users','umanage']};
 function rightName(k){var r=RIGHTS.filter(function(x){return x[0]===k})[0];return r?r[1]:k}
 function dtFmt(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
@@ -477,13 +479,13 @@ function uRows(){
   L=L.slice().sort(U.sort==='old'?cmpDate('created_at','old'):U.sort==='az'?function(a,b){return nm(a)<nm(b)?-1:nm(a)>nm(b)?1:0}:U.sort==='za'?function(a,b){return nm(a)<nm(b)?1:nm(a)>nm(b)?-1:0}:U.sort==='seen'?function(a,b){return new Date(b.last_seen||b.last_sign_in_at||0)-new Date(a.last_seen||a.last_sign_in_at||0)}:cmpDate('created_at','new'));
   if(!L.length)return '<tr><td colspan="6" class="ad-muted">No users match.</td></tr>';
   return L.map(function(x){
-    var n=nameOf(x),open=U.open===x.id,fixed=x.is_owner||(x.is_admin&&!ME.is_owner);
+    var n=nameOf(x),open=U.open===x.id,fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage');
     return '<tr><td><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></td><td>'+esc(x.email)+'</td><td>'+esc(uWhen(x.created_at))+'</td>'+
       '<td class="u-st">'+uStatus(x)+'</td>'+
-      '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
+      '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+(can('umanage')?'':' disabled')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
       '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+'</td></tr>'+
       (open?'<tr class="u-det"><td colspan="6"><dl><dt>Phone</dt><dd>'+esc(x.phone||'Not given')+'</dd><dt>Location</dt><dd>'+esc(x.location||'Not given')+'</dd><dt>Website</dt><dd>'+esc(x.website||'Not given')+'</dd><dt>Bio</dt><dd>'+esc(x.bio||'Not given')+'</dd><dt>Signed in with</dt><dd>'+esc(x.provider||'')+'</dd><dt>Last seen</dt><dd>'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</dd><dt>Last sign-in</dt><dd>'+esc(uWhen(x.last_sign_in_at))+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd></dl>'+
-        (ME.is_owner&&!x.is_owner?'<button class="ad-link" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="'+(x.is_admin?'0':'1')+'">'+(x.is_admin?'Remove admin rights':'Make admin')+'</button>':'')+'</td></tr>':'');
+        (can('umanage')&&!x.is_admin&&!x.is_owner?'<button class="ad-link u-danger" type="button" data-act="u-del" data-id="'+esc(x.id)+'">Delete user</button>':'')+(ME.is_owner&&!x.is_owner?'<button class="ad-link" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="'+(x.is_admin?'0':'1')+'">'+(x.is_admin?'Remove admin rights':'Make admin')+'</button>':'')+'</td></tr>':'');
   }).join('');
 }
 function connectCard(h){
@@ -731,13 +733,15 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['admins','Owner and admins'],['security','Security']];
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['chat','Chat'],['requests','Requests'],['team','Team'],['profile','Profile'],['admins','Owner and admins'],['security','Security']];
+NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
 var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages']};
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
-  if(ME&&ME.is_owner)return true;
+  if(ME&&ME.is_owner)return id!=='team';
   if(id==='admins'||id==='security')return false;
-  if(id==='overview')return true;
+  if(id==='overview'||id==='chat'||id==='requests'||id==='profile')return !(ME&&ME.review);
+  if(id==='team')return rankOf()==='aadmin';
   var need=TABPERM[id]||[],have=(ME&&ME.perms)||[];
   return need.some(function(p){return have.indexOf(p)>-1});
 }
@@ -774,6 +778,7 @@ function smooth(fn){
   animT=setTimeout(function(){fn();ui.anim=1;renderApp();ui.anim=0;app.classList.add('ad-anim');setTimeout(function(){app.classList.remove('ad-anim')},1200)},m?240:0);
 }
 function goTab(t){
+  if(t==='content'&&ui.tab!=='content'){ideEnter(function(){ui.tab='content';ui.edit=null;renderApp()});return}
   var go=function(){
     ui.tab=t;ui.edit=null;
     if((t==='users'||t==='admins')&&U.state!=='ready')U.state='idle';
@@ -781,19 +786,20 @@ function goTab(t){
   if(ui.tab==='content'||t==='content'){go();renderApp();return}
   smooth(go);
 }
-function brand(name,role){var o=document.querySelector('.ad-owner');if(!o)return;var b=o.querySelector('b'),e=o.querySelector('em');if(b)b.textContent=name;if(e)e.textContent=role}
+function brand(name,role){var o=document.querySelector('.ad-owner');if(!o)return;var b=o.querySelector('b'),e=o.querySelector('em');if(b)b.textContent=name;if(e)e.textContent=role;var sv=o.querySelector('svg.vb');if(sv)sv.setAttribute('class','vb vb-'+(role==='vAdmin'?'v':role==='S Admin'?'s':'a'))}
+var BELL_ON=false;function pollBellOnce(){if(!BELL_ON){BELL_ON=true;pollBell()}}
 function renderApp(){
-  applyView();brand(ME&&ME.is_owner?'SkillsKnowledge':((ME&&ME.name)||'Admin'),ME&&ME.is_owner?'Owner':(ME&&ME.review?'Checking':'Admin'));
+  applyView();brand(meName(),ME&&ME.review?'Checking':RANKN[rankOf()]);if(!ME||!ME.review)pollBellOnce();
   if(ME&&ME.review){renderReview();return}
   if(!canTab(ui.tab))ui.tab='overview';
   if(ui.tab==='content'&&renderStudio())return;
   delete document.body.dataset.studio;
-  acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">Publish'+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
-  acts.insertAdjacentHTML('afterbegin','<button class="btn btn-ghost btn-sm" type="button" data-act="v-nav" title="Hide or show the side panel">'+(VW.nav?'Hide panel':'Show panel')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
+  acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">'+(rankOf()==='vadmin'?'Send for approval':'Publish')+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
+  acts.insertAdjacentHTML('afterbegin',bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-nav" title="Hide or show the side panel">'+(VW.nav?'Hide panel':'Show panel')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
-    '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
+    '<p class="ad-me">'+esc(meName())+vbOf(rankOf())+'<em>'+esc(RANKN[rankOf()])+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
     TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
-  var main=msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]();
+  var main=msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
@@ -1179,7 +1185,7 @@ function tabAdmins(){
   if(ACC.state==='loading')return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(ACC.state!=='ready')return h+owner+stateCard('',ACC.state,ACC.err,'The admin list','acc-refresh');
   var ads=ACC.list;
-  var how='<div class="ad-card" style="margin-top:14px"><h2>How Admin Rights work</h2><p>Every admin gets only the sections you tick. A section that is not ticked is hidden from that admin <b>and</b> refused by the server, so it cannot be opened in another way. You can change the ticks at any time; they apply the next time that admin opens a page.</p>'+
+  var how='<div class="ad-card" style="margin-top:14px"><h2>How Admin Rights work</h2><p><b>Ranks.</b> <b>vAdmin</b> sees traffic and server load, can see Pages and Content, and sends every change as a request instead of publishing. <b>S Admin</b> also handles Orders, Feedback, Apps, the App and can look at users, but cannot block, delete or promote anyone. <b>A Admin</b> can do everything except owner things: block and delete users, send notifications, promote a vAdmin to S Admin and remove a vAdmin. Only you can remove or demote S and A Admins.</p><p>Every admin gets only the sections you tick. A section that is not ticked is hidden from that admin <b>and</b> refused by the server, so it cannot be opened in another way. You can change the ticks at any time; they apply the next time that admin opens a page.</p>'+
     '<ul class="ow-ul"><li><b>Tick</b> = the admin may open that section and do everything written next to it.</li><li><b>No tick</b> = the section does not show for them at all.</li><li>Admins <b>never</b> get Owner and admins, Security, handover, admin codes, or the power to make or remove other admins.</li><li>Their code is scrambled in your database. It is shown once, right after you make it.</li></ul></div>';
   var cards=ads.length?ads.map(function(x){
     var open=ACC.open===x.id,n=(x.perms||[]).length,alert=x.alert==='recover'?'Asked for help with the code':x.alert==='not_me'?'Pressed &ldquo;not me&rdquo;, locked':'';
@@ -1187,9 +1193,11 @@ function tabAdmins(){
         mk=function(ok){return ok?' <em class="ow-yes">matches</em>':' <em class="ow-no">differs</em>'},
         rinfo=(x.alert==='recover'&&ri)?'<div class="ow-ri"><b>What they told us</b>'+rowsHtml([['Username',esc(ri.username?'@'+ri.username:'Not given')+(ri.username?mk(String(x.username||'').toLowerCase()===String(ri.username).toLowerCase()):'')],['Last login',esc(ri.last_login||'Not given')+(x.last_login?' <em class="ow-hint">real: '+esc(dtFmt(x.last_login))+'</em>':'')],['Rights',esc((ri.rights||[]).map(rightName).join(', ')||'None picked')+mk(same(ri.rights,x.perms))]])+'</div>':'';
     var al=x.alert?'<div class="ow-alert '+(x.alert==='not_me'?'bad':'')+'"><b>'+(x.alert==='recover'?'Recovery requested':'Account locked')+'</b><span>'+(x.alert==='recover'?'This admin forgot the code and is waiting. They were only told it is being processed.':'Someone pressed &ldquo;No, it is not me&rdquo; after typing this admin\'s code, so the account was locked and the code changed.')+' &middot; '+esc(dtFmt(x.alert_at))+'</span>'+rinfo+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">Make new code</button>'+(x.alert==='recover'?'<button class="btn btn-ghost btn-sm" type="button" data-act="acc-dismiss" data-id="'+esc(x.id)+'">Dismiss</button>':'')+'</div></div>':'';
-    var perms=RIGHTS.map(function(p){return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1?' checked':'')+'><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></label>'}).join('');
-    return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+VB+'<em class="chip dark">Admin</em>'+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta">'+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
+    var cap=RCAP[x.rank||'vadmin']||[];
+    var perms=RIGHTS.map(function(p){var ok=cap.indexOf(p[0])>-1;return '<label class="acc-p'+(ok?'':' off')+'"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1&&ok?' checked':'')+(ok?'':' disabled')+'><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></label>'}).join('');
+    return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+vbOf(x.rank)+rankChip(x.rank)+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta">'+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
       (open?'<div class="acc-body">'+al+rowsHtml([['Email',esc(x.email)],['Username',x.username?'@'+esc(x.username):'Not set'],['Last login',x.last_login?esc(dtFmt(x.last_login)):'Never'],['Rights',n?esc((x.perms||[]).map(rightName).join(', ')):'None yet']])+
+      '<h3 class="acc-h">Rank</h3><p class="ad-muted">The rank decides the most this admin can ever have. Changing it gives them everything their new rank allows; you can then untick things. They log in again to see it.</p><div class="ad-btns" style="justify-content:flex-start">'+[['vadmin','vAdmin'],['sadmin','S Admin'],['aadmin','A Admin']].map(function(r){return '<button class="btn btn-sm '+((x.rank||'vadmin')===r[0]?'btn-solid':'btn-ghost')+'" type="button" data-act="acc-rank" data-id="'+esc(x.id)+'" data-r="'+r[0]+'">'+r[1]+'</button>'}).join('')+'</div>'+
       '<h3 class="acc-h">Admin Rights</h3><div class="acc-perms">'+perms+'</div>'+
       '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-save" data-id="'+esc(x.id)+'">Save rights</button></div>'+
       '<h3 class="acc-h">Login code</h3><p class="ad-muted">'+(x.has_code?'A code was made '+esc(uAgo(x.code_set_at))+'. It is scrambled, so it cannot be shown again.':'No code yet.')+'</p>'+codeBox(x.id)+
@@ -1231,7 +1239,7 @@ function onClick(e){
   if(a==='toggle'){editList(c.id,function(L){if(L[i]._off)delete L[i]._off;else L[i]._off=true});renderApp();return}
   if(a==='del'){ask('Delete "'+titleOf(listOf(c.id)[i])+'"? You can bring everything back with "Reset to defaults".','Delete',true).then(function(ok){if(ok){editList(c.id,function(L){L.splice(i,1)});flash('Deleted and saved.');renderApp()}});return}
   if(a==='reset-col'){ask('Reset "'+c.label+'" to the original content?','Reset',true).then(function(ok){if(ok){delete draft.lists[c.id];save();flash('Reset to defaults.');renderApp()}});return}
-  if(a==='publish'){publish();return}
+  if(a==='publish'){if(rankOf()==='vadmin'){sendReqDialog();return}publish();return}
   if(a==='discard'){ask('Discard your saved changes and go back to the published version?','Discard',true).then(function(ok){if(ok){store.del(SK.DRAFT_KEY);draft=null;loadDraft();flash('Changes discarded.');renderApp()}});return}
   if(a==='u-refresh'){loadUsers();return}
   if(a==='app-refresh'){loadAppConfig();return}
@@ -1399,6 +1407,286 @@ app.addEventListener('change',function(e){
     r.readAsText(t.files[0]);
   }
 });
+
+/* ================= ranks, profile, bell, chat, requests, server load, IDE entry and tips ================= */
+var RANKN={owner:'Owner',aadmin:'A Admin',sadmin:'S Admin',vadmin:'vAdmin'};
+function rankOf(){return ME&&(ME.is_owner?'owner':(ME.rank||'vadmin'))||'vadmin'}
+function can(p){return !!(ME&&(ME.is_owner||(ME.perms||[]).indexOf(p)>-1))}
+/* tick colours: vAdmin grey with white tick, S Admin white with black tick, A Admin and owner black with white tick */
+function vbOf(r){r=r||'vadmin';return VB.replace('class="vb"','class="vb vb-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'"')}
+function rankChip(r){r=r||'vadmin';return '<em class="rk rk-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'">'+(RANKN[r]||r)+'</em>'}
+function ini(s){return esc(String(s||'?').trim().charAt(0).toUpperCase())}
+function avatarHtml(av,name,cls){return av?'<img class="av '+(cls||'')+'" src="'+esc(av)+'" alt="">':'<span class="av '+(cls||'')+'">'+ini(name)+'</span>'}
+function meName(){return ME&&ME.is_owner?'SkillsKnowledge':((PRF.d&&PRF.d.username)||(ME&&ME.name)||'Admin')}
+function tm(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function fail(er,fb){return (er&&er.message&&!/^(noauth|nosupabase)$/.test(er.message)?er.message:fb||'That did not work. Please try again.')}
+function sizeOf(n){return n>1048576?(n/1048576).toFixed(1)+' MB':n>1024?Math.round(n/1024)+' KB':n+' B'}
+
+/* ---------- profile ---------- */
+var PRF={state:'idle',d:null,av:undefined};
+function loadProfile(){
+  if(PRF.state!=='idle')return;PRF.state='loading';
+  uApi('admin_profile_get').then(function(d){PRF.d=d||{};PRF.state='ready';renderApp()},function(){PRF.state='error'});
+}
+function tabProfile(){
+  loadProfile();
+  var r=rankOf(),d=PRF.d||{},av=PRF.av!==undefined?PRF.av:d.avatar;
+  return '<header class="ad-head"><div><h1>Profile</h1><p class="ad-muted">Your picture, bio and the name other admins see. This is separate from your website username.</p></div></header>'+
+    '<div class="ad-card"><form id="pf-form" class="pf" novalidate>'+
+    '<div class="pf-top">'+avatarHtml(av,d.username||(ME&&ME.name),'av-xl')+'<div><label class="btn btn-ghost btn-sm pf-pick">Choose picture<input type="file" id="pf-file" accept="image/png,image/jpeg,image/webp" hidden></label>'+
+    (av?' <button class="btn btn-ghost btn-sm" type="button" data-act="pf-noav">Remove</button>':'')+'<p class="ad-muted pf-hint">A small square picture works best. It is made small before it is saved.</p></div></div>'+
+    '<label class="f">Admin username<input type="text" id="pf-user" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(d.username||'')+'" placeholder="For example: sam.admin"></label>'+
+    '<label class="f">Short bio<textarea id="pf-bio" rows="3" maxlength="200" placeholder="A line about you (200 characters)">'+esc(d.bio||'')+'</textarea></label>'+
+    '<p class="ad-msg err" id="pf-err" role="alert" hidden></p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="submit">Save profile</button></div></form></div>'+
+    '<div class="ad-card" style="margin-top:14px"><h2>Your account</h2><div class="ow-rows">'+
+    '<div class="cc-r"><span>Rank</span><b>'+vbOf(r)+' '+esc(RANKN[r])+'</b></div><div class="cc-r"><span>Last login</span><b>'+(ME&&ME.last_login?esc(dtFmt(ME.last_login)):'First login')+'</b></div></div></div>'+
+    '<div class="ad-card" style="margin-top:14px"><h2>Page size and layout</h2><p class="ad-muted">Only on this computer.</p><div class="seg" role="tablist" aria-label="Size">'+[['s','Small'],['m','Medium'],['l','Large']].map(function(x){return '<button type="button" role="tab" data-act="pf-size" data-v="'+x[0]+'"'+(VW.z===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'+
+    '<div class="ad-btns" style="justify-content:flex-start;margin-top:12px"><button class="btn btn-ghost btn-sm" type="button" data-act="v-nav">'+(VW.nav?'Hide the side panel':'Show the side panel')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="tips-panel">Show the tips again</button>'+(can('content')?'<button class="btn btn-ghost btn-sm" type="button" data-act="tips-ide">Show the IDE guide again</button>':'')+'</div></div>';
+}
+function shrink(file,cb){
+  var fr=new FileReader();
+  fr.onload=function(){var im=new Image();im.onload=function(){
+    var s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=160;
+    c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);
+    cb(c.toDataURL('image/jpeg',.82))};im.onerror=function(){cb(null)};im.src=fr.result};
+  fr.onerror=function(){cb(null)};fr.readAsDataURL(file);
+}
+
+/* ---------- bell ---------- */
+var BELL={list:[],unread:0,t:0};
+function bellBtn(){return '<button class="btn btn-ghost btn-sm bell" type="button" data-act="bell" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i'+(BELL.unread?'':' hidden')+'>'+BELL.unread+'</i></button>'}
+function pollBell(){
+  clearInterval(BELL.t);
+  var run=function(){if(!loggedIn()||(ME&&ME.review))return;uApi('admin_notes_list').then(function(l){BELL.list=l||[];BELL.unread=BELL.list.filter(function(n){return !n.read}).length;var b=document.querySelector('.bell i');if(b){b.textContent=BELL.unread;b.hidden=!BELL.unread}},function(){})};
+  run();BELL.t=setInterval(run,45000);
+}
+function bellPanel(btn){
+  closePop();var old=document.getElementById('bell-pop');if(old){old.remove();return}
+  var p=document.createElement('div');p.id='bell-pop';p.className='bell-pop';
+  p.innerHTML='<h4>Notifications</h4>'+(BELL.list.length?'<ul>'+BELL.list.map(function(n){return '<li class="'+(n.read?'':'new')+'"><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'<time>'+esc(tm(n.created_at))+'</time></li>'}).join('')+'</ul>':'<p class="ad-muted">Nothing yet.</p>');
+  document.body.appendChild(p);
+  var r=btn.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.right=Math.max(8,innerWidth-r.right)+'px';
+  if(BELL.unread)uApi('admin_notes_read').then(function(){BELL.unread=0;BELL.list.forEach(function(n){n.read=true});var b=document.querySelector('.bell i');if(b)b.hidden=true},function(){});
+  setTimeout(function(){document.addEventListener('click',function off(e){if(!p.contains(e.target)){p.remove();document.removeEventListener('click',off)}})},0);
+}
+
+/* ---------- server load (inside Analysis) ---------- */
+var LD={state:'idle',d:null};
+function loadLoad(){if(LD.state!=='idle')return;LD.state='loading';uApi('admin_load_info').then(function(d){LD.d=d;LD.state='ready';renderApp()},function(){LD.state='error'})}
+function meter(label,used,max,fmt){
+  var p=Math.min(100,Math.round(used/max*100)),st=p<60?['safe','Safe']:p<85?['watch','Getting full']:['over','Overloaded'];
+  return '<div class="ld"><div class="ld-h"><b>'+esc(label)+'</b><em class="ld-'+st[0]+'">'+st[1]+'</em></div><div class="ld-bar"><i class="ld-'+st[0]+'" style="width:'+Math.max(2,p)+'%"></i></div><p class="ad-muted">'+fmt(used)+' of '+fmt(max)+' ('+p+'%)</p></div>';
+}
+function loadCard(){
+  if(!can('analysis'))return '';
+  loadLoad();
+  if(LD.state==='loading'||LD.state==='idle')return '<div class="ad-card" style="margin-top:14px"><h2>Server load</h2><p class="ad-muted">Checking how heavy your data is...</p></div>';
+  if(LD.state!=='ready'||!LD.d)return '<div class="ad-card" style="margin-top:14px"><h2>Server load</h2><p class="ad-muted">The load check is not set up yet. Run the newest supabase-admin-access.sql.</p></div>';
+  var d=LD.d;
+  return '<div class="ad-card" style="margin-top:14px"><h2>Server load</h2><p class="ad-muted">Is your traffic data safe for Supabase, or getting too heavy? The database limit is taken as 500 MB (the free plan).</p>'+
+    meter('Database size',d.db_bytes,d.limit_bytes,sizeOf)+meter('Open connections',d.conns,d.max_conns,function(n){return n})+
+    '<h3 class="acc-h">Biggest tables</h3><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Table</th><th>Rows</th><th>Size</th></tr></thead><tbody>'+(d.tables||[]).map(function(t){return '<tr><td>'+esc(t.name)+'</td><td>'+esc(t.rows)+'</td><td>'+esc(sizeOf(t.bytes))+'</td></tr>'}).join('')+'</tbody></table></div>'+
+    '<div class="ad-btns" style="justify-content:flex-start;margin-top:8px"><button class="btn btn-ghost btn-sm" type="button" data-act="ld-refresh">Check again</button></div></div>';
+}
+
+/* ---------- requests: a vAdmin sends changes, an S Admin, A Admin or the owner decides ---------- */
+var RQ={state:'idle',list:[],people:[],err:''};
+function loadReq(){RQ.state='loading';Promise.all([uApi('admin_request_list'),uApi('admin_people')]).then(function(r){RQ.list=r[0]||[];RQ.people=r[1]||[];RQ.state='ready';renderApp()},function(e){RQ.state='error';RQ.err=fail(e);renderApp()})}
+var ST_N={open:'Waiting',accepted:'Accepted',rejected:'Not accepted'};
+function tabRequests(){
+  var h='<header class="ad-head"><div><h1>Requests</h1><p class="ad-muted">'+(rankOf()==='vadmin'?'Your website changes are sent to an admin who decides. Nothing goes live from you directly.':'Website changes other admins sent to you, and the ones you sent.')+'</p></div></header>';
+  if(RQ.state==='idle'){loadReq();return stateCard(h,'loading')}
+  if(RQ.state!=='ready')return stateCard(h,RQ.state,RQ.err,'The requests','rq-refresh');
+  var inc=RQ.list.filter(function(x){return x.incoming}),out=RQ.list.filter(function(x){return !x.incoming});
+  var row=function(x){return '<li class="rq"><div><b>'+esc(x.incoming?x.from_name:x.to_name||'Admin')+'</b><span>'+esc(x.note||'No message')+'</span><time>'+esc(tm(x.created_at))+'</time></div><em class="chip '+(x.status==='open'?'warn':x.status==='accepted'?'ok':'dark')+'">'+ST_N[x.status]+'</em>'+
+    (x.incoming&&x.status==='open'?'<div class="rq-b"><button class="btn btn-solid btn-sm" type="button" data-act="rq-load" data-id="'+x.id+'">Load into my changes</button><button class="btn btn-ghost btn-sm" type="button" data-act="rq-no" data-id="'+x.id+'">Do not accept</button></div>':'')+'</li>'};
+  return h+(rankOf()==='vadmin'?'':'<div class="ad-card"><h2>Sent to you</h2>'+(inc.length?'<ul class="rq-list">'+inc.map(row).join('')+'</ul>':'<p class="ad-muted">Nothing waiting.</p>')+'</div>')+
+    '<div class="ad-card" style="margin-top:14px"><h2>You sent</h2>'+(out.length?'<ul class="rq-list">'+out.map(row).join('')+'</ul>':'<p class="ad-muted">Nothing sent yet. Press "Send for approval" at the top when your changes are ready.</p>')+'</div>';
+}
+function sendReqDialog(){
+  uApi('admin_people').then(function(pp){
+    var to=pp.filter(function(p){return !p.me&&(p.rank==='sadmin'||p.rank==='aadmin'||p.rank==='owner')});
+    if(!to.length){flash('There is no S Admin, A Admin or owner to send to.','err');renderApp();return}
+    var b=document.createElement('div');b.className='md-back';
+    b.innerHTML='<div class="md-box" role="dialog" aria-modal="true" aria-label="Send for approval"><h3 style="margin:0 0 8px">Send for approval</h3><p>Your saved changes are sent to the admin you choose. They decide if it goes live.</p>'+
+      '<label class="f">Send to<select id="rq-to">'+to.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(RANKN[p.rank])+')</option>'}).join('')+'</select></label>'+
+      '<label class="f">A short message<input type="text" id="rq-note" maxlength="300" placeholder="What did you change?"></label><p class="ad-msg err" id="rq-err" hidden></p>'+
+      '<div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="0">Cancel</button><button type="button" class="btn btn-solid btn-sm" data-r="1">Send</button></div></div>';
+    b.addEventListener('click',function(e){var r=e.target.dataset&&e.target.dataset.r;
+      if(r==='0'||e.target===b){b.remove();return}
+      if(r==='1'){var er=$('#rq-err',b);er.hidden=true;
+        uApi('admin_request_send',{p_to:$('#rq-to',b).value,p_note:$('#rq-note',b).value,p_payload:{lists:draft.lists||{},settings:draft.settings||{}}}).then(function(){b.remove();RQ.state='idle';flash('Sent. You will see the answer in your notifications.');goTab('requests')},function(x){er.textContent=fail(x);er.hidden=false})}});
+    document.body.appendChild(b);enhance(b);
+  },function(e){flash(fail(e),'err');renderApp()});
+}
+
+/* ---------- team: an A Admin promotes a vAdmin to S Admin or removes a vAdmin ---------- */
+var TM={state:'idle',list:[],err:''};
+function loadTeam(){TM.state='loading';uApi('admin_people').then(function(l){TM.list=l||[];TM.state='ready';renderApp()},function(e){TM.state='error';TM.err=fail(e);renderApp()})}
+function tabTeam(){
+  var h='<header class="ad-head"><div><h1>Team</h1><p class="ad-muted">You can promote a vAdmin to S Admin or remove a vAdmin. Other ranks are changed by the owner.</p></div></header>';
+  if(TM.state==='idle'){loadTeam();return stateCard(h,'loading')}
+  if(TM.state!=='ready')return stateCard(h,TM.state,TM.err,'The team','tm-refresh');
+  return h+'<div class="ad-card"><ul class="tm-list">'+TM.list.map(function(p){
+    return '<li>'+avatarHtml(p.avatar,p.name)+'<div class="tm-n"><b>'+esc(p.name)+' '+vbOf(p.rank)+'</b>'+rankChip(p.rank)+(p.bio?'<span>'+esc(p.bio)+'</span>':'')+'</div>'+
+      (p.rank==='vadmin'&&!p.me?'<div class="tm-b"><button class="btn btn-solid btn-sm" type="button" data-act="tm-up" data-id="'+esc(p.id)+'">Make S Admin</button><button class="btn btn-ghost btn-sm" type="button" data-act="tm-kick" data-id="'+esc(p.id)+'">Remove</button></div>':'')+'</li>'}).join('')+'</ul></div>';
+}
+
+/* ---------- chat ---------- */
+var CH={state:'idle',people:[],ov:{dms:[],groups:[]},sel:null,msgs:[],last:0,mem:[],mode:'',err:'',t:0,att:null,tick:0};
+function pName(id){var p=CH.people.filter(function(x){return x.id===id})[0];return p?p.name:'Admin'}
+function loadChat(){
+  Promise.all([uApi('admin_people'),uApi('admin_chat_overview')]).then(function(r){CH.people=r[0]||[];CH.ov=r[1]||{dms:[],groups:[]};CH.state='ready';renderApp();chatTimer()},function(e){CH.state='error';CH.err=fail(e,'Chat could not load. Run the newest supabase-admin-access.sql.');renderApp()});
+}
+function chatTimer(){
+  clearInterval(CH.t);
+  CH.t=setInterval(function(){
+    if(ui.tab!=='chat'||!document.getElementById('ch-msgs')&&!document.getElementById('ch-list')){clearInterval(CH.t);return}
+    CH.tick++;
+    if(CH.sel&&CH.sel.read!==false)uApi('admin_chat_get',{p_to:CH.sel.k==='u'?CH.sel.id:null,p_group:CH.sel.k==='g'?+CH.sel.id:null,p_after:CH.last}).then(function(m){if(m&&m.length){CH.msgs=CH.msgs.concat(m);CH.last=m[m.length-1].id;paintMsgs(true)}},function(){});
+    if(CH.tick%3===0)uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()},function(){});
+  },4000);
+}
+function dmOf(id){return CH.ov.dms.filter(function(d){return d.peer===id})[0]}
+function chatList(){
+  var me=CH.people.filter(function(p){return p.me})[0];
+  var ppl=CH.people.filter(function(p){return !p.me}).map(function(p){var d=dmOf(p.id),on=CH.sel&&CH.sel.k==='u'&&CH.sel.id===p.id;
+    return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="u" data-id="'+esc(p.id)+'">'+avatarHtml(p.avatar,p.name)+'<span><b>'+esc(p.name)+' '+vbOf(p.rank)+'</b><i>'+esc(d?d.last_body:RANKN[p.rank])+'</i></span>'+(d&&d.unread>0?'<u>'+d.unread+'</u>':'')+'</button>'}).join('');
+  var grp=CH.ov.groups.map(function(g){var on=CH.sel&&CH.sel.k==='g'&&+CH.sel.id===g.id;
+    return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="g" data-id="'+g.id+'"><span class="av av-g">#</span><span><b>'+esc(g.name)+'</b><i>'+(g.member?esc(g.last_body||g.members+' members'):'Not a member · '+g.members+' members')+'</i></span>'+(g.unread>0?'<u>'+g.unread+'</u>':'')+'</button>'}).join('');
+  return '<h4>People</h4>'+(ppl||'<p class="ad-muted">No other admins yet.</p>')+'<h4>Groups <button type="button" class="ad-link" data-act="ch-new">New group</button></h4>'+(grp||'<p class="ad-muted">No groups yet.</p>');
+}
+function msgHtmlC(m,grp){
+  var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id}),a=m.attach,at='';
+  if(a&&a.data){at=/^data:image\//.test(a.data)?'<a href="'+esc(a.data)+'" download="'+esc(a.name||'image')+'"><img class="ch-img" src="'+esc(a.data)+'" alt="'+esc(a.name||'')+'"></a>':'<a class="ch-file" href="'+esc(a.data)+'" download="'+esc(a.name||'file')+'">'+esc(a.name||'file')+'</a>'}
+  return '<div class="ch-m '+(mine?'me':'they')+'">'+(grp&&!mine?'<b>'+esc(m.name)+'</b>':'')+(m.body?'<p>'+esc(m.body)+'</p>':'')+at+'<time>'+esc(tm(m.created_at))+'</time></div>';
+}
+function paintMsgs(keep){
+  var box=document.getElementById('ch-msgs');if(!box)return;
+  var near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  box.innerHTML=CH.msgs.length?CH.msgs.map(function(m){return msgHtmlC(m,CH.sel&&CH.sel.k==='g')}).join(''):'<p class="ad-muted ch-empty">No messages yet. Say hello.</p>';
+  if(!keep||near)box.scrollTop=box.scrollHeight;
+}
+function openChat(k,id){
+  CH.mode='';CH.msgs=[];CH.last=0;CH.att=null;CH.mem=[];
+  var g=k==='g'?CH.ov.groups.filter(function(x){return x.id===+id})[0]:null;
+  CH.sel={k:k,id:id,read:k==='u'||(g&&g.member)};
+  renderApp();
+  if(k==='g')uApi('admin_group_members',{p_group:+id}).then(function(m){CH.mem=m||[];if(ui.tab==='chat')renderApp()},function(){});
+  if(CH.sel.read)uApi('admin_chat_get',{p_to:k==='u'?id:null,p_group:k==='g'?+id:null,p_after:0}).then(function(m){CH.msgs=m||[];CH.last=CH.msgs.length?CH.msgs[CH.msgs.length-1].id:0;paintMsgs();uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()},function(){})},function(e){flash(fail(e),'err')});
+}
+function chatPane(){
+  if(CH.mode==='new'){
+    return '<form id="ch-newform" class="ch-pane ch-form"><h3>New group</h3><label class="f">Group name<input type="text" id="ch-gname" maxlength="40" placeholder="For example: Design team"></label>'+
+      '<p class="ad-muted">Choose who to add. You can add more people later.</p><div class="ch-pick">'+CH.people.filter(function(p){return !p.me}).map(function(p){return '<label class="vf-chipl"><input type="checkbox" value="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(RANKN[p.rank])+'</span></label>'}).join('')+'</div>'+
+      '<p class="ad-msg err" id="ch-err" hidden></p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="submit">Make group</button><button class="btn btn-ghost btn-sm" type="button" data-act="ch-cancel">Cancel</button></div></form>';
+  }
+  if(!CH.sel)return '<div class="ch-pane ch-none"><p>Choose a person or a group on the left.</p></div>';
+  var s=CH.sel,isG=s.k==='g',g=isG?CH.ov.groups.filter(function(x){return x.id===+s.id})[0]:null;
+  if(isG&&!g)return '<div class="ch-pane ch-none"><p>This group is gone.</p></div>';
+  var meP=CH.people.filter(function(p){return p.me})[0]||{},creator=isG&&g.created_by===meP.id,owner=rankOf()==='owner';
+  var head='<header class="ch-h">'+(isG?'<span class="av av-g">#</span><div><b>'+esc(g.name)+'</b><i>'+g.members+' member'+(g.members===1?'':'s')+'</i></div>':avatarHtml((CH.people.filter(function(p){return p.id===s.id})[0]||{}).avatar,pName(s.id))+'<div><b>'+esc(pName(s.id))+'</b><i>Direct chat</i></div>')+
+    (isG?'<div class="ch-hb">'+((creator||owner)?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-gdel" data-id="'+g.id+'">'+(creator?'Delete group':'Dismiss group')+'</button>':'')+(g.member&&!creator?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-leave" data-id="'+g.id+'">Leave</button>':'')+'</div>':'')+'</header>';
+  var mem='';
+  if(isG){
+    mem='<div class="ch-mem"><b>Members</b>'+CH.mem.map(function(m){return '<span class="ch-mm">'+esc(m.name)+(m.creator?' <em>creator</em>':'')+((creator||owner)&&!m.creator?' <button type="button" data-act="ch-rm" data-id="'+esc(m.id)+'" title="Remove" aria-label="Remove '+esc(m.name)+'">&times;</button>':'')+'</span>'}).join('')+
+      (creator?'<span class="ch-add"><select id="ch-addsel"><option value="">Add someone</option>'+CH.people.filter(function(p){return !p.me&&!CH.mem.some(function(m){return m.id===p.id})}).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('')+'</select><button class="btn btn-ghost btn-sm" type="button" data-act="ch-add">Add</button></span>':'')+'</div>';
+    if(!g.member)return '<div class="ch-pane">'+head+mem+'<div class="ch-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><p>You can see who is in this group, but not what they write. You can read it only if a member adds you.</p></div></div>';
+  }
+  return '<div class="ch-pane">'+head+mem+'<div class="ch-msgs" id="ch-msgs"></div><form id="ch-send" class="ch-c"><label class="ch-att" title="Share a file (about 250 KB at most)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/></svg><input type="file" id="ch-file" hidden></label>'+
+    '<textarea id="ch-text" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Message"></textarea><button class="btn btn-solid btn-sm" type="submit">Send</button></form><p class="ch-fn" id="ch-fn" hidden></p><p class="ad-msg err" id="ch-err" hidden></p></div>';
+}
+function tabChat(){
+  var h='<header class="ad-head"><div><h1>Chat</h1><p class="ad-muted">Talk to any admin or the owner, make groups and share files.</p></div></header>';
+  if(CH.state==='idle'){CH.state='loading';loadChat();return stateCard(h,'loading')}
+  if(CH.state!=='ready')return stateCard(h,CH.state,CH.err,'The chat','ch-refresh');
+  setTimeout(function(){paintMsgs();var t=document.getElementById('ch-text');if(t&&!CH.mode)t.focus({preventScroll:true})},0);
+  return h+'<div class="ch"><aside class="ch-l" id="ch-list">'+chatList()+'</aside>'+chatPane()+'</div>';
+}
+
+/* ---------- IDE entry, loading screen and tips ---------- */
+var IDE_OK=false;
+function ideEnter(go){
+  ask('You are entering the IDE, the editor for your website content. Continue?','Enter the IDE').then(function(ok){
+    if(!ok)return;
+    var o=document.createElement('div');o.className='ide-load';
+    o.innerHTML='<div class="ide-c"><div class="ide-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 14h26v8H22v8h14a14 14 0 0 1 0 28H12v-8h24a6 6 0 0 0 0-12H14z"/></svg></div><h2>SK<span>SkillsKnowledge IDE</span></h2><p id="ide-s">Opening...</p><div class="vf-bar"><i id="ide-b"></i></div><ul class="ide-l" id="ide-l"></ul></div>';
+    document.body.appendChild(o);requestAnimationFrame(function(){o.classList.add('on')});
+    var steps=['Waking up the editor','Loading your lists','Reading your draft','Preparing the live preview','Almost ready'],t0=Date.now(),T=3600,li=-1;
+    var iv=setInterval(function(){
+      var p=Math.min(1,(Date.now()-t0)/T),b=document.getElementById('ide-b'),s=document.getElementById('ide-s'),l=document.getElementById('ide-l');
+      if(b)b.style.width=(p*100)+'%';
+      var want=Math.min(steps.length-1,Math.floor(p*steps.length));
+      while(li<want){li++;if(s)s.textContent=steps[li]+'...';if(l){var e=document.createElement('li');e.textContent=steps[li];l.appendChild(e)}}
+      if(p>=1){clearInterval(iv);IDE_OK=true;go();o.classList.remove('on');o.classList.add('off');setTimeout(function(){o.remove();if(!tipsSeen('ide'))showTips('ide')},700)}
+    },60);
+  });
+}
+function tipsSeen(k){try{return localStorage.getItem('sk_tips_'+k)==='1'}catch(e){return false}}
+var TIPS={
+  ide:[['The list on the left','Every list of your website is here: skills, projects, journal and more. Pick one to work on it.'],['The editor in the middle','Add, change, hide or reorder items. Press Save to keep a change. Nothing goes live yet.'],['The live preview on the right','See your website with your changes, and the code behind it. Switch the page at the top of the preview.'],['Publish when you are happy','Your changes are saved as a draft in this browser. Publish makes the file that puts them live. A vAdmin sends them for approval instead.']],
+  panel:[['The side panel','Open a section to work in it. You only see sections that your rank allows.'],['The top bar','Hide the panel for a full page, change the size, preview the site and watch the bell for news.'],['Chat and requests','Talk to other admins in Chat. Website changes that need approval wait in Requests.'],['Your profile','Add a picture and a short bio, and choose how big the admin page is.']]
+};
+function showTips(kind){
+  var L=TIPS[kind],i=0,o=document.createElement('div');o.className='md-back tips';
+  function paint(){o.innerHTML='<div class="md-box tips-box" role="dialog" aria-modal="true" aria-label="Tips"><p class="vf-eye" style="color:var(--muted)">Tip '+(i+1)+' of '+L.length+'</p><h3>'+esc(L[i][0])+'</h3><p>'+esc(L[i][1])+'</p><div class="tips-dots">'+L.map(function(_,k){return '<i'+(k===i?' class="on"':'')+'></i>'}).join('')+'</div><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="x">Skip</button>'+(i>0?'<button type="button" class="btn btn-ghost btn-sm" data-r="b">Back</button>':'')+'<button type="button" class="btn btn-solid btn-sm" data-r="n">'+(i<L.length-1?'Next':'Done')+'</button></div></div>'}
+  o.addEventListener('click',function(e){var r=e.target.dataset&&e.target.dataset.r;if(!r)return;
+    if(r==='n'&&i<L.length-1){i++;paint();return}if(r==='b'){i--;paint();return}
+    try{localStorage.setItem('sk_tips_'+kind,'1')}catch(x){}o.remove()});
+  paint();document.body.appendChild(o);
+}
+
+/* ---------- clicks for everything above ---------- */
+function teamClick(e){
+  var t=e.target.closest('[data-act]');if(!t)return;var a=t.dataset.act;
+  if(a==='bell'){bellPanel(t);return}
+  if(a==='tips-panel'){showTips('panel');return}
+  if(a==='tips-ide'){showTips('ide');return}
+  if(a==='ld-refresh'){LD.state='idle';renderApp();return}
+  if(a==='pf-size'){VW.z=t.dataset.v;saveView();applyView();renderApp();return}
+  if(a==='pf-noav'){PRF.av='';renderApp();return}
+  if(a==='rq-refresh'){RQ.state='idle';renderApp();return}
+  if(a==='rq-load'){var id=+t.dataset.id;ask('This puts the sent changes into your own saved changes and replaces what you have saved now. Continue?','Load it').then(function(ok){if(!ok)return;
+    uApi('admin_request_get',{p_id:id}).then(function(r){var p=r&&r.payload||{};draft.lists=p.lists&&typeof p.lists==='object'?p.lists:{};draft.settings=p.settings&&typeof p.settings==='object'?p.settings:{};save();return uApi('admin_request_decide',{p_id:id,p_ok:true})}).then(function(){RQ.state='idle';flash('Loaded as your saved changes. Check them, then Publish.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='rq-no'){var rid=+t.dataset.id;ask('Do not accept these changes? The sender is told.','Do not accept',true).then(function(ok){if(ok)uApi('admin_request_decide',{p_id:rid,p_ok:false}).then(function(){RQ.state='idle';flash('Marked as not accepted.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='tm-refresh'){TM.state='idle';renderApp();return}
+  if(a==='tm-up'){var u=t.dataset.id;ask('Make this vAdmin an S Admin?','Make S Admin').then(function(ok){if(ok)uApi('admin_rank_set',{uid:u,p_rank:'sadmin'}).then(function(){TM.state='idle';flash('Done. They see it the next time they log in.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='tm-kick'){var k=t.dataset.id;ask('Remove this vAdmin? They lose all access at once.','Remove',true).then(function(ok){if(ok)uApi('admin_kick',{uid:k}).then(function(){TM.state='idle';flash('Removed.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='u-del'){var d=t.dataset.id;ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)uApi('admin_delete_user',{uid:d}).then(function(){flash('Deleted.');loadUsers()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='acc-rank'){var rid2=t.dataset.id,rr=t.dataset.r;ask('Change this admin to '+RANKN[rr]+'? Their rights become everything that rank allows, and they are logged out.','Change rank').then(function(ok){if(ok)uApi('admin_rank_set',{uid:rid2,p_rank:rr}).then(function(){ACC.state='idle';flash('Rank changed.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  /* chat */
+  if(a==='ch-refresh'){CH.state='idle';renderApp();return}
+  if(a==='ch-open'){openChat(t.dataset.k,t.dataset.id);return}
+  if(a==='ch-new'){CH.mode='new';CH.sel=null;renderApp();return}
+  if(a==='ch-cancel'){CH.mode='';renderApp();return}
+  if(a==='ch-add'){var sel=document.getElementById('ch-addsel');if(!sel||!sel.value)return;uApi('admin_group_add',{p_group:+CH.sel.id,p_user:sel.value}).then(function(){return uApi('admin_group_members',{p_group:+CH.sel.id})}).then(function(m){CH.mem=m||[];return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;renderApp()},function(x){flash(fail(x),'err');renderApp()});return}
+  if(a==='ch-rm'){var uid=t.dataset.id;uApi('admin_group_remove',{p_group:+CH.sel.id,p_user:uid}).then(function(){return Promise.all([uApi('admin_group_members',{p_group:+CH.sel.id}),uApi('admin_chat_overview')])}).then(function(r){CH.mem=r[0]||[];CH.ov=r[1];renderApp()},function(x){flash(fail(x),'err');renderApp()});return}
+  if(a==='ch-leave'){var lg=+t.dataset.id,me=CH.people.filter(function(p){return p.me})[0];ask('Leave this group? You will not see its messages any more.','Leave',true).then(function(ok){if(ok)uApi('admin_group_remove',{p_group:lg,p_user:me.id}).then(function(){CH.sel=null;return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='ch-gdel'){var dg=+t.dataset.id;ask('Delete this group and all its messages for everyone?','Delete group',true).then(function(ok){if(ok)uApi('admin_group_delete',{p_group:dg}).then(function(){CH.sel=null;return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+}
+function teamSubmit(e){
+  var f=e.target;
+  if(f.id==='pf-form'){e.preventDefault();var er=document.getElementById('pf-err');er.hidden=true;
+    var av=PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'';
+    uApi('admin_profile_set',{p_username:document.getElementById('pf-user').value,p_bio:document.getElementById('pf-bio').value,p_avatar:av}).then(function(){PRF.state='idle';PRF.av=undefined;flash('Profile saved.');renderApp()},function(x){er.textContent=fail(x);er.hidden=false});return}
+  if(f.id==='ch-newform'){e.preventDefault();var ce=document.getElementById('ch-err');ce.hidden=true;
+    var ids=[].map.call(f.querySelectorAll('.ch-pick input:checked'),function(i){return i.value});
+    uApi('admin_group_create',{p_name:document.getElementById('ch-gname').value,p_members:ids}).then(function(gid){CH.mode='';return uApi('admin_chat_overview').then(function(o){CH.ov=o;openChat('g',String(gid))})},function(x){ce.textContent=fail(x);ce.hidden=false});return}
+  if(f.id==='ch-send'){e.preventDefault();var tx=document.getElementById('ch-text'),se=document.getElementById('ch-err');se.hidden=true;
+    var body=tx.value.trim();if(!body&&!CH.att)return;
+    var s=CH.sel;uApi('admin_chat_send',{p_to:s.k==='u'?s.id:null,p_group:s.k==='g'?+s.id:null,p_body:body,p_attach:CH.att}).then(function(){tx.value='';CH.att=null;var fn=document.getElementById('ch-fn');if(fn)fn.hidden=true;
+      return uApi('admin_chat_get',{p_to:s.k==='u'?s.id:null,p_group:s.k==='g'?+s.id:null,p_after:CH.last})}).then(function(m){if(m&&m.length){CH.msgs=CH.msgs.concat(m);CH.last=m[m.length-1].id}paintMsgs()},function(x){se.textContent=fail(x);se.hidden=false});return}
+}
+function teamChange(e){
+  var f=e.target;
+  if(f.id==='pf-file'&&f.files&&f.files[0]){shrink(f.files[0],function(u){if(!u){flash('That picture could not be read.','err');renderApp();return}PRF.av=u;renderApp()});return}
+  if(f.id==='ch-file'&&f.files&&f.files[0]){var file=f.files[0],er=document.getElementById('ch-err');
+    if(file.size>260000){er.textContent='That file is too big. Choose one under 250 KB.';er.hidden=false;f.value='';return}
+    var fr=new FileReader();fr.onload=function(){CH.att={name:file.name.slice(0,80),type:file.type,data:fr.result};er.hidden=true;var fn=document.getElementById('ch-fn');fn.textContent='Attached: '+file.name+' ('+sizeOf(file.size)+')';fn.hidden=false};fr.readAsDataURL(file)}
+}
+app.addEventListener('click',teamClick);acts.addEventListener('click',teamClick);
+app.addEventListener('submit',teamSubmit);app.addEventListener('change',teamChange);
+app.addEventListener('keydown',function(e){if(e.target.id==='ch-text'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();var f=document.getElementById('ch-send');if(f)f.requestSubmit()}});
 
 view();
 document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.dataset&&d.dataset.k&&/^(p|c)/.test(d.dataset.k)&&d.closest('#pc-list')){(PT.open||(PT.open={}))[d.dataset.k]=d.open}},true);
