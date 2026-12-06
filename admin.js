@@ -199,7 +199,7 @@ var PAGES=[['about','About page','about.html'],['video','Video page','video.html
 var SECTIONS=[['stats','Abilities numbers'],['services','Services (skills list)'],['about','About card'],['skills','Tools I reach for'],['wyg','Fast to load / tidy hand-over'],['work','Projects (Work)'],['process','How a project runs'],['journal','Users Common Questions'],['contact','Feedback']];
 
 /* ---------------- UI state ---------------- */
-var ui={tab:'overview',col:'home:svc-list',edit:null,msg:null,pv:null,dev:'desktop'};
+var ui={tab:(function(){try{var t=sessionStorage.getItem('sk_adm_tab');return t&&t!=='content'?t:'overview'}catch(e){return 'overview'}})(),col:'home:svc-list',edit:null,msg:null,pv:null,dev:'desktop'};
 function flash(text,kind){ui.msg={text:text,kind:kind||'ok'};}
 function msgHtml(){var m=ui.msg;ui.msg=null;return m?'<p class="ad-msg '+m.kind+'" role="status">'+esc(m.text)+'</p>':''}
 function rerender(){if(app.dataset.view==='app')renderApp()}
@@ -229,7 +229,7 @@ function view(){
     uApi('admin_whoami').then(function(me){if(me&&me.review){ME=me;renderApp()}else expire()},function(){expire()});return}
   ME=ME||{is_owner:false,name:'Admin',email:null,limited:true,perms:[]};
   app.dataset.view='app';document.body.dataset.v='app';renderApp();
-  uApi('admin_whoami').then(function(me){ME=me;if(me&&me.is_owner&&ACC.state==='idle')loadAcc();renderApp()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
+  uApi('admin_whoami').then(function(me){ME=me;if(me&&me.is_owner&&ACC.state==='idle')loadAcc();renderApp();if(!me||!me.review)loadProfile()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
 }
 
 /* ---------------- login: first screen, then the admin code (the owner adds Google) ---------------- */
@@ -295,58 +295,48 @@ function codeCard(){
   $('#vf-back').addEventListener('click',function(){GT=null;LOGIN_MSG='';loginView()});
   function put(html){body.classList.remove('vf-in');void body.offsetWidth;body.innerHTML=html;body.classList.add('vf-in')}
   function timeout(){GT=null;LOGIN_MSG='That step timed out. Please log in again.';loginView()}
-  /* a believable "working" screen: percent, a bar and lines that tick off one by one. The result is held back until the show is over. */
-  function proc(res,ph,extraIfBad){
-    put('<div class="vf-pct"><b id="vf-n">0</b><span>%</span></div><h1 id="vf-h"></h1><p class="vf-sub" id="vf-s"></p><div class="vf-bar"><i id="vf-b"></i></div><ul class="vf-log" id="vf-log"></ul>');
-    var n=$('#vf-n',body),h=$('#vf-h',body),s=$('#vf-s',body),b=$('#vf-b',body),log=$('#vf-log',body),T=0,out=null,got=false,t0=Date.now(),cur=-1,li=-1,pct=0,fin=0,extra=0;
-    ph.forEach(function(p){T+=p.ms});
-    res.then(function(v){out=v;got=true},function(er){out={ok:false,code:'net',message:er&&er.message};got=true});
-    return new Promise(function(done){
-      var tm=setInterval(function(){
-        var el=Date.now()-t0,acc=0,pi=0;
-        while(pi<ph.length-1&&el>=acc+ph[pi].ms){acc+=ph[pi].ms;pi++}
-        var p=ph[pi];
-        if(pi!==cur){cur=pi;li=-1;h.textContent=p.h;s.textContent=p.s}
-        var want=Math.min(p.lines.length-1,Math.floor(Math.min(1,(el-acc)/p.ms)*p.lines.length));
-        while(li<want){li++;var o=log.querySelector('li.run');if(o){o.className='ok';o.querySelector('i').innerHTML=CK}
-          var e=document.createElement('li');e.className='run';e.innerHTML='<i></i><span>'+p.lines[li]+'</span>';log.appendChild(e);while(log.children.length>6)log.removeChild(log.firstChild)}
-        if(el<T){pct=Math.min(94,el/T*94)}
-        else if(!got){pct=Math.min(97,pct+.05)}
-        else if(out&&out.code==='bad'&&!extra){extra=Date.now()+(extraIfBad||2800);
-          var o2=log.querySelector('li.run');if(o2){o2.className='ok';o2.querySelector('i').innerHTML=CK}
-          var e2=document.createElement('li');e2.className='run';e2.innerHTML='<i></i><span>Double-checking the records</span>';log.appendChild(e2);h.textContent='Checking again';s.textContent='This is taking a little longer'}
-        else if(extra&&Date.now()<extra){pct=Math.min(97,pct+.08)}
-        else{pct=100;fin=1}
-        n.textContent=Math.floor(pct);b.style.width=pct+'%';
-        if(fin){clearInterval(tm);var o3=log.querySelector('li.run');if(o3){o3.className='ok';o3.querySelector('i').innerHTML=CK}setTimeout(function(){done(out)},420)}
-      },60);
-    });
+  /* the working screen is plain: one spinner. What is shown is the server's real answer; only the moment it appears is varied.
+     Twenty timing patterns [wait in ms, checked twice]: some are instant, some wait, some show a second round. A wrong code always waits longer. */
+  var PAT=[[0,0],[0,0],[150,0],[300,0],[450,0],[600,0],[800,0],[1000,0],[1250,0],[1500,0],[1800,0],[2200,0],[2700,0],[3300,0],[500,1],[800,1],[1200,1],[1600,1],[2200,1],[3000,1]];
+  function proc(res,h,sub,opt){
+    opt=opt||{};
+    put('<div class="vf-spin" aria-hidden="true"></div><h1 id="vf-h"></h1><p class="vf-sub" id="vf-s"></p>');
+    var H=$('#vf-h',body),S=$('#vf-s',body),pat=PAT[Math.floor(Math.random()*PAT.length)],k=opt.scale||1,t0=Date.now(),out=null;
+    H.textContent=h;S.textContent=sub||'Please wait';
+    return res.then(function(v){out=v},function(er){out={ok:false,code:'net',message:er&&er.message}}).then(function(){
+      var bad=out&&out.code==='bad';
+      return wait(Math.max(0,pat[0]*k+(bad?(opt.badExtra||0):0)-(Date.now()-t0)))
+    }).then(function(){
+      if(pat[1]&&out&&out.code!=='net'){H.textContent=h+' again';S.textContent='One more moment';return wait(Math.max(400,pat[0]*k*.8))}
+    }).then(function(){return out});
   }
-  var CHECK=[{h:'Checking',s:'Looking at your code',lines:['Opening a secure connection','Reading the code you typed','Comparing it with the scrambled records','Checking that the account is active'],ms:2600},
-             {h:'Authorizing',s:'Getting your access ready',lines:['Looking up the rights of this account','Preparing a safe session','Almost done'],ms:2200}];
   function enter(msg){
-    put('<p class="vf-eye">Step 2 of 2</p><h1>Enter your admin code</h1><p class="vf-sub">The first step is done. Type the 8 letters and numbers of your own code.</p>'+
-      '<form id="cc-form" novalidate><input type="text" id="cc-in" class="vf-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" aria-label="Admin code">'+
+    put('<p class="vf-eye">Step 2 of 2</p><h1>Enter your admin code</h1><p class="vf-sub">The first step is done. Type the 15 letters and numbers of your own code. It is hidden while you type, and pasting is not allowed.</p>'+
+      '<form id="cc-form" class="vf-code-wrap" novalidate autocomplete="off"><input type="password" id="cc-in" name="sk-code-'+Math.random().toString(36).slice(2,8)+'" class="vf-code" autocomplete="off" data-lpignore="true" data-1p-ignore="true" autocapitalize="characters" spellcheck="false" maxlength="15" aria-label="Admin code">'+
       '<p class="vf-err" id="cc-err" role="alert"'+(msg?'':' hidden')+'>'+esc(msg||'')+'</p>'+
       '<div class="vf-row"><button class="vf-btn" type="submit"><span>Verify</span></button><button class="vf-link" type="button" id="cc-forgot">Forgot your code?</button></div></form>');
-    var inp=$('#cc-in',body);inp.focus({preventScroll:true});
-    inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);inp.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v});
+    var inp=$('#cc-in',body),prev='';inp.focus({preventScroll:true});
+    /* typing only: no paste, drop, cut, copy or drag, and no sudden jump of several characters at once (auto-fill) */
+    ['paste','drop','cut','copy','dragstart','contextmenu'].forEach(function(n){inp.addEventListener(n,function(e){e.preventDefault()})});
+    inp.addEventListener('beforeinput',function(e){if(/^insertFrom(Paste|Drop|Yank)|^insertReplacementText$/.test(e.inputType||''))e.preventDefault()});
+    inp.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&/^[vxc]$/i.test(e.key)||(e.shiftKey&&e.key==='Insert'))e.preventDefault()});
+    inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,15);if(v.length-prev.length>1)v=prev;inp.value=v;prev=v});
     $('#cc-forgot',body).addEventListener('click',recover);
     $('#cc-form',body).addEventListener('submit',function(e){
       e.preventDefault();var code=inp.value.replace(/[^A-Za-z0-9]/g,'');
-      if(code.length!==8){var er=$('#cc-err',body);er.textContent='Enter the 8 letters and numbers of your code.';er.hidden=false;return}
+      if(code.length!==15&&code.length!==8){var er=$('#cc-err',body);er.textContent='Enter the 15 letters and numbers of your code.';er.hidden=false;return}
       check(code);
     });
   }
   function check(code){
     lastCode=code;
     if(EXPCODE&&code===EXPCODE){
-      proc(wait(300).then(function(){return {ok:true}}),CHECK).then(function(){
+      proc(wait(300).then(function(){return {ok:true}}),'Checking','Verifying your code').then(function(){
         put('<div class="vf-ic">'+LOCK_ICON+'</div><h1>This code has expired</h1><p class="vf-sub">Your account is under recovery. Once your account is verified we will send you a notification in your home site profile.</p><div class="vf-row"><button class="vf-btn" type="button" id="cc-bk"><span>Back to login</span></button></div>');
         $('#cc-bk',body).addEventListener('click',function(){GT=null;LOGIN_MSG='';loginView()});
       });return;
     }
-    proc(fnCall({action:'code',token:GT,code:code}),CHECK,3200).then(function(j){
+    proc(fnCall({action:'code',token:GT,code:code}),'Checking','Verifying your code',{badExtra:1800}).then(function(j){
       if(!j||j.code==='net')return enter((j&&j.message)||'The server could not be reached.');
       if(!j.ok){
         if(j.code==='pass')return timeout();
@@ -366,14 +356,14 @@ function codeCard(){
       (j.review?'<p class="vf-warn">This account is being checked. You can look around for one minute, but nothing can be opened or changed.</p>':'<p class="vf-note">These details are read only.</p>')+
       '<div class="vf-row"><button class="vf-btn" type="button" id="cc-yes"><span>Yes, it is me</span></button><button class="vf-ghost" type="button" id="cc-no"><span>No, it is not me</span></button></div>');
     $('#cc-yes',body).addEventListener('click',function(){
-      proc(fnCall({action:'confirm',ticket:j.ticket,yes:true}),[{h:'Signing you in',s:'Please wait',lines:['Confirming it is you','Opening your session','Loading your panel'],ms:2400}]).then(function(k){
+      proc(fnCall({action:'confirm',ticket:j.ticket,yes:true}),'Signing you in','Please wait',{scale:.4}).then(function(k){
         if(k&&k.ok&&k.session){if(k.review)EXPCODE='';signedIn(k.session,'code',k.review?lastCode:null);return}
         if(k&&k.code==='ticket')return timeout();
         enter('Something went wrong. Please try again.');
       });
     });
     $('#cc-no',body).addEventListener('click',function(){
-      proc(fnCall({action:'confirm',ticket:j.ticket,yes:false}),[{h:'Locking this account',s:'Please wait',lines:['Locking the account','Changing the code'],ms:2400}]).then(function(){
+      proc(fnCall({action:'confirm',ticket:j.ticket,yes:false}),'Locking this account','Please wait',{scale:.4}).then(function(){
         GT=null;
         put('<div class="vf-ic bad">'+LOCK_ICON+'</div><h1>Account locked</h1><p class="vf-sub">That code now belongs to a locked account and has been changed. Whoever owns that account needs a new code from the owner.</p><div class="vf-row"><button class="vf-btn" type="button" id="cc-back"><span>Back to login</span></button></div>');
         $('#cc-back',body).addEventListener('click',function(){LOGIN_MSG='';loginView()});
@@ -394,7 +384,7 @@ function codeCard(){
       e.preventDefault();var em=$('#cc-em',body).value.trim(),er=$('#cc-err',body);
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){er.textContent='Enter a valid email address.';er.hidden=false;return}
       var us=$('#cc-un',body).value.trim().replace(/^@/,''),ll=$('#cc-ll',body).value.trim(),rs=[].map.call(body.querySelectorAll('.vf-chip input:checked'),function(i){return i.value});
-      proc(fnCall({action:'recover',token:GT,email:em,username:us,last_login:ll,rights:rs}),[{h:'Sending',s:'Please wait',lines:['Packing your answers','Sending the request'],ms:2600}]).then(function(j){
+      proc(fnCall({action:'recover',token:GT,email:em,username:us,last_login:ll,rights:rs}),'Sending','Please wait',{scale:.4}).then(function(j){
         if(!j||j.code==='net')return enter((j&&j.message)||'The server could not be reached.');
         if(j.code==='pass')return timeout();
         if(j.code==='locked')return enter('Too many requests. Please try again later.');
@@ -584,7 +574,7 @@ function tabAnalysis(){
 function loadOrders(){O.state='loading';renderApp();uApi('admin_list_orders').then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
 
 /* ---------------- points (reference codes, who joined, balances, rules) ---------------- */
-function loadPoints(){PT.state='loading';renderApp();uApi('admin_points_overview').then(function(r){PT.d=r;PT.state='ready';renderApp()},function(e){PT.state=(e.status===404?'nosql':'error');PT.err=e.message||'';renderApp()})}
+function loadPoints(){PT.state='loading';renderApp();Promise.all([uApi('admin_points_overview'),uApi('admin_points_hidden').catch(function(){return []})]).then(function(a){var r=a[0];PT.d=r;PT.hid=a[1]||[];PT.state='ready';renderApp()},function(e){PT.state=(e.status===404?'nosql':'error');PT.err=e.message||'';renderApp()})}
 
 function ptState(x,dt){
   if(!x.blocked)return '<em class="chip ok">Allowed</em>';
@@ -610,9 +600,9 @@ function codesByPerson(codes,refs,dt){
     var inner=cs.map(function(c,n){
       var mem=refs.filter(function(r){return r.code===c.code}),ck='c'+k+'-'+c.code;
       return '<details class="pc-code" data-k="'+esc(ck)+'"'+(open[ck]?' open':'')+'><summary><b>'+ord(n+1)+' code</b><code>'+esc(c.code)+'</code><span>made '+esc(dt(c.created_at))+' · ends '+esc(dt(c.expires_at))+'</span><span class="pc-n">'+c.joined+' / '+c.max_uses+' joined</span><em class="chip'+(c.active?' ok':'')+'">'+(c.active?'Active':'Ended')+'</em></summary>'+
-        '<div class="pc-mem">'+(mem.length?mem.map(function(r){return '<div class="pc-m"><b>'+esc(r.referred||'-')+'</b><span>'+esc(r.referred_email||'')+'</span><span>'+esc(dt(r.created_at))+'</span><em class="chip'+(r.status==='approved'?' ok':'')+'">'+(r.status==='approved'?'Approved':'Waiting')+'</em></div>'}).join(''):'<p class="ad-muted">Nobody joined with this code.</p>')+'</div></details>'}).join('');
+        '<div class="pc-mem">'+(mem.length?mem.map(function(r){return '<div class="pc-m"><b>'+esc(r.referred||'-')+'</b><span>'+esc(r.referred_email||'')+'</span><span>'+esc(dt(r.created_at))+'</span><em class="chip'+(r.status==='approved'?' ok':'')+'">'+(r.status==='approved'?'Approved':'Waiting')+'</em></div>'}).join(''):'<p class="ad-muted">Nobody joined with this code.</p>')+'</div><div class="od-bar"><button class="ad-link u-danger" type="button" data-act="pc-hide" data-id="'+c.id+'">Delete this code</button></div></details>'}).join('');
     return '<details class="pc-person" data-k="p'+esc(k)+'" data-s="'+esc(hay)+'"'+(open['p'+k]?' open':'')+'><summary><span class="pc-who"><b>'+esc(P.name||'-')+'</b><span>'+esc(P.email||'')+' · ID '+esc(k.slice(0,8))+'</span></span>'+
-      '<span class="pc-stat"><b>'+cs.length+'</b> code'+(cs.length>1?'s':'')+'</span><span class="pc-stat"><b>'+joined+'</b> joined</span><span class="pc-stat"><b>'+appr+'</b> approved</span><span class="pc-stat pc-last">last '+esc(dt(last.created_at))+'</span>'+(act?'<em class="chip ok">Active</em>':'<em class="chip">No active code</em>')+'</summary><div class="pc-codes">'+inner+'</div></details>'}).join('');
+      '<span class="pc-stat"><b>'+cs.length+'</b> code'+(cs.length>1?'s':'')+'</span><span class="pc-stat"><b>'+joined+'</b> joined</span><span class="pc-stat"><b>'+appr+'</b> approved</span><span class="pc-stat pc-last">last '+esc(dt(last.created_at))+'</span>'+(act?'<em class="chip ok">Active</em>':'<em class="chip">No active code</em>')+'</summary><div class="pc-codes">'+inner+'<div class="od-bar"><button class="ad-link u-danger" type="button" data-act="pc-hide-all" data-k="'+esc(k)+'">Delete all codes of this person</button></div></div></details>'}).join('');
   return '<input type="search" id="pc-q" class="pc-q" placeholder="Search a person, email or code" autocomplete="off" aria-label="Search codes"><div class="pc-list" id="pc-list">'+people+'</div>';
 }
 function tabPoints(){
@@ -621,7 +611,7 @@ function tabPoints(){
   if(PT.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(PT.state==='error'&&PT.err==='noauth')return connectCard(h);
   if(PT.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(PT.state==='nosql'?'Points are not installed yet. Run supabase-points.sql in the Supabase SQL Editor.':'Could not load points. '+esc(PT.err))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="pt-refresh">Try again</button></div></div>';
-  var d=PT.d,codes=d.codes||[],refs=d.referrals||[],bal=d.balances||[],cfg=d.config||{};
+  var d=PT.d,hid=PT.hid||[],codes=(d.codes||[]).filter(function(c){return hid.indexOf(c.id)<0}),refs=d.referrals||[],bal=d.balances||[],cfg=d.config||{};
   var act=codes.filter(function(c){return c.active}).length,appr=refs.filter(function(r){return r.status==='approved'}).length,pend=refs.length-appr,tot=bal.reduce(function(a,b){return a+(b.balance||0)},0);
   var k=[['Active codes',act],['People joined',refs.length],['Waiting approval',pend],['Points in wallets',tot]].map(function(x){return '<div class="ad-kpi"><div><span>'+x[0]+'</span><b>'+x[1]+'</b></div></div>'}).join('');
   var dt=function(v){try{return new Date(v).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
@@ -666,9 +656,10 @@ function tabOrders(){
   if(O.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(O.state==='nosql'?'Orders are not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(O.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load orders. '+esc(O.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="o-refresh">Try again</button></div></div>';
   var paid=O.list.filter(function(o){return o.status==='paid'}),sum=paid.reduce(function(a,o){return a+o.amount},0);
   var OL=O.list.filter(function(o){return O.st==='all'||o.status===O.st}).slice().sort(O.sort==='old'?cmpDate('created_at','old'):O.sort==='hi'?function(a,b){return b.amount-a.amount}:O.sort==='lo'?function(a,b){return a.amount-b.amount}:cmpDate('created_at','new'));
-  var rows=OL.map(function(o){return '<tr><td>#'+o.id+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+(o.phone?' · '+esc(o.phone):'')+'</span></td><td>'+esc(o.item)+'<span>'+esc(o.plan)+'</span></td><td>PKR '+Number(o.amount).toLocaleString('en-US')+(o.points_used?'<span>'+o.points_used+' points used (PKR '+Number(o.discount).toLocaleString('en-US')+' off)</span>':'')+'</td><td>'+esc(o.method)+(o.reference?'<span>'+esc(o.reference)+'</span>':'')+'</td><td><em class="chip'+(o.status==='paid'?' ok':o.status==='cancelled'?' danger':'')+'">'+esc(o.status)+'</em></td><td class="u-act">'+(o.status!=='paid'?'<button class="ad-link" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button> ':'')+(o.status!=='cancelled'?'<button class="ad-link u-danger" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel</button>':'')+'</td></tr>'}).join('')||'<tr><td colspan="7" class="ad-muted">No orders yet.</td></tr>';
+  O.shown=OL.map(function(o){return o.id});
+  var rows=OL.map(function(o){return '<tr><td>#'+o.id+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+(o.phone?' · '+esc(o.phone):'')+'</span></td><td>'+esc(o.item)+'<span>'+esc(o.plan)+'</span></td><td>PKR '+Number(o.amount).toLocaleString('en-US')+(o.points_used?'<span>'+o.points_used+' points used (PKR '+Number(o.discount).toLocaleString('en-US')+' off)</span>':'')+'</td><td>'+esc(o.method)+(o.reference?'<span>'+esc(o.reference)+'</span>':'')+'</td><td><em class="chip'+(o.status==='paid'?' ok':o.status==='cancelled'?' danger':'')+'">'+esc(o.status)+'</em></td><td class="u-act">'+(o.status!=='paid'?'<button class="ad-link" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button> ':'')+(o.status!=='cancelled'?'<button class="ad-link u-danger" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel</button> ':'')+'<button class="ad-link u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></td></tr>'}).join('')||'<tr><td colspan="7" class="ad-muted">No orders yet.</td></tr>';
   return h+'<div class="ad-kpis">'+[['Orders',O.list.length],['Paid',paid.length],['Pending',O.list.filter(function(o){return o.status==='pending'}).length],['Paid total','PKR '+sum.toLocaleString('en-US')]].map(function(k){return '<div class="ad-kpi"><div><span>'+k[0]+'</span><b>'+k[1]+'</b></div></div>'}).join('')+'</div>'+
-    '<div class="ad-card"><div class="u-bar fb-sortbar">'+sortSel('o-st',O.st,[['all','Any status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Filter orders')+sortSel('o-sort',O.sort,[['new','Newest first'],['old','Oldest first'],['hi','Highest amount'],['lo','Lowest amount']],'Sort orders')+'</div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Payment</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+    '<div class="ad-card"><div class="u-bar fb-sortbar">'+sortSel('o-st',O.st,[['all','Any status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Filter orders')+sortSel('o-sort',O.sort,[['new','Newest first'],['old','Oldest first'],['hi','Highest amount'],['lo','Lowest amount']],'Sort orders')+'</div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Payment</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="od-bar"><button class="btn btn-ghost btn-sm" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'</div>';
 }
 /* ---------------- feedback: comments, complaints and appeals ---------------- */
 var F={state:'idle',list:[],ap:[],err:'',kind:'all',reply:null,av:'open',sort:'new'};
@@ -780,7 +771,7 @@ function smooth(fn){
 function goTab(t){
   if(t==='content'&&ui.tab!=='content'){ideEnter(function(){ui.tab='content';ui.edit=null;renderApp()});return}
   var go=function(){
-    ui.tab=t;ui.edit=null;
+    ui.tab=t;ui.edit=null;try{if(t!=='content')sessionStorage.setItem('sk_adm_tab',t)}catch(e){}
     if((t==='users'||t==='admins')&&U.state!=='ready')U.state='idle';
   };
   if(ui.tab==='content'||t==='content'){go();renderApp();return}
@@ -791,23 +782,28 @@ var BELL_ON=false;function pollBellOnce(){if(!BELL_ON){BELL_ON=true;pollBell()}}
 function renderApp(){
   applyView();brand(meName(),ME&&ME.review?'Checking':RANKN[rankOf()]);if(!ME||!ME.review)pollBellOnce();
   if(ME&&ME.review){renderReview();return}
-  if(!canTab(ui.tab))ui.tab='overview';
-  if(ui.tab==='content'&&renderStudio())return;
+  var pend=false;
+  if(!canTab(ui.tab)){if(ME&&!ME.limited)ui.tab='overview';else pend=true}
+  if(!pend&&ui.tab==='content'&&renderStudio())return;
   delete document.body.dataset.studio;
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">'+(rankOf()==='vadmin'?'Send for approval':'Publish')+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
-  acts.insertAdjacentHTML('afterbegin',bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-nav" title="Hide or show the side panel">'+(VW.nav?'Hide panel':'Show panel')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
-  var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
+  acts.insertAdjacentHTML('afterbegin',bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
+  var nav='<aside class="ad-nav" aria-label="Admin sections"><button type="button" class="ad-brand" data-tab="profile" title="Profile settings" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span>Control</span></button>'+
     '<p class="ad-me">'+esc(meName())+vbOf(rankOf())+'<em>'+esc(RANKN[rankOf()])+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
     TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
-  var main=msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,profile:tabProfile})[ui.tab]();
+  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
     var key=nav.replace(/ aria-current="true"/g,'');
     if(app.__navkey!==key){app.__navkey=key;var st=oldNav.scrollTop;var tmp=document.createElement('div');tmp.innerHTML=nav;oldNav.replaceWith(tmp.firstChild);var nn=shell.querySelector('.ad-nav');if(nn)nn.scrollTop=st}
     else{[].forEach.call(oldNav.querySelectorAll('button[data-tab]'),function(bt){if(bt.dataset.tab===ui.tab)bt.setAttribute('aria-current','true');else bt.removeAttribute('aria-current')})}
+    var y0=window.scrollY,same=app.__tab===ui.tab;
+    if(same){var hh=mainEl.offsetHeight;if(hh>(app.__mh||0))app.__mh=hh;mainEl.style.minHeight=app.__mh+'px'}else{app.__mh=0;mainEl.style.minHeight=''}
     mainEl.classList.remove('ad-out');mainEl.innerHTML=main;
-  }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
+    window.scrollTo(0,same?y0:0);
+  }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="nav-tg"><button type="button" data-act="v-nav" aria-label="Hide the side panel" title="Hide or show the side panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div><div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
+  app.__tab=ui.tab;
   enhance(app);
   var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
     var em=$('#g-e').value.trim(),us=$('#g-u').value.trim(),p=$('#g-p').value,p2=$('#g-p2').value,er=$('#g-err');
@@ -1227,7 +1223,7 @@ function onClick(e){
   if(t.dataset.tab){goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
-  if(a==='v-nav'){VW.nav=!VW.nav;saveView();renderApp();return}
+  if(a==='v-nav'){VW.nav=!VW.nav;saveView();applyView();var tg=document.querySelector('.nav-tg button');if(tg)tg.setAttribute('aria-label',VW.nav?'Hide the side panel':'Show the side panel');return}
   if(a==='v-size'){setTimeout(function(){pop(t,[{v:'s',t:'Small',on:VW.z==='s'},{v:'m',t:'Medium',on:VW.z==='m'},{v:'l',t:'Large',on:VW.z==='l'}],function(v){VW.z=v;saveView();applyView()})},0);return}
   if(a==='logout'){endSession();draft=null;ME=null;LOGIN_MSG='';view();return}
   if(a==='relogin'){expire('Please log in again.');return}
@@ -1247,6 +1243,16 @@ function onClick(e){
   if(a==='al-clear'){var hf=$('input[name="appLogo"]');if(hf)hf.value='';var im=$('#al-img'),nn=$('#al-none');if(im){im.hidden=true;im.removeAttribute('src')}if(nn)nn.hidden=false;return}
   if(a==='a-refresh'){loadAnalysis();return}
   if(a==='o-refresh'){loadOrders();return}
+  if(a==='o-del'||a==='o-delall'){
+    var oids=a==='o-del'?[+t.dataset.id]:(O.shown||[]).slice();if(!oids.length)return;
+    ask(a==='o-del'?'Delete order #'+oids[0]+' for good? This cannot be undone.':'Delete all '+oids.length+' orders shown in this list for good? This cannot be undone.','Delete',true).then(function(ok){if(!ok)return;
+      uApi('admin_delete_orders',{p_ids:oids}).then(function(){O.list=O.list.filter(function(o){return oids.indexOf(o.id)<0});flash(oids.length>1?'Orders deleted.':'Order deleted.');renderApp()},function(er){flash(er.status===404?'Run the updated supabase-admin-access.sql in Supabase first.':fail(er),'err');renderApp()})});
+    return}
+  if(a==='pc-hide'||a==='pc-hide-all'){
+    var cids=a==='pc-hide'?[+t.dataset.id]:((PT.d&&PT.d.codes)||[]).filter(function(c){return String(c.owner_id)===t.dataset.k&&(PT.hid||[]).indexOf(c.id)<0}).map(function(c){return c.id});if(!cids.length)return;
+    ask(a==='pc-hide'?'Delete this code from the list? The person\'s monthly code limit still counts it.':'Delete all '+cids.length+' codes of this person from the list? Their monthly code limit still counts them.','Delete',true).then(function(ok){if(!ok)return;
+      uApi('admin_points_hide',{p_ids:cids}).then(function(){PT.hid=(PT.hid||[]).concat(cids);flash('Deleted from the list.');renderApp()},function(er){flash(er.status===404?'Run the updated supabase-admin-access.sql in Supabase first.':fail(er),'err');renderApp()})});
+    return}
   if(a==='nt-refresh'){loadNotify();return}
   if(a==='nt-send'){var tt=(document.getElementById('nt-t')||{}).value||'',bb=(document.getElementById('nt-b')||{}).value||'',ll=(document.getElementById('nt-l')||{}).value||'',kk=(document.getElementById('nt-k')||{}).value||'update',uu=(document.getElementById('nt-u')||{}).value||'';
     if(!tt.trim()){flash('Write a title first.','err');return}
@@ -1417,7 +1423,7 @@ function vbOf(r){r=r||'vadmin';return VB.replace('class="vb"','class="vb vb-'+(r
 function rankChip(r){r=r||'vadmin';return '<em class="rk rk-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'">'+(RANKN[r]||r)+'</em>'}
 function ini(s){return esc(String(s||'?').trim().charAt(0).toUpperCase())}
 function avatarHtml(av,name,cls){return av?'<img class="av '+(cls||'')+'" src="'+esc(av)+'" alt="">':'<span class="av '+(cls||'')+'">'+ini(name)+'</span>'}
-function meName(){return ME&&ME.is_owner?'SkillsKnowledge':((PRF.d&&PRF.d.username)||(ME&&ME.name)||'Admin')}
+function meName(){return (PRF.d&&PRF.d.username)||(ME&&ME.username)||(ME&&ME.name)||(ME&&ME.is_owner?'SkillsKnowledge':'Admin')}
 function tm(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function fail(er,fb){return (er&&er.message&&!/^(noauth|nosupabase)$/.test(er.message)?er.message:fb||'That did not work. Please try again.')}
 function sizeOf(n){return n>1048576?(n/1048576).toFixed(1)+' MB':n>1024?Math.round(n/1024)+' KB':n+' B'}
@@ -1441,7 +1447,7 @@ function tabProfile(){
     '<div class="ad-card" style="margin-top:14px"><h2>Your account</h2><div class="ow-rows">'+
     '<div class="cc-r"><span>Rank</span><b>'+vbOf(r)+' '+esc(RANKN[r])+'</b></div><div class="cc-r"><span>Last login</span><b>'+(ME&&ME.last_login?esc(dtFmt(ME.last_login)):'First login')+'</b></div></div></div>'+
     '<div class="ad-card" style="margin-top:14px"><h2>Page size and layout</h2><p class="ad-muted">Only on this computer.</p><div class="seg" role="tablist" aria-label="Size">'+[['s','Small'],['m','Medium'],['l','Large']].map(function(x){return '<button type="button" role="tab" data-act="pf-size" data-v="'+x[0]+'"'+(VW.z===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'+
-    '<div class="ad-btns" style="justify-content:flex-start;margin-top:12px"><button class="btn btn-ghost btn-sm" type="button" data-act="v-nav">'+(VW.nav?'Hide the side panel':'Show the side panel')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="tips-panel">Show the tips again</button>'+(can('content')?'<button class="btn btn-ghost btn-sm" type="button" data-act="tips-ide">Show the IDE guide again</button>':'')+'</div></div>';
+    '<div class="ad-btns" style="justify-content:flex-start;margin-top:12px"><button class="btn btn-ghost btn-sm" type="button" data-act="tips-panel">Show the tips again</button>'+(can('content')?'<button class="btn btn-ghost btn-sm" type="button" data-act="tips-ide">Show the IDE guide again</button>':'')+'</div></div>';
 }
 function shrink(file,cb){
   var fr=new FileReader();
@@ -1460,10 +1466,14 @@ function pollBell(){
   var run=function(){if(!loggedIn()||(ME&&ME.review))return;uApi('admin_notes_list').then(function(l){BELL.list=l||[];BELL.unread=BELL.list.filter(function(n){return !n.read}).length;var b=document.querySelector('.bell i');if(b){b.textContent=BELL.unread;b.hidden=!BELL.unread}},function(){})};
   run();BELL.t=setInterval(run,45000);
 }
+var BI={recover:'<path d="M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M12 8v4M12 15v.5"/>',request:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',group:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>',def:'<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'};
 function bellPanel(btn){
   closePop();var old=document.getElementById('bell-pop');if(old){old.remove();return}
-  var p=document.createElement('div');p.id='bell-pop';p.className='bell-pop';
-  p.innerHTML='<h4>Notifications</h4>'+(BELL.list.length?'<ul>'+BELL.list.map(function(n){return '<li class="'+(n.read?'':'new')+'"><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'<time>'+esc(tm(n.created_at))+'</time></li>'}).join('')+'</ul>':'<p class="ad-muted">Nothing yet.</p>');
+  var un=BELL.unread,p=document.createElement('div');p.id='bell-pop';p.className='bell-pop';
+  var items=BELL.list.map(function(n){var k=BI[n.kind]?n.kind:'def';
+    return '<li class="bp-i k-'+k+(n.read?'':' new')+'"><span class="bp-ic"><svg viewBox="0 0 24 24" aria-hidden="true">'+BI[k]+'</svg></span><div class="bp-t"><b>'+esc(n.title)+'</b>'+(n.body?'<span>'+esc(n.body)+'</span>':'')+'</div><div class="bp-m"><time>'+esc(uAgo(n.created_at))+'</time>'+(n.read?'':'<i></i>')+'</div></li>'}).join('');
+  p.innerHTML='<div class="bp-h"><h4>Notifications</h4><span'+(un?'':' class="z"')+'>'+(un?un+' new':'All read')+'</span></div>'+
+    (items?'<ul class="bp-l">'+items+'</ul>':'<div class="bp-e"><svg viewBox="0 0 24 24" aria-hidden="true">'+BI.def+'</svg>You are all caught up</div>');
   document.body.appendChild(p);
   var r=btn.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.right=Math.max(8,innerWidth-r.right)+'px';
   if(BELL.unread)uApi('admin_notes_read').then(function(){BELL.unread=0;BELL.list.forEach(function(n){n.read=true});var b=document.querySelector('.bell i');if(b)b.hidden=true},function(){});
