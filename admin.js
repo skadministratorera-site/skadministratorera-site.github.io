@@ -43,12 +43,13 @@ function hasSb(){try{var x=JSON.parse(localStorage.getItem('sk_sess')||'null');r
 function loggedIn(){return SK.admin()&&hasSb()}
 function startSession(){store.put(SK.SESSION_KEY,{exp:Date.now()+SESSION_MS})}
 function endSession(){
+  clearInterval(RVT);
   var S=window.skUser;
   try{if(S&&S.token)S.token().then(function(t){if(t)S.api('/rest/v1/rpc/admin_session_end',{method:'POST',token:t,body:{}}).catch(function(){})},function(){})}catch(e){}
   store.del(SK.SESSION_KEY);GT=null;
   try{localStorage.removeItem('sk_sess');localStorage.removeItem('sk_user')}catch(e){}
 }
-function expire(msg){endSession();draft=null;ME=null;LOGIN_MSG=msg||'Your admin session ended. Please log in again.';view()}
+function expire(msg){clearInterval(RVT);endSession();draft=null;ME=null;LOGIN_MSG=msg||'Your admin session ended. Please log in again.';view()}
 var lastTouch=0;
 function touch(){if(!loggedIn())return;var n=Date.now();if(n-lastTouch<20000)return;lastTouch=n;startSession()}
 ['click','keydown'].forEach(function(e){document.addEventListener(e,touch,true)});
@@ -208,10 +209,24 @@ function rerender(){if(app.dataset.view==='app')renderApp()}
 function uApi(fn,body){var S=window.skUser;if(!S)return Promise.reject({status:0,message:'nosupabase'});
   return S.token().then(function(t){if(!t)throw {status:401,message:'noauth'};return S.api('/rest/v1/rpc/'+fn,{method:'POST',token:t,body:body||{}})})}
 function gate(){document.body.dataset.v='gate'}
+/* a look-only session: one minute, then it ends by itself and the code is used up */
+function reviewInfo(){try{var x=JSON.parse(localStorage.getItem('sk_sess')||'null');return x&&x.rv&&x.rv>Date.now()?{until:x.rv,code:x.rc}:null}catch(e){return null}}
+var RVT=0;
+function watchReview(rv){
+  clearInterval(RVT);
+  RVT=setInterval(function(){
+    var left=Math.max(0,Math.ceil((rv.until-Date.now())/1000)),el=document.getElementById('rv-left');
+    if(el)el.textContent=Math.floor(left/60)+':'+('0'+left%60).slice(-2);
+    if(left<=0){clearInterval(RVT);EXPCODE=rv.code||'';expire('Your look-only visit has ended.')}
+  },500);
+}
 function view(){
-  acts.innerHTML='';gate();
+  acts.innerHTML='';gate();closeStage();
   if(!loggedIn()){loginView();return}
   if(!draft)loadDraft();
+  var rv=reviewInfo();
+  if(rv){ME={review:true,is_owner:false,name:'Admin',perms:[],email:''};watchReview(rv);app.dataset.view='app';document.body.dataset.v='app';renderApp();
+    uApi('admin_whoami').then(function(me){if(me&&me.review){ME=me;renderApp()}else expire()},function(){expire()});return}
   ME=ME||{is_owner:false,name:'Admin',email:null,limited:true,perms:[]};
   app.dataset.view='app';document.body.dataset.v='app';renderApp();
   uApi('admin_whoami').then(function(me){ME=me;if(me&&me.is_owner&&ACC.state==='idle')loadAcc();renderApp()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
@@ -226,7 +241,7 @@ function fnCall(body){
     return r.json().catch(function(){return {}})},function(){throw new Error('Cannot reach the server. Check your connection.')});
 }
 function loginView(){
-  app.dataset.view='login';
+  app.dataset.view='login';app.dataset.shell='';brand('SkillsKnowledge','');
   app.innerHTML='<div class="ad-card ad-narrow"><h1>LOGIN</h1><p>Enter the email, username and password.</p>'+
    '<form class="ad-form" id="login-form" method="post" action="#" novalidate>'+
    '<label class="f">Email<input type="email" id="a-email" name="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false"></label>'+
@@ -265,20 +280,54 @@ function rightName(k){var r=RIGHTS.filter(function(x){return x[0]===k})[0];retur
 function dtFmt(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
 var CK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
-function stepsHtml(list,i){return '<ol class="cs">'+list.map(function(t,k){return '<li class="'+(k<i?'ok':k===i?'run':'')+'"><i>'+(k<i?CK:'')+'</i><span>'+t+'</span></li>'}).join('')+'</ol>'}
+var EXPCODE='';            /* the code of a look-only session that ended by itself (kept in memory only) */
+var LOCK_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.2"/></svg>';
+/* the admin code stage: a full black screen with big white writing. Nothing here can be reached without the first screen. */
 function codeCard(){
   var slot=$('#code-slot');if(!slot)return;
-  slot.innerHTML='<section class="ad-code" aria-live="polite"><div class="cc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15.2" r="1.2"/></svg></div><div class="cc-body" id="cc-body"></div></section>';
-  var card=slot.firstChild,body=$('#cc-body');
-  setTimeout(function(){try{card.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}},120);
-  function put(html){body.classList.remove('cc-in');void body.offsetWidth;body.innerHTML=html;body.classList.add('cc-in')}
+  closeStage();
+  slot.innerHTML='<div class="vf" role="dialog" aria-modal="true" aria-label="Admin verification"><header class="vf-top"><b>SK</b><span>Admin verification</span><button type="button" class="vf-back" id="vf-back">Back to login</button></header>'+
+    '<main class="vf-main"><div class="vf-body" id="cc-body"></div></main><footer class="vf-foot"><i></i>Secure connection <em>·</em> every try is checked by the server</footer></div>';
+  document.body.classList.add('vf-on');
+  var body=$('#cc-body'),lastCode='';
+  $('#vf-back').addEventListener('click',function(){GT=null;LOGIN_MSG='';loginView()});
+  function put(html){body.classList.remove('vf-in');void body.offsetWidth;body.innerHTML=html;body.classList.add('vf-in')}
   function timeout(){GT=null;LOGIN_MSG='That step timed out. Please log in again.';loginView()}
+  /* a believable "working" screen: percent, a bar and lines that tick off one by one. The result is held back until the show is over. */
+  function proc(res,ph,extraIfBad){
+    put('<div class="vf-pct"><b id="vf-n">0</b><span>%</span></div><h1 id="vf-h"></h1><p class="vf-sub" id="vf-s"></p><div class="vf-bar"><i id="vf-b"></i></div><ul class="vf-log" id="vf-log"></ul>');
+    var n=$('#vf-n',body),h=$('#vf-h',body),s=$('#vf-s',body),b=$('#vf-b',body),log=$('#vf-log',body),T=0,out=null,got=false,t0=Date.now(),cur=-1,li=-1,pct=0,fin=0,extra=0;
+    ph.forEach(function(p){T+=p.ms});
+    res.then(function(v){out=v;got=true},function(er){out={ok:false,code:'net',message:er&&er.message};got=true});
+    return new Promise(function(done){
+      var tm=setInterval(function(){
+        var el=Date.now()-t0,acc=0,pi=0;
+        while(pi<ph.length-1&&el>=acc+ph[pi].ms){acc+=ph[pi].ms;pi++}
+        var p=ph[pi];
+        if(pi!==cur){cur=pi;li=-1;h.textContent=p.h;s.textContent=p.s}
+        var want=Math.min(p.lines.length-1,Math.floor(Math.min(1,(el-acc)/p.ms)*p.lines.length));
+        while(li<want){li++;var o=log.querySelector('li.run');if(o){o.className='ok';o.querySelector('i').innerHTML=CK}
+          var e=document.createElement('li');e.className='run';e.innerHTML='<i></i><span>'+p.lines[li]+'</span>';log.appendChild(e);while(log.children.length>6)log.removeChild(log.firstChild)}
+        if(el<T){pct=Math.min(94,el/T*94)}
+        else if(!got){pct=Math.min(97,pct+.05)}
+        else if(out&&out.code==='bad'&&!extra){extra=Date.now()+(extraIfBad||2800);
+          var o2=log.querySelector('li.run');if(o2){o2.className='ok';o2.querySelector('i').innerHTML=CK}
+          var e2=document.createElement('li');e2.className='run';e2.innerHTML='<i></i><span>Double-checking the records</span>';log.appendChild(e2);h.textContent='Checking again';s.textContent='This is taking a little longer'}
+        else if(extra&&Date.now()<extra){pct=Math.min(97,pct+.08)}
+        else{pct=100;fin=1}
+        n.textContent=Math.floor(pct);b.style.width=pct+'%';
+        if(fin){clearInterval(tm);var o3=log.querySelector('li.run');if(o3){o3.className='ok';o3.querySelector('i').innerHTML=CK}setTimeout(function(){done(out)},420)}
+      },60);
+    });
+  }
+  var CHECK=[{h:'Checking',s:'Looking at your code',lines:['Opening a secure connection','Reading the code you typed','Comparing it with the scrambled records','Checking that the account is active'],ms:2600},
+             {h:'Authorizing',s:'Getting your access ready',lines:['Looking up the rights of this account','Preparing a safe session','Almost done'],ms:2200}];
   function enter(msg){
-    put('<h2>Enter your admin code</h2><p class="cc-sub">The first step is done. Now type the 8 letters and numbers of your own code.</p>'+
-      '<form id="cc-form" novalidate><input type="text" id="cc-in" class="cc-in-box" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" aria-label="Admin code">'+
-      '<p class="ad-msg err" id="cc-err" role="alert"'+(msg?'':' hidden')+'>'+esc(msg||'')+'</p>'+
-      '<div class="cc-row"><button class="ad-black ad-pill" type="submit"><span>Verify</span></button><button class="cc-link" type="button" id="cc-forgot">Forgot your code?</button></div></form>');
-    var inp=$('#cc-in',body);inp.focus();
+    put('<p class="vf-eye">Step 2 of 2</p><h1>Enter your admin code</h1><p class="vf-sub">The first step is done. Type the 8 letters and numbers of your own code.</p>'+
+      '<form id="cc-form" novalidate><input type="text" id="cc-in" class="vf-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" aria-label="Admin code">'+
+      '<p class="vf-err" id="cc-err" role="alert"'+(msg?'':' hidden')+'>'+esc(msg||'')+'</p>'+
+      '<div class="vf-row"><button class="vf-btn" type="submit"><span>Verify</span></button><button class="vf-link" type="button" id="cc-forgot">Forgot your code?</button></div></form>');
+    var inp=$('#cc-in',body);inp.focus({preventScroll:true});
     inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);inp.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v});
     $('#cc-forgot',body).addEventListener('click',recover);
     $('#cc-form',body).addEventListener('submit',function(e){
@@ -288,79 +337,77 @@ function codeCard(){
     });
   }
   function check(code){
-    var list=['Checking your code','Authorizing'];
-    put('<h2>One moment</h2><p class="cc-sub">Please wait while we check this.</p>'+stepsHtml(list,0));
-    var tries=Promise.all([fnCall({action:'code',token:GT,code:code}),wait(1300)]);
-    tries.then(function(r){
-      var j=r[0];
-      if(!(j&&j.ok)){
-        if(j&&j.code==='pass')return timeout();
-        return enter(j&&j.code==='locked'?'Too many tries. Please wait 15 minutes.':'That code is not correct.'+(j&&j.left!=null?' '+j.left+' '+(j.left===1?'try':'tries')+' left.':''));
+    lastCode=code;
+    if(EXPCODE&&code===EXPCODE){
+      proc(wait(300).then(function(){return {ok:true}}),CHECK).then(function(){
+        put('<div class="vf-ic">'+LOCK_ICON+'</div><h1>This code has expired</h1><p class="vf-sub">Your account is under recovery. Once your account is verified we will send you a notification in your home site profile.</p><div class="vf-row"><button class="vf-btn" type="button" id="cc-bk"><span>Back to login</span></button></div>');
+        $('#cc-bk',body).addEventListener('click',function(){GT=null;LOGIN_MSG='';loginView()});
+      });return;
+    }
+    proc(fnCall({action:'code',token:GT,code:code}),CHECK,3200).then(function(j){
+      if(!j||j.code==='net')return enter((j&&j.message)||'The server could not be reached.');
+      if(!j.ok){
+        if(j.code==='pass')return timeout();
+        return enter(j.code==='locked'?'Too many tries. Please wait 15 minutes.':'Code is wrong.');
       }
-      put('<h2>One moment</h2><p class="cc-sub">Please wait while we check this.</p>'+stepsHtml(j.is_owner?list.concat(['Opening Google']):list,1));
-      return wait(1300).then(function(){
-        if(j.is_owner){
-          put('<h2>One moment</h2><p class="cc-sub">A Google window opened. Choose the owner account there.</p>'+stepsHtml(list.concat(['Opening Google']),2));
-          googleStep(code,function(m){enter(m)},function(){},function(){});
-        }else who(j);
-      });
-    },function(er){enter(er.message)});
+      if(j.is_owner){
+        put('<div class="vf-ic">'+LOCK_ICON+'</div><h1>One more check</h1><p class="vf-sub">A Google window opened. Choose the owner account there.</p><div class="vf-bar vf-wait"><i></i></div>');
+        googleStep(code,function(m){enter(m)},function(){},function(){});
+      }else who(j);
+    });
   }
-  /* the account found: label and value rows, nothing here can be changed */
+  /* the account that was found: email and username only, read only */
   function who(j){
-    var p=j.preview||{},rights=(p.perms||[]).map(rightName);
-    put('<h2>Is this you?</h2><p class="cc-sub">This code belongs to the account below.</p>'+
-      '<div class="cc-rows">'+
-      '<div class="cc-r"><span>Email</span><b>'+esc(p.email||'')+'</b></div>'+
-      '<div class="cc-r"><span>Username</span><b>'+esc(p.username?'@'+p.username:'Not set')+'</b></div>'+
-      '<div class="cc-r"><span>Last login</span><b>'+(p.last_login?esc(dtFmt(p.last_login)):'First time')+'</b></div>'+
-      '<div class="cc-r"><span>Rights</span><b class="cc-tags">'+(rights.length?rights.map(function(x){return '<em>'+esc(x)+'</em>'}).join(''):'<em class="none">None yet</em>')+'</b></div></div>'+
-      '<p class="cc-note">These details are read only.</p>'+
-      '<div class="cc-row"><button class="ad-black ad-pill" type="button" id="cc-yes"><span>Yes, it is me</span></button><button class="ad-ghost ad-pill" type="button" id="cc-no"><span>No, it is not me</span></button></div>');
+    var p=j.preview||{};
+    put('<p class="vf-eye">Almost there</p><h1>Is this you?</h1><p class="vf-sub">This code belongs to the account below.</p>'+
+      '<div class="vf-rows"><div class="vf-r"><span>Email</span><b>'+esc(p.email||'')+'</b></div><div class="vf-r"><span>Username</span><b>'+esc(p.username?'@'+p.username:'Not set')+'</b></div></div>'+
+      (j.review?'<p class="vf-warn">This account is being checked. You can look around for one minute, but nothing can be opened or changed.</p>':'<p class="vf-note">These details are read only.</p>')+
+      '<div class="vf-row"><button class="vf-btn" type="button" id="cc-yes"><span>Yes, it is me</span></button><button class="vf-ghost" type="button" id="cc-no"><span>No, it is not me</span></button></div>');
     $('#cc-yes',body).addEventListener('click',function(){
-      put('<h2>Signing you in</h2><p class="cc-sub">Almost there.</p>'+stepsHtml(['Confirming','Opening your panel'],0));
-      Promise.all([fnCall({action:'confirm',ticket:j.ticket,yes:true}),wait(1300)]).then(function(r){
-        var k=r[0];
-        if(k&&k.ok&&k.session){put('<h2>Signing you in</h2><p class="cc-sub">Almost there.</p>'+stepsHtml(['Confirming','Opening your panel'],1));wait(900).then(function(){signedIn(k.session,'code')});return}
+      proc(fnCall({action:'confirm',ticket:j.ticket,yes:true}),[{h:'Signing you in',s:'Please wait',lines:['Confirming it is you','Opening your session','Loading your panel'],ms:2400}]).then(function(k){
+        if(k&&k.ok&&k.session){if(k.review)EXPCODE='';signedIn(k.session,'code',k.review?lastCode:null);return}
         if(k&&k.code==='ticket')return timeout();
         enter('Something went wrong. Please try again.');
-      },function(er){enter(er.message)});
+      });
     });
     $('#cc-no',body).addEventListener('click',function(){
-      put('<h2>Locking this account</h2><p class="cc-sub">Please wait.</p>'+stepsHtml(['Locking the account','Changing the code'],0));
-      Promise.all([fnCall({action:'confirm',ticket:j.ticket,yes:false}),wait(1500)]).then(function(r){
+      proc(fnCall({action:'confirm',ticket:j.ticket,yes:false}),[{h:'Locking this account',s:'Please wait',lines:['Locking the account','Changing the code'],ms:2400}]).then(function(){
         GT=null;
-        put('<div class="cc-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></div><h2>Account locked</h2><p class="cc-sub">That code now belongs to a locked account and has been changed. Whoever owns that account needs a new code from the owner.</p><div class="cc-row"><button class="ad-black ad-pill" type="button" id="cc-back"><span>Back to log in</span></button></div>');
+        put('<div class="vf-ic bad">'+LOCK_ICON+'</div><h1>Account locked</h1><p class="vf-sub">That code now belongs to a locked account and has been changed. Whoever owns that account needs a new code from the owner.</p><div class="vf-row"><button class="vf-btn" type="button" id="cc-back"><span>Back to login</span></button></div>');
         $('#cc-back',body).addEventListener('click',function(){LOGIN_MSG='';loginView()});
-      },function(er){enter(er.message)});
+      });
     });
   }
-  /* forgot the code: the admin is only told that it is being processed */
+  /* forgot the code: the admin gives what he knows and is only told that it is being processed */
   function recover(){
-    put('<h2>Recover your code</h2><p class="cc-sub">Type the email of your admin account.</p>'+
-      '<form id="cc-rf" novalidate><input type="email" id="cc-em" class="cc-in-box cc-plain" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@example.com" aria-label="Admin email">'+
-      '<p class="ad-msg err" id="cc-err" role="alert" hidden></p>'+
-      '<div class="cc-row"><button class="ad-black ad-pill" type="submit"><span>Send request</span></button><button class="cc-link" type="button" id="cc-bk">Back</button></div></form>');
-    $('#cc-em',body).focus();$('#cc-bk',body).addEventListener('click',function(){enter()});
+    put('<p class="vf-eye">Recovery</p><h1>Recover your code</h1><p class="vf-sub">Tell us what you know about your account. The more of it is right, the faster it is checked.</p>'+
+      '<form id="cc-rf" novalidate><div class="vf-grid"><label class="vf-f">Email<input type="email" id="cc-em" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@example.com"></label>'+
+      '<label class="vf-f">Username<input type="text" id="cc-un" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your username"></label>'+
+      '<label class="vf-f vf-wide">Last login, about when<input type="text" id="cc-ll" autocomplete="off" maxlength="80" placeholder="For example: last week, around 12 November"></label></div>'+
+      '<p class="vf-lab">Which rights do you think you have?</p><div class="vf-chips">'+RIGHTS.map(function(r){return '<label class="vf-chip"><input type="checkbox" value="'+r[0]+'"><span>'+esc(r[1])+'</span></label>'}).join('')+'</div>'+
+      '<p class="vf-err" id="cc-err" role="alert" hidden></p>'+
+      '<div class="vf-row"><button class="vf-btn" type="submit"><span>Send request</span></button><button class="vf-link" type="button" id="cc-bk">Back</button></div></form>');
+    $('#cc-em',body).focus({preventScroll:true});$('#cc-bk',body).addEventListener('click',function(){enter()});
     $('#cc-rf',body).addEventListener('submit',function(e){
       e.preventDefault();var em=$('#cc-em',body).value.trim(),er=$('#cc-err',body);
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){er.textContent='Enter a valid email address.';er.hidden=false;return}
-      put('<h2>Sending</h2><p class="cc-sub">Please wait.</p>'+stepsHtml(['Sending your request'],0));
-      Promise.all([fnCall({action:'recover',token:GT,email:em}),wait(1400)]).then(function(r){
-        var j=r[0];
-        if(j&&j.code==='pass')return timeout();
-        if(j&&j.code==='locked'){return enter('Too many requests. Please try again later.')}
-        put('<div class="cc-ok">'+CK+'</div><h2>Recovery is under processing</h2><p class="cc-sub">Your request is being processed. This can take a little time. Please wait, then try your new code.</p><div class="cc-row"><button class="ad-black ad-pill" type="button" id="cc-bk2"><span>Back</span></button></div>');
+      var us=$('#cc-un',body).value.trim().replace(/^@/,''),ll=$('#cc-ll',body).value.trim(),rs=[].map.call(body.querySelectorAll('.vf-chip input:checked'),function(i){return i.value});
+      proc(fnCall({action:'recover',token:GT,email:em,username:us,last_login:ll,rights:rs}),[{h:'Sending',s:'Please wait',lines:['Packing your answers','Sending the request'],ms:2600}]).then(function(j){
+        if(!j||j.code==='net')return enter((j&&j.message)||'The server could not be reached.');
+        if(j.code==='pass')return timeout();
+        if(j.code==='locked')return enter('Too many requests. Please try again later.');
+        put('<div class="vf-ic ok">'+CK+'</div><h1>Recovery is under processing</h1><p class="vf-sub">Your request is being processed. This can take a little time. Please wait, then try your new code.</p><div class="vf-row"><button class="vf-btn" type="button" id="cc-bk2"><span>Back</span></button></div>');
         $('#cc-bk2',body).addEventListener('click',function(){enter()});
-      },function(er){enter(er.message)});
+      });
     });
   }
   enter();
 }
+function closeStage(){document.body.classList.remove('vf-on');var v=document.querySelector('.vf');if(v)v.remove()}
 
 /* store a new sign-in and open the panel */
-function signedIn(s,provider){
-  try{localStorage.setItem('sk_sess',JSON.stringify({access:s.access_token,refresh:s.refresh_token,exp:Date.now()+(s.expires_in||3600)*1000,provider:provider}))}catch(e){}
+function signedIn(s,provider,reviewCode){
+  try{localStorage.setItem('sk_sess',JSON.stringify({access:s.access_token,refresh:s.refresh_token,exp:Date.now()+(s.expires_in||3600)*1000,provider:provider,rv:reviewCode?Date.now()+60000:0,rc:reviewCode||''}))}catch(e){}
   GT=null;startSession();draft=null;
   U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ST.state='idle';ST.cur=null;ACC.state='idle';ME=null;ui.tab='overview';
   if(window.skUser&&window.skUser.get)window.skUser.get(true);
@@ -669,7 +716,7 @@ function tabFeedback(){
       (shown.length?'<div class="fb-list">'+shown.map(fbCard).join('')+'</div>':'<p class="ad-muted ad-empty">'+(F.av==='closed'?'Nothing marked done yet.':'Nothing waiting for you.')+'</p>')}
   return h+'<div class="ad-kpis">'+[['Comments',cm.length],['Average rating',avg],['Complaints',cp.length],['Open appeals',openAp]].map(function(k){return '<div class="ad-kpi"><div><span>'+k[0]+'</span><b>'+k[1]+'</b></div></div>'}).join('')+'</div>'+
     '<div class="ad-card"><div class="seg" role="tablist" aria-label="Show">'+segs.map(function(s){return '<button type="button" role="tab" data-act="f-kind" data-v="'+s[0]+'"'+(F.kind===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(F.kind===s[0],s[2])+'</button>'}).join('')+'</div>'+
-    '<div class="u-bar fb-sortbar"><span class="ad-muted">Sort</span>'+sortSel('f-sort',F.sort,[['new','Newest first'],['old','Oldest first']].concat(F.kind==='appeal'?[]:[['high','Highest rating'],['low','Lowest rating']]),'Sort feedback')+'</div>'+body+'</div>';
+    '<div class="fb-part"><div class="u-bar fb-sortbar"><span class="ad-muted">Sort</span>'+sortSel('f-sort',F.sort,[['new','Newest first'],['old','Oldest first']].concat(F.kind==='appeal'?[]:[['high','Highest rating'],['low','Lowest rating']]),'Sort feedback')+'</div>'+body+'</div></div>';
 }
 function fbMenu(btn,id){
   var f=F.list.filter(function(x){return x.id===id})[0];if(!f)return;
@@ -696,6 +743,29 @@ function canTab(id){
 }
 var ACC={state:'idle',list:[],err:'',open:null};
 var animT=0;
+/* how the admin page looks for this person: size and the side panel (kept in this browser only) */
+var VW={z:'s',nav:true};
+try{var vv=JSON.parse(localStorage.getItem('sk_adm_view')||'null');if(vv){if(/^[sml]$/.test(vv.z))VW.z=vv.z;VW.nav=vv.nav!==false}}catch(e){}
+function saveView(){try{localStorage.setItem('sk_adm_view',JSON.stringify(VW))}catch(e){}}
+function applyView(){document.body.dataset.z=VW.z;document.body.classList.toggle('nav-off',!VW.nav)}
+/* only the part under a heading fades; the rest of the page and the side panel stay still */
+function smoothPart(fn,sel){
+  clearTimeout(animT);
+  var el=app.querySelector(sel);
+  if(!el||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){fn();renderApp();return}
+  el.classList.add('pt-out');
+  animT=setTimeout(function(){fn();renderApp();var n=app.querySelector(sel);if(n){n.classList.add('pt-in');setTimeout(function(){n.classList.remove('pt-in')},700)}},180);
+}
+/* a look-only visit: only a short home page, no side panel, nothing to touch */
+function renderReview(){
+  acts.innerHTML='<button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
+  app.dataset.shell='';
+  var rv=reviewInfo(),left=rv?Math.max(0,Math.ceil((rv.until-Date.now())/1000)):0;
+  app.innerHTML='<div class="rv"><section class="rv-card"><p class="rv-eye">Under verification</p><h1>Your account is being checked</h1>'+
+    '<p class="rv-p">You can look around, but nothing can be opened or changed. When the time ends you are logged out and this code stops working.</p>'+
+    '<div class="rv-time"><b id="rv-left">'+Math.floor(left/60)+':'+('0'+left%60).slice(-2)+'</b><span>left</span></div>'+
+    '<div class="ow-rows"><div class="cc-r"><span>Email</span><b>'+esc(ME.email||'')+'</b></div><div class="cc-r"><span>Username</span><b>'+esc(ME.username?'@'+ME.username:'Not set')+'</b></div><div class="cc-r"><span>Last login</span><b>'+(ME.last_login?esc(dtFmt(ME.last_login)):'First time')+'</b></div></div></section></div>';
+}
 /* fade the old view out, then draw the new one and let it fade in (about 0.8 s in total) */
 function smooth(fn){
   clearTimeout(animT);
@@ -711,16 +781,27 @@ function goTab(t){
   if(ui.tab==='content'||t==='content'){go();renderApp();return}
   smooth(go);
 }
+function brand(name,role){var o=document.querySelector('.ad-owner');if(!o)return;var b=o.querySelector('b'),e=o.querySelector('em');if(b)b.textContent=name;if(e)e.textContent=role}
 function renderApp(){
+  applyView();brand(ME&&ME.is_owner?'SkillsKnowledge':((ME&&ME.name)||'Admin'),ME&&ME.is_owner?'Owner':(ME&&ME.review?'Checking':'Admin'));
+  if(ME&&ME.review){renderReview();return}
   if(!canTab(ui.tab))ui.tab='overview';
   if(ui.tab==='content'&&renderStudio())return;
   delete document.body.dataset.studio;
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">Publish'+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
+  acts.insertAdjacentHTML('afterbegin','<button class="btn btn-ghost btn-sm" type="button" data-act="v-nav" title="Hide or show the side panel">'+(VW.nav?'Hide panel':'Show panel')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="ad-brand"><b>SK</b><span>Control</span></div>'+
-    '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+
+    '<p class="ad-me">'+esc(ME.is_owner?'SkillsKnowledge':(ME.name||'Admin'))+VB+'<em>'+(ME.is_owner?'Owner':'Admin')+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
     TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
-  var h=nav+'<div class="ad-main">'+msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]()+'</div>';
-  app.innerHTML='<div class="ad-shell">'+h+'</div>';
+  var main=msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:tabAnalysis,orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity})[ui.tab]();
+  var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
+  if(oldNav&&mainEl&&app.dataset.shell==='1'){
+    /* the side panel is only touched when its own text changed, so it never jumps */
+    var key=nav.replace(/ aria-current="true"/g,'');
+    if(app.__navkey!==key){app.__navkey=key;var st=oldNav.scrollTop;var tmp=document.createElement('div');tmp.innerHTML=nav;oldNav.replaceWith(tmp.firstChild);var nn=shell.querySelector('.ad-nav');if(nn)nn.scrollTop=st}
+    else{[].forEach.call(oldNav.querySelectorAll('button[data-tab]'),function(bt){if(bt.dataset.tab===ui.tab)bt.setAttribute('aria-current','true');else bt.removeAttribute('aria-current')})}
+    mainEl.classList.remove('ad-out');mainEl.innerHTML=main;
+  }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
   enhance(app);
   var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
     var em=$('#g-e').value.trim(),us=$('#g-u').value.trim(),p=$('#g-p').value,p2=$('#g-p2').value,er=$('#g-err');
@@ -823,7 +904,7 @@ function renderStudio(){
   if(!draft)return false;
   document.body.dataset.studio='1';
   var c=colOf(),sh=$('#studio');
-  if(!sh){app.innerHTML=shellHtml();wireStudio();enhance($('.st-pvbar'))}
+  if(!sh){app.dataset.shell='';app.innerHTML=shellHtml();wireStudio();enhance($('.st-pvbar'))}
   var ed=$('#st-edit'),top=ed?ed.scrollTop:0;
   $('#st-tree').innerHTML=treeHtml();
   ed.innerHTML=msgHtml()+(ui.edit!==null?editorHtml(c):listHtml(c));enhance(ed);ed.scrollTop=ui.edit!==null?0:top;
@@ -1102,7 +1183,10 @@ function tabAdmins(){
     '<ul class="ow-ul"><li><b>Tick</b> = the admin may open that section and do everything written next to it.</li><li><b>No tick</b> = the section does not show for them at all.</li><li>Admins <b>never</b> get Owner and admins, Security, handover, admin codes, or the power to make or remove other admins.</li><li>Their code is scrambled in your database. It is shown once, right after you make it.</li></ul></div>';
   var cards=ads.length?ads.map(function(x){
     var open=ACC.open===x.id,n=(x.perms||[]).length,alert=x.alert==='recover'?'Asked for help with the code':x.alert==='not_me'?'Pressed &ldquo;not me&rdquo;, locked':'';
-    var al=x.alert?'<div class="ow-alert '+(x.alert==='not_me'?'bad':'')+'"><b>'+(x.alert==='recover'?'Recovery requested':'Account locked')+'</b><span>'+(x.alert==='recover'?'This admin forgot the code and is waiting. They were only told it is being processed.':'Someone pressed &ldquo;No, it is not me&rdquo; after typing this admin\'s code, so the account was locked and the code changed.')+' &middot; '+esc(dtFmt(x.alert_at))+'</span><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">Make new code</button>'+(x.alert==='recover'?'<button class="btn btn-ghost btn-sm" type="button" data-act="acc-dismiss" data-id="'+esc(x.id)+'">Dismiss</button>':'')+'</div></div>':'';
+    var ri=x.recover_info,same=function(a,b){a=(a||[]).slice().sort().join();b=(b||[]).slice().sort().join();return a===b},
+        mk=function(ok){return ok?' <em class="ow-yes">matches</em>':' <em class="ow-no">differs</em>'},
+        rinfo=(x.alert==='recover'&&ri)?'<div class="ow-ri"><b>What they told us</b>'+rowsHtml([['Username',esc(ri.username?'@'+ri.username:'Not given')+(ri.username?mk(String(x.username||'').toLowerCase()===String(ri.username).toLowerCase()):'')],['Last login',esc(ri.last_login||'Not given')+(x.last_login?' <em class="ow-hint">real: '+esc(dtFmt(x.last_login))+'</em>':'')],['Rights',esc((ri.rights||[]).map(rightName).join(', ')||'None picked')+mk(same(ri.rights,x.perms))]])+'</div>':'';
+    var al=x.alert?'<div class="ow-alert '+(x.alert==='not_me'?'bad':'')+'"><b>'+(x.alert==='recover'?'Recovery requested':'Account locked')+'</b><span>'+(x.alert==='recover'?'This admin forgot the code and is waiting. They were only told it is being processed.':'Someone pressed &ldquo;No, it is not me&rdquo; after typing this admin\'s code, so the account was locked and the code changed.')+' &middot; '+esc(dtFmt(x.alert_at))+'</span>'+rinfo+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">Make new code</button>'+(x.alert==='recover'?'<button class="btn btn-ghost btn-sm" type="button" data-act="acc-dismiss" data-id="'+esc(x.id)+'">Dismiss</button>':'')+'</div></div>':'';
     var perms=RIGHTS.map(function(p){return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1?' checked':'')+'><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></label>'}).join('');
     return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+VB+'<em class="chip dark">Admin</em>'+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta">'+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
       (open?'<div class="acc-body">'+al+rowsHtml([['Email',esc(x.email)],['Username',x.username?'@'+esc(x.username):'Not set'],['Last login',x.last_login?esc(dtFmt(x.last_login)):'Never'],['Rights',n?esc((x.perms||[]).map(rightName).join(', ')):'None yet']])+
@@ -1135,6 +1219,8 @@ function onClick(e){
   if(t.dataset.tab){goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
+  if(a==='v-nav'){VW.nav=!VW.nav;saveView();renderApp();return}
+  if(a==='v-size'){setTimeout(function(){pop(t,[{v:'s',t:'Small',on:VW.z==='s'},{v:'m',t:'Medium',on:VW.z==='m'},{v:'l',t:'Large',on:VW.z==='l'}],function(v){VW.z=v;saveView();applyView()})},0);return}
   if(a==='logout'){endSession();draft=null;ME=null;LOGIN_MSG='';view();return}
   if(a==='relogin'){expire('Please log in again.');return}
   if(a==='add'){ui.edit=listOf(c.id).length;renderApp();return}
@@ -1174,9 +1260,9 @@ function onClick(e){
     uApi('admin_points_grant',{p_who:gw,p_points:gn,p_note:gt}).then(function(){flash(gn+' points given.');loadPoints()},function(er){flash(/No such user/.test(er.message||'')?'No user found with that email or ID.':(er.message||'Failed.'),'err')});return}
   if(a==='pt-save'){var inp=document.querySelector('[data-pk="'+t.dataset.k+'"]');uApi('admin_points_set',{p_k:t.dataset.k,p_v:(inp&&inp.value||'').trim()}).then(function(){flash('Saved.');loadPoints()},function(er){flash(/Bad value/.test(er.message||'')?'Enter a number greater than 0.':(er.message||'Failed.'),'err');renderApp()});return}
   if(a==='f-refresh'){loadFeedback();return}
-  if(a==='f-av'){smooth(function(){F.av=t.dataset.v});return}
+  if(a==='f-av'){smoothPart(function(){F.av=t.dataset.v},'.fb-part');return}
   if(a==='u-who'){U.who=t.dataset.v;renderApp();return}
-  if(a==='f-kind'){smooth(function(){if(t.dataset.v==='appeal'&&(F.sort==='high'||F.sort==='low'))F.sort='new';F.kind=t.dataset.v;F.reply=null});return}
+  if(a==='f-kind'){smoothPart(function(){if(t.dataset.v==='appeal'&&(F.sort==='high'||F.sort==='low'))F.sort='new';F.kind=t.dataset.v;F.reply=null},'.fb-part');return}
   if(a==='f-reply'){F.reply=t.dataset.id?+t.dataset.id:null;renderApp();var ta=$('#f-text');if(ta)ta.focus();return}
   if(a==='f-mail'){var tx=$('#f-text');t.href=t.href.split('&body=')[0]+'&body='+encodeURIComponent(tx?tx.value:'');return}
   if(a==='f-file'){openFile(t.dataset.path,t.dataset.name);return}
