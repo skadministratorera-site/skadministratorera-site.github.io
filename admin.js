@@ -724,9 +724,9 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['chat','Chat'],['requests','Requests'],['team','Team'],['admins','Owner and admins'],['security','Security']];
-NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
-var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages']};
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Live control'],['admins','Owner and admins'],['security','Security']];
+NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.live='<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
+var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content']};
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
   if(ME&&ME.is_owner)return id!=='team';
@@ -791,7 +791,7 @@ function renderApp(){
   var nav='<aside class="ad-nav" aria-label="Admin sections"><button type="button" class="ad-brand" data-tab="profile" title="Profile settings" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span>Control</span></button>'+
     '<p class="ad-me">'+esc(meName())+vbOf(rankOf())+'<em>'+esc(RANKN[rankOf()])+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
     TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
-  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,profile:tabProfile})[ui.tab]();
+  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
@@ -1541,6 +1541,108 @@ function tabTeam(){
     return '<li>'+avatarHtml(p.avatar,p.name)+'<div class="tm-n"><b>'+esc(p.name)+' '+vbOf(p.rank)+'</b>'+rankChip(p.rank)+(p.bio?'<span>'+esc(p.bio)+'</span>':'')+'</div>'+
       (p.rank==='vadmin'&&!p.me?'<div class="tm-b"><button class="btn btn-solid btn-sm" type="button" data-act="tm-up" data-id="'+esc(p.id)+'">Make S Admin</button><button class="btn btn-ghost btn-sm" type="button" data-act="tm-kick" data-id="'+esc(p.id)+'">Remove</button></div>':'')+'</li>'}).join('')+'</ul></div>';
 }
+
+/* ---------- live control: changes that reach the website within about a minute, with no file upload ---------- */
+var LV={state:'idle',d:{},err:'',sub:'parts',cpage:'*',jpage:'*',draft:{},msg:''};
+var LV_PAGES=[['*','All pages'],['index','Home'],['about','About'],['portfolio','Portfolio'],['video','Video editing'],['graphics','Graphics design'],['code','Coding lab'],['ads','Ads and promotion'],['apps','Apps'],['checkout','Buy now (checkout)'],['points','Points'],['account','Account'],['login','Login']];
+var LV_PARTS=[
+  ['*','Login button','#login-btn'],['*','Top menu links','.top nav'],['*','Footer','footer'],['*','Falling snow effect','#snow'],
+  ['index','Top part (hero)','.hero'],['index','Hero animation card','.hero .t-shape'],['index','Line under the animation card','.hero .t-pill'],['index','Three numbers (My Abilities of Work)','#stats'],
+  ['index','What I can build for you','#services'],['index','Tools I reach for','#skills'],['index','Fast to load, tidy to hand over','#wyg'],['index','Work','#work'],['index','How a project runs','#process'],['index','Journal','#journal'],['index','Contact','#contact'],['index','About','#about'],
+  ['index','Write a comment button','#fbx-comment'],
+  ['checkout','Place order button','#co-go'],['checkout','Order summary box','#co-sum'],['checkout','Payment methods','#co-methods']
+];
+var LV_COL=[['#ff4fa3','Pink'],['#9b5cff','Purple'],['#ffe62e','Yellow'],['#ff4b4b','Red'],['#2fe08a','Green'],['#1fb6ff','Neon blue']];
+var LV_BLOBS=[{c:'#ff4fa3',x:34,y:170,s:420,b:30},{c:'#9b5cff',x:62,y:150,s:460,b:28},{c:'#1fb6ff',x:48,y:330,s:400,b:30},{c:'#2fe08a',x:72,y:380,s:380,b:26},{c:'#ffe62e',x:27,y:400,s:360,b:38},{c:'#ff4b4b',x:56,y:520,s:380,b:20}];
+function lvLoad(){LV.state='loading';uApi('site_live_get').then(function(d){LV.d=d||{};LV.state='ready';renderApp()},function(e){LV.state='error';LV.err=fail(e,'Could not load. Run supabase-admin-access.sql again in the Supabase SQL Editor.');renderApp()})}
+function lvSave(key,val,note){
+  LV.d[key]=val;
+  return uApi('admin_live_set',{p_key:key,p_value:val}).then(function(){lvNote(note||'Saved. Visitors get it within about a minute, when they open or reload a page.')},function(e){lvNote(fail(e,'Could not save.'),true)});
+}
+function lvNote(t,bad){var n=document.getElementById('lv-note');if(!n)return;n.textContent=t;n.className='ad-msg '+(bad?'err':'ok');n.hidden=false;clearTimeout(lvNote.t);lvNote.t=setTimeout(function(){n.hidden=true},bad?6000:3500)}
+function lvHidden(page,sel){return (LV.d.hide||[]).some(function(h){return h.sel===sel&&(h.page||'*')===page&&!h.show})}
+function lvPageName(p){for(var i=0;i<LV_PAGES.length;i++)if(LV_PAGES[i][0]===p)return LV_PAGES[i][1];return p}
+function lvBlobs(){var b=LV.d.blobs;return (b&&b.list&&b.list.length)?b.list:LV_BLOBS.map(function(x){return Object.assign({},x)})}
+function lvGrad(list){return list.map(function(x){var n=parseInt((x.c||'#9b5cff').slice(1),16),s=+x.s||380;return 'radial-gradient('+s+'px '+Math.round(s*.86)+'px at '+x.x+'% '+x.y+'px,rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+((+x.b||0)/100)+'),transparent 70%)'}).join(',')}
+function tabLive(){
+  var h='<header class="ad-head"><div><h1>Live control</h1><p class="ad-muted">Change the website without uploading any file. A change reaches visitors within about a minute, when they open or reload a page. Someone already on a page keeps what they loaded.</p></div></header>';
+  if(LV.state==='idle'){lvLoad();return stateCard(h,'loading')}
+  if(LV.state!=='ready')return stateCard(h,LV.state,LV.err,'Live control','lv-refresh');
+  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes']];
+  var tabs='<div class="seg" role="tablist">'+subs.map(function(s){return '<button type="button" class="seg-b" data-act="lv-sub" data-v="'+s[0]+'"'+(LV.sub===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
+  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml})[LV.sub]();
+}
+function lvParts(){
+  var by={};LV_PARTS.forEach(function(p){(by[p[0]]=by[p[0]]||[]).push(p)});
+  var out='<div class="ad-card"><h3>Parts of the website</h3><p class="ad-muted">Tick a part to show it, untick to hide it. It saves at once.</p>';
+  Object.keys(by).forEach(function(pg){
+    out+='<h4 style="margin:1rem 0 .3rem">'+esc(lvPageName(pg))+'</h4><ul class="lv-list">'+by[pg].map(function(p){
+      return '<li><label class="lv-row"><input type="checkbox" data-lv="part" data-page="'+esc(p[0])+'" data-sel="'+esc(p[2])+'"'+(lvHidden(p[0],p[2])?'':' checked')+'><span><b>'+esc(p[1])+'</b><small>'+esc(p[2])+'</small></span></label></li>'}).join('')+'</ul>'});
+  var custom=(LV.d.hide||[]).filter(function(h){return !LV_PARTS.some(function(p){return p[2]===h.sel&&p[0]===(h.page||'*')})});
+  out+='<h4 style="margin:1rem 0 .3rem">Welcome message</h4><ul class="lv-list"><li><label class="lv-row"><input type="checkbox" data-lv="flag" data-flag="noWelcome"'+((LV.d.flags&&LV.d.flags.noWelcome)?'':' checked')+'><span><b>Welcome message after a new member signs up</b><small>Show it on the home page</small></span></label></li></ul>';
+  out+='<h4 style="margin:1rem 0 .3rem">Hide anything else</h4>'+(custom.length?'<ul class="lv-list">'+custom.map(function(h,i){return '<li class="lv-row"><span><b>'+esc(h.sel)+'</b><small>'+esc(lvPageName(h.page||'*'))+'</small></span><button class="btn btn-ghost btn-sm" type="button" data-act="lv-hide-del" data-sel="'+esc(h.sel)+'" data-page="'+esc(h.page||'*')+'">Show again</button></li>'}).join('')+'</ul>':'')+
+    '<div class="lv-add"><select id="lv-cp">'+LV_PAGES.map(function(p){return '<option value="'+p[0]+'">'+esc(p[1])+'</option>'}).join('')+'</select><input id="lv-cs" placeholder="Part to hide, for example #about or .hero h1" autocomplete="off" spellcheck="false"><button class="btn btn-solid btn-sm" type="button" data-act="lv-hide-add">Hide it</button></div></div>';
+  return out;
+}
+function lvColours(){
+  var L=lvBlobs();
+  return '<div class="ad-card"><h3>Background colours (the soft blur)</h3><p class="ad-muted">These soft colour patches sit behind the page. Set the colour, how bright, where, and how big. Place is the left to right position and the distance from the top of the page.</p>'+
+    '<div class="lv-prev" id="lv-prev" style="background:'+lvGrad(L)+',#fff"></div>'+
+    '<div id="lv-bl">'+L.map(lvBlobCard).join('')+'</div>'+
+    '<div class="ad-btns" style="justify-content:flex-start;margin-top:.8rem"><button class="btn btn-ghost btn-sm" type="button" data-act="lv-bl-add">Add a colour</button><button class="btn btn-solid btn-sm" type="button" data-act="lv-bl-save">Save live</button><button class="btn btn-ghost btn-sm" type="button" data-act="lv-bl-reset">Back to the default</button></div></div>';
+}
+function lvBlobCard(b,i){
+  var sl=function(k,lab,min,max,v){return '<label class="lv-sl"><span>'+lab+' <em>'+v+'</em></span><input type="range" data-lv="bl" data-i="'+i+'" data-k="'+k+'" min="'+min+'" max="'+max+'" value="'+v+'"></label>'};
+  return '<div class="lv-bc" data-i="'+i+'"><div class="lv-sw">'+LV_COL.map(function(c){return '<button type="button" class="lv-dot" title="'+c[1]+'" data-act="lv-col" data-i="'+i+'" data-c="'+c[0]+'" style="background:'+c[0]+'"></button>'}).join('')+'<input type="color" data-lv="bl" data-i="'+i+'" data-k="c" value="'+esc(b.c)+'" aria-label="Colour"><button type="button" class="btn btn-ghost btn-sm" data-act="lv-bl-del" data-i="'+i+'">Remove</button></div>'+
+    '<div class="lv-sls">'+sl('b','Brightness',0,100,+b.b)+sl('x','Left to right',0,100,+b.x)+sl('y','From the top (px)',0,1600,+b.y)+sl('s','Size',150,900,+b.s)+'</div></div>';
+}
+function lvCode(kind){
+  var pg=kind==='css'?LV.cpage:LV.jpage,store=LV.d[kind]||{},val=(LV.draft[kind+':'+pg]!=null)?LV.draft[kind+':'+pg]:(pg==='*'?store.all:(store.pages||{})[pg])||'';
+  return '<div class="ad-card"><h3>'+(kind==='css'?'Extra CSS':'Extra JavaScript')+'</h3><p class="ad-muted">'+(kind==='css'?'Styles written here are added to the page and win over the normal styles.':'This code runs on the page after it loads. Only paste code you trust.')+'</p>'+
+    '<label class="f">Page<select id="lv-pg" data-lv="'+kind+'pg">'+LV_PAGES.map(function(p){return '<option value="'+p[0]+'"'+(p[0]===pg?' selected':'')+'>'+esc(p[1])+'</option>'}).join('')+'</select></label>'+
+    '<textarea class="mono lv-code" id="lv-ta" data-lv="'+kind+'ta" rows="16" spellcheck="false" autocomplete="off" placeholder="'+(kind==='css'?'.hero h1{color:#14193b}':'console.log(\'hello\')')+'">'+esc(val)+'</textarea>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="lv-code-save" data-k="'+kind+'">Save live</button><button class="btn btn-ghost btn-sm" type="button" data-act="lv-code-clear" data-k="'+kind+'">Clear this page</button></div></div>';
+}
+function lvHtml(){
+  var P=LV.d.patch||[];
+  return '<div class="ad-card"><h3>HTML changes</h3><p class="ad-muted">Change a part of a page. Give the part (a CSS selector such as <code>.hero h1</code> or <code>#about</code>) and what to do with it.</p>'+
+    (P.length?'<ul class="lv-list">'+P.map(function(p,i){return '<li class="lv-row"><span><b>'+esc(p.sel)+'</b><small>'+esc(lvPageName(p.page||'*'))+' · '+esc(({html:'Replace content with HTML',text:'Set text',remove:'Remove',before:'Add HTML before',after:'Add HTML after'})[p.mode]||p.mode)+(p.value?' · '+esc(String(p.value).slice(0,60)):'')+'</small></span><button class="btn btn-ghost btn-sm" type="button" data-act="lv-p-del" data-i="'+i+'">Delete</button></li>'}).join('')+'</ul>':'<p class="ad-muted">No changes yet.</p>')+
+    '<h4 style="margin:1rem 0 .4rem">New change</h4><div class="lv-form"><label class="f">Page<select id="lv-pp">'+LV_PAGES.map(function(p){return '<option value="'+p[0]+'">'+esc(p[1])+'</option>'}).join('')+'</select></label>'+
+    '<label class="f">Part (selector)<input id="lv-ps" placeholder=".hero h1" autocomplete="off" spellcheck="false"></label>'+
+    '<label class="f">What to do<select id="lv-pm"><option value="html">Replace its content with HTML</option><option value="text">Set its text</option><option value="before">Add HTML before it</option><option value="after">Add HTML after it</option><option value="remove">Remove it</option></select></label>'+
+    '<label class="f">HTML or text<textarea class="mono" id="lv-pv" rows="5" spellcheck="false"></textarea></label>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="lv-p-add">Add and save live</button></div></div></div>';
+}
+function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&LV.sub&&(LV.sub==='css'||LV.sub==='js'))LV.draft[LV.sub+':'+(LV.sub==='css'?LV.cpage:LV.jpage)]=ta.value}
+function lvPrev(){var p=document.getElementById('lv-prev');if(p)p.style.background=lvGrad(LV.bl)+',#fff'}
+function liveClick(e){
+  var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('lv-')!==0)return;var a=t.dataset.act;
+  if(a==='lv-refresh'){LV.state='idle';renderApp();return}
+  if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
+  if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
+  if(a==='lv-hide-del'){var h2=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});lvSave('hide',h2).then(renderApp);return}
+  if(a==='lv-col'){LV.bl[+t.dataset.i].c=t.dataset.c;var inp=app.querySelector('input[type=color][data-i="'+t.dataset.i+'"]');if(inp)inp.value=t.dataset.c;lvPrev();return}
+  if(a==='lv-bl-add'){LV.bl.push({c:'#9b5cff',x:50,y:300,s:400,b:30});LV.d._bl=LV.bl;renderApp();return}
+  if(a==='lv-bl-del'){LV.bl.splice(+t.dataset.i,1);renderApp();return}
+  if(a==='lv-bl-save'){lvSave('blobs',{list:LV.bl.map(function(x){return {c:x.c,x:+x.x,y:+x.y,s:+x.s,b:+x.b}})});return}
+  if(a==='lv-bl-reset'){lvSave('blobs',{list:[]},'Back to the default. Visitors get it within about a minute.').then(function(){LV.bl=lvBlobs();renderApp()});return}
+  if(a==='lv-code-save'){lvRead();var k=t.dataset.k,pg=k==='css'?LV.cpage:LV.jpage,v=document.getElementById('lv-ta').value,o=JSON.parse(JSON.stringify(LV.d[k]||{}));if(pg==='*')o.all=v;else{o.pages=o.pages||{};o.pages[pg]=v}delete LV.draft[k+':'+pg];lvSave(k,o);return}
+  if(a==='lv-code-clear'){var k2=t.dataset.k,pg2=k2==='css'?LV.cpage:LV.jpage,o2=JSON.parse(JSON.stringify(LV.d[k2]||{}));if(pg2==='*')o2.all='';else if(o2.pages)delete o2.pages[pg2];delete LV.draft[k2+':'+pg2];lvSave(k2,o2).then(renderApp);return}
+  if(a==='lv-p-add'){var sel=document.getElementById('lv-ps').value.trim(),mode=document.getElementById('lv-pm').value,val=document.getElementById('lv-pv').value;if(!sel)return;var P=(LV.d.patch||[]).slice();P.push({page:document.getElementById('lv-pp').value,sel:sel,mode:mode,value:val});lvSave('patch',P).then(renderApp);return}
+  if(a==='lv-p-del'){var P2=(LV.d.patch||[]).slice();P2.splice(+t.dataset.i,1);lvSave('patch',P2).then(renderApp);return}
+}
+function liveChange(e){
+  var t=e.target,k=t.dataset&&t.dataset.lv;if(!k)return;
+  if(k==='part'){var h=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});if(!t.checked)h.push({page:t.dataset.page,sel:t.dataset.sel});lvSave('hide',h);return}
+  if(k==='flag'){var f=Object.assign({},LV.d.flags||{});f[t.dataset.flag]=!t.checked;lvSave('flags',f);return}
+  if(k==='cssaq'||k==='csspg'){lvRead();LV.cpage=t.value;renderApp();return}
+  if(k==='jspg'){lvRead();LV.jpage=t.value;renderApp();return}
+}
+function liveInput(e){
+  var t=e.target,k=t.dataset&&t.dataset.lv;if(k==='bl'&&LV.bl){var b=LV.bl[+t.dataset.i];b[t.dataset.k]=t.dataset.k==='c'?t.value:+t.value;var em=t.parentNode.querySelector('em');if(em&&t.type==='range')em.textContent=t.value;lvPrev()}
+  if(k==='cssta'||k==='jsta')lvRead();
+}
+app.addEventListener('click',liveClick);app.addEventListener('change',liveChange);app.addEventListener('input',liveInput);
 
 /* ---------- chat ---------- */
 var CH={state:'idle',people:[],ov:{dms:[],groups:[]},sel:null,msgs:[],last:0,mem:[],mode:'',err:'',t:0,att:null,tick:0};
