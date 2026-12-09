@@ -737,6 +737,8 @@ function canTab(id){
   return need.some(function(p){return have.indexOf(p)>-1});
 }
 var ACC={state:'idle',list:[],err:'',open:null};
+var RD=null; /* default rights of each rank, set by the owner (falls back to the built-in lists until loaded) */
+function rankDef(r){return (RD&&RD[r])||RCAP[r]||[]}
 var animT=0;
 /* how the admin page looks for this person: size and the side panel (kept in this browser only) */
 var VW={z:'s',nav:true};
@@ -1163,7 +1165,14 @@ function tabPublish(){
 var SHOWN={};   /* codes made in this visit, kept in memory only; they are not stored in a readable form anywhere */
 function loadAcc(){
   ACC.state='loading';
-  uApi('admin_access_list').then(function(r){ACC.list=r||[];ACC.state='ready';renderApp()},function(e){ACC.state=e.status===404?'nosql':'error';ACC.err=e.message||'';renderApp()});
+  uApi('admin_rank_defaults_get').then(function(d){if(d)RD=d},function(){}).then(function(){return uApi('admin_access_list')}).then(function(r){ACC.list=r||[];ACC.state='ready';renderApp()},function(e){ACC.state=e.status===404?'nosql':'error';ACC.err=e.message||'';renderApp()});
+}
+function defCard(){
+  var R=[['vadmin','vAdmin'],['sadmin','S Admin'],['aadmin','A Admin']];
+  return '<div class="ad-card" style="margin-top:14px"><h2>Default rights for each rank</h2><p class="ad-muted">Tick what each rank starts with. New admins and rank changes use these ticks. It does not change admins you already set up. On any admin\'s own card you can still tick extra rights, even ones their rank does not have by default.</p>'+
+    '<div class="rd-t"><div class="rd-r rd-h"><span></span>'+R.map(function(r){return '<b>'+r[1]+'</b>'}).join('')+'</div>'+
+    RIGHTS.map(function(p){return '<div class="rd-r"><span><b>'+p[1]+'</b></span>'+R.map(function(r){return '<label class="rd-c" aria-label="'+esc(p[1]+' for '+r[1])+'"><input type="checkbox" data-rd="'+r[0]+'" data-p="'+p[0]+'"'+(rankDef(r[0]).indexOf(p[0])>-1?' checked':'')+'></label>'}).join('')+'</div>'}).join('')+'</div>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="rd-save">Save default rights</button></div></div>';
 }
 function accAlerts(){return (ACC.list||[]).filter(function(x){return x.alert}).length}
 function rowsHtml(a){return '<div class="ow-rows">'+a.map(function(r){return '<div class="cc-r"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'}
@@ -1181,7 +1190,7 @@ function tabAdmins(){
   if(ACC.state==='loading')return h+owner+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(ACC.state!=='ready')return h+owner+stateCard('',ACC.state,ACC.err,'The admin list','acc-refresh');
   var ads=ACC.list;
-  var how='<div class="ad-card" style="margin-top:14px"><h2>How Admin Rights work</h2><p><b>Ranks.</b> <b>vAdmin</b> sees traffic and server load, can see Pages and Content, and sends every change as a request instead of publishing. <b>S Admin</b> also handles Orders, Feedback, Apps, the App and can look at users, but cannot block, delete or promote anyone. <b>A Admin</b> can do everything except owner things: block and delete users, send notifications, promote a vAdmin to S Admin and remove a vAdmin. Only you can remove or demote S and A Admins.</p><p>Every admin gets only the sections you tick. A section that is not ticked is hidden from that admin <b>and</b> refused by the server, so it cannot be opened in another way. You can change the ticks at any time; they apply the next time that admin opens a page.</p>'+
+  var how='<div class="ad-card" style="margin-top:14px"><h2>How Admin Rights work</h2><p><b>Ranks.</b> (Built-in starting rights. The table above changes them.) <b>vAdmin</b> sees traffic and server load, can see Pages and Content, and sends every change as a request instead of publishing. <b>S Admin</b> also handles Orders, Feedback, Apps, the App and can look at users, but cannot block, delete or promote anyone. <b>A Admin</b> can do everything except owner things: block and delete users, send notifications, promote a vAdmin to S Admin and remove a vAdmin. Only you can remove or demote S and A Admins.</p><p>Every admin gets only the sections you tick. A section that is not ticked is hidden from that admin <b>and</b> refused by the server, so it cannot be opened in another way. You can change the ticks at any time; they apply the next time that admin opens a page.</p>'+
     '<ul class="ow-ul"><li><b>Tick</b> = the admin may open that section and do everything written next to it.</li><li><b>No tick</b> = the section does not show for them at all.</li><li>Admins <b>never</b> get Owner and admins, Security, handover, admin codes, or the power to make or remove other admins.</li><li>Their code is scrambled in your database. It is shown once, right after you make it.</li></ul></div>';
   var cards=ads.length?ads.map(function(x){
     var open=ACC.open===x.id,n=(x.perms||[]).length,alert=x.alert==='recover'?'Asked for help with the code':x.alert==='not_me'?'Pressed &ldquo;not me&rdquo;, locked':'';
@@ -1189,11 +1198,11 @@ function tabAdmins(){
         mk=function(ok){return ok?' <em class="ow-yes">matches</em>':' <em class="ow-no">differs</em>'},
         rinfo=(x.alert==='recover'&&ri)?'<div class="ow-ri"><b>What they told us</b>'+rowsHtml([['Username',esc(ri.username?'@'+ri.username:'Not given')+(ri.username?mk(String(x.username||'').toLowerCase()===String(ri.username).toLowerCase()):'')],['Last login',esc(ri.last_login||'Not given')+(x.last_login?' <em class="ow-hint">real: '+esc(dtFmt(x.last_login))+'</em>':'')],['Rights',esc((ri.rights||[]).map(rightName).join(', ')||'None picked')+mk(same(ri.rights,x.perms))]])+'</div>':'';
     var al=x.alert?'<div class="ow-alert '+(x.alert==='not_me'?'bad':'')+'"><b>'+(x.alert==='recover'?'Recovery requested':'Account locked')+'</b><span>'+(x.alert==='recover'?'This admin forgot the code and is waiting. They were only told it is being processed.':'Someone pressed &ldquo;No, it is not me&rdquo; after typing this admin\'s code, so the account was locked and the code changed.')+' &middot; '+esc(dtFmt(x.alert_at))+'</span>'+rinfo+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">Make new code</button>'+(x.alert==='recover'?'<button class="btn btn-ghost btn-sm" type="button" data-act="acc-dismiss" data-id="'+esc(x.id)+'">Dismiss</button>':'')+'</div></div>':'';
-    var cap=RCAP[x.rank||'vadmin']||[];
-    var perms=RIGHTS.map(function(p){var ok=cap.indexOf(p[0])>-1;return '<label class="acc-p'+(ok?'':' off')+'"><input type="checkbox" data-perm="'+p[0]+'"'+((x.perms||[]).indexOf(p[0])>-1&&ok?' checked':'')+(ok?'':' disabled')+'><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></label>'}).join('');
+    var df=rankDef(x.rank||'vadmin');
+    var perms=RIGHTS.map(function(p){var on=(x.perms||[]).indexOf(p[0])>-1,ex=on&&df.indexOf(p[0])<0;return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+(on?' checked':'')+'><span><b>'+p[1]+(ex?' <em class="acc-x">extra</em>':'')+'</b><small>'+p[2]+'</small></span></label>'}).join('');
     return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+vbOf(x.rank)+rankChip(x.rank)+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta">'+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
       (open?'<div class="acc-body">'+al+rowsHtml([['Email',esc(x.email)],['Username',x.username?'@'+esc(x.username):'Not set'],['Last login',x.last_login?esc(dtFmt(x.last_login)):'Never'],['Rights',n?esc((x.perms||[]).map(rightName).join(', ')):'None yet']])+
-      '<h3 class="acc-h">Rank</h3><p class="ad-muted">The rank decides the most this admin can ever have. Changing it gives them everything their new rank allows; you can then untick things. They log in again to see it.</p><div class="ad-btns" style="justify-content:flex-start">'+[['vadmin','vAdmin'],['sadmin','S Admin'],['aadmin','A Admin']].map(function(r){return '<button class="btn btn-sm '+((x.rank||'vadmin')===r[0]?'btn-solid':'btn-ghost')+'" type="button" data-act="acc-rank" data-id="'+esc(x.id)+'" data-r="'+r[0]+'">'+r[1]+'</button>'}).join('')+'</div>'+
+      '<h3 class="acc-h">Rank</h3><p class="ad-muted">The rank sets the starting rights. Changing it gives them the default rights of that rank (set above); you can then tick or untick anything for this person. They log in again to see it.</p><div class="ad-btns" style="justify-content:flex-start">'+[['vadmin','vAdmin'],['sadmin','S Admin'],['aadmin','A Admin']].map(function(r){return '<button class="btn btn-sm '+((x.rank||'vadmin')===r[0]?'btn-solid':'btn-ghost')+'" type="button" data-act="acc-rank" data-id="'+esc(x.id)+'" data-r="'+r[0]+'">'+r[1]+'</button>'}).join('')+'</div>'+
       '<h3 class="acc-h">Admin Rights</h3><div class="acc-perms">'+perms+'</div>'+
       '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-save" data-id="'+esc(x.id)+'">Save rights</button></div>'+
       '<h3 class="acc-h">Login code</h3><p class="ad-muted">'+(x.has_code?'A code was made '+esc(uAgo(x.code_set_at))+'. It is scrambled, so it cannot be shown again.':'No code yet.')+'</p>'+codeBox(x.id)+
@@ -1203,7 +1212,7 @@ function tabAdmins(){
   var hoCard=ho?'<div class="ad-card"><h2>Ownership handover running</h2>'+(ho.state==='leaving'?'<p>The new owner already has full owner rights. You keep yours until <b>'+esc(hoEnd)+'</b>, then you become a normal admin. If this was not you, or you changed your mind, cancel it now and everything returns to you.</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-danger btn-sm" type="button" data-act="x-cancel">Cancel handover</button></div>':'<p>You are the owner now. The previous owner keeps owner rights until <b>'+esc(hoEnd)+'</b> and may cancel the handover before then.</p>')+'</div>':'';
   var xfer=ho?'':ads.length?'<div class="ad-card" style="margin-top:14px"><h2>Hand over ownership</h2><p>Choose an admin to become the new owner. They get owner rights at once. You keep yours for 3 more days, so you can cancel if something is wrong, then you become a normal admin.</p>'+
     '<div class="ad-row2"><select id="x-to" data-dd aria-label="New owner">'+ads.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name||x.email)+' ('+esc(x.email)+')</option>'}).join('')+'</select><button class="btn btn-danger btn-sm" type="button" data-act="x-owner">Hand over ownership</button></div></div>':'';
-  return h+owner+hoCard+how+cards+xfer;
+  return h+owner+hoCard+defCard()+how+cards+xfer;
 }
 
 /* ---------------- security tab (owner only): the first login screen ---------------- */
@@ -1220,6 +1229,7 @@ function tabSecurity(){
 /* ---------------- events ---------------- */
 function onClick(e){
   var t=e.target.closest('[data-tab],[data-col],[data-act]');if(!t)return;
+  if(t.classList.contains('st-back')){ideLeave(t.dataset.tab);return}
   if(t.dataset.tab){goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
@@ -1301,6 +1311,9 @@ function onClick(e){
   if(a==='acc-open'){ACC.open=ACC.open===t.dataset.id?null:t.dataset.id;renderApp();return}
   if(a==='acc-copy'){var cv=SHOWN[t.dataset.id];if(cv&&navigator.clipboard)navigator.clipboard.writeText(cv).then(function(){t.textContent='Copied'},function(){t.textContent='Select and copy it'});return}
   if(a==='acc-dismiss'){uApi('admin_alert_clear',{uid:t.dataset.id}).then(function(){ACC.state='idle';flash('Dismissed.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
+  if(a==='rd-save'){
+    var nd={};['vadmin','sadmin','aadmin'].forEach(function(r){nd[r]=[].map.call(document.querySelectorAll('input[data-rd="'+r+'"]:checked'),function(i){return i.dataset.p})});
+    Promise.all(Object.keys(nd).map(function(r){return uApi('admin_rank_defaults_set',{p_rank:r,p_perms:nd[r]})})).then(function(){RD=nd;flash('Default rights saved.');renderApp()},function(er){flash(er.status===404?'Run the newest supabase-admin-access.sql in Supabase first.':(er.message||'Failed.'),'err')});return}
   if(a==='acc-save'){var card=t.closest('.acc'),ps=[].map.call(card.querySelectorAll('input[data-perm]:checked'),function(i){return i.dataset.perm});
     uApi('admin_set_perms',{uid:t.dataset.id,p_perms:ps}).then(function(){ACC.state='idle';flash('Admin rights saved.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='acc-refresh'){ACC.state='idle';renderApp();return}
@@ -1734,6 +1747,17 @@ function ideEnter(go){
     },60);
   });
 }
+/* leaving the IDE: warns when there are unpublished changes, then a short closing screen */
+function ideLeave(tab){
+  function out(){
+    var o=document.createElement('div');o.className='ide-load closing';
+    o.innerHTML='<div class="ide-c"><div class="ide-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 14h26v8H22v8h14a14 14 0 0 1 0 28H12v-8h24a6 6 0 0 0 0-12H14z"/></svg></div><h2>SK<span>SkillsKnowledge IDE</span></h2><p>Closing the editor...</p><div class="vf-bar"><i id="ide-cb"></i></div></div>';
+    document.body.appendChild(o);requestAnimationFrame(function(){o.classList.add('on');var b=document.getElementById('ide-cb');if(b)b.style.width='100%'});
+    setTimeout(function(){goTab(tab);o.classList.remove('on');o.classList.add('off');setTimeout(function(){o.remove()},500)},850);
+  }
+  if(dirty())ask('Your changes are not published yet, so your website is not updated. They stay saved as a draft in this browser. Press Publish to put them live. Leave the editor now?','Leave anyway').then(function(ok){if(ok)out()});
+  else out();
+}
 function tipsSeen(k){try{return localStorage.getItem('sk_tips_'+k)==='1'}catch(e){return false}}
 var TIPS={
   ide:[['The list on the left','Every list of your website is here: skills, projects, journal and more. Pick one to work on it.'],['The editor in the middle','Add, change, hide or reorder items. Press Save to keep a change. Nothing goes live yet.'],['The live preview on the right','See your website with your changes, and the code behind it. Switch the page at the top of the preview.'],['Publish when you are happy','Your changes are saved as a draft in this browser. Publish makes the file that puts them live. A vAdmin sends them for approval instead.']],
@@ -1765,7 +1789,7 @@ function teamClick(e){
   if(a==='tm-up'){var u=t.dataset.id;ask('Make this vAdmin an S Admin?','Make S Admin').then(function(ok){if(ok)uApi('admin_rank_set',{uid:u,p_rank:'sadmin'}).then(function(){TM.state='idle';flash('Done. They see it the next time they log in.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
   if(a==='tm-kick'){var k=t.dataset.id;ask('Remove this vAdmin? They lose all access at once.','Remove',true).then(function(ok){if(ok)uApi('admin_kick',{uid:k}).then(function(){TM.state='idle';flash('Removed.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
   if(a==='u-del'){var d=t.dataset.id;ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)uApi('admin_delete_user',{uid:d}).then(function(){flash('Deleted.');loadUsers()},function(x){flash(fail(x),'err');renderApp()})});return}
-  if(a==='acc-rank'){var rid2=t.dataset.id,rr=t.dataset.r;ask('Change this admin to '+RANKN[rr]+'? Their rights become everything that rank allows, and they are logged out.','Change rank').then(function(ok){if(ok)uApi('admin_rank_set',{uid:rid2,p_rank:rr}).then(function(){ACC.state='idle';flash('Rank changed.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='acc-rank'){var rid2=t.dataset.id,rr=t.dataset.r;ask('Change this admin to '+RANKN[rr]+'? Their rights become the default rights of that rank, and they are logged out.','Change rank').then(function(ok){if(ok)uApi('admin_rank_set',{uid:rid2,p_rank:rr}).then(function(){ACC.state='idle';flash('Rank changed.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
   /* chat */
   if(a==='ch-refresh'){CH.state='idle';renderApp();return}
   if(a==='ch-open'){openChat(t.dataset.k,t.dataset.id);return}
