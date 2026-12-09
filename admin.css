@@ -695,3 +695,16 @@ li.lv-row{cursor:default;justify-content:space-between}
 .lv-sl{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}.lv-sl em{font-style:normal;color:var(--ink);font-weight:700}
 .lv-sl input{width:100%;accent-color:var(--acc)}
 .lv-code{width:100%;min-height:300px;font:500 .84rem/1.5 ui-monospace,Menlo,Consolas,monospace!important;tab-size:2;white-space:pre}
+
+/* phones and small tablets: the section list becomes a swipe strip above the page instead of a column beside it */
+@media (max-width:820px){
+  .ad-shell,.nav-off .ad-shell{grid-template-columns:minmax(0,1fr)}
+  .ad-shell>.ad-nav,.ad-shell>.ad-main,.nav-off .ad-shell>.ad-main{grid-area:auto}
+  .ad-nav{position:static;display:flex;gap:6px;max-height:none;overflow-x:auto;overflow-y:hidden;padding:8px;scrollbar-width:none}
+  .ad-nav::-webkit-scrollbar{display:none}
+  .ad-nav>*{flex:none}
+  .ad-nav>button{width:auto;white-space:nowrap}
+  .ad-nav button.ad-brand,.ad-nav .ad-me,.ad-nav hr,.ad-nav .ad-ll{display:none}
+  .nav-tg{display:none}
+  .nav-off .ad-nav{display:flex}
+}
