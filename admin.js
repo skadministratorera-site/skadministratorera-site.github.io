@@ -1581,9 +1581,9 @@ function tabLive(){
   var h='<header class="ad-head"><div><h1>Live control</h1><p class="ad-muted">Change the website without uploading any file. A change reaches visitors within about a minute, when they open or reload a page. Someone already on a page keeps what they loaded.</p></div></header>';
   if(LV.state==='idle'){lvLoad();return stateCard(h,'loading')}
   if(LV.state!=='ready')return stateCard(h,LV.state,LV.err,'Live control','lv-refresh');
-  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes'],['intro','Intro video']];
+  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes'],['intro','Intro video']].concat(ME&&ME.is_owner?[['shutdown','Shutdown']]:[]);
   var tabs='<div class="seg" role="tablist">'+subs.map(function(s){return '<button type="button" class="seg-b" data-act="lv-sub" data-v="'+s[0]+'"'+(LV.sub===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
-  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml,intro:lvIntro})[LV.sub]();
+  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml,intro:lvIntro,shutdown:lvShutdown})[LV.sub]();
 }
 function lvParts(){
   var by={};LV_PARTS.forEach(function(p){(by[p[0]]=by[p[0]]||[]).push(p)});
@@ -1638,39 +1638,75 @@ function lvIntro(){
     ck('signin','After signing in','Right after a member logs in')+
     ck('signup','After signing up','Right after a new account is made')+'</ul>'+
     '<h4 style="margin:1rem 0 .4rem">The video</h4>'+
-    (I.url?'<video class="lv-vid" src="'+esc(I.url)+'" controls preload="metadata" style="width:100%;max-width:520px;border-radius:14px;background:#000"></video><p class="ad-muted">Uploaded here'+(I.name?': <b>'+esc(I.name)+'</b>':'')+'.</p>':
-      '<p class="ad-muted">No video uploaded here. The website plays the file named <b>intro</b> in its folder (intro.mkv, intro.webm or intro.mp4), if there is one.</p>')+
+    (I.url?'<p class="ad-muted">Uploaded here'+(I.name?': <b>'+esc(I.name)+'</b>':'')+'. It is stored protected (scrambled), so a downloaded copy will not play and download programs do not see it.</p>':
+      '<p class="ad-muted">No video uploaded here. The website plays <b>intro.skv</b> (made with the scramble tool) from its folder, or a plain file named <b>intro</b> (intro.mkv, intro.webm or intro.mp4) if there is one. Plain files are not protected.</p>')+
     '<div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-solid btn-sm" style="cursor:pointer">'+(I.url?'Replace video':'Upload video')+'<input type="file" id="lv-intro-file" data-lv="introfile" accept="video/*,.mkv" hidden></label>'+(I.url?'<button class="btn btn-ghost btn-sm" type="button" data-act="lv-intro-del">Remove uploaded video</button>':'')+'</div>'+
     '<p class="ad-msg" id="lv-intro-up" role="status" hidden></p>'+
-    '<p class="ad-muted" style="margin-top:.6rem">Up to 50 MB. MP4 (H.264) plays on every phone and browser. MKV plays in Chrome and Edge only, so keep MP4 if you want everyone to see it. Reload a page on the website to test it (it can take about a minute to reach visitors).</p></div>';
+    '<p class="ad-muted" style="margin-top:.6rem">Up to 50 MB. The video is scrambled on your computer before it is uploaded. MP4 (H.264) plays on every phone and browser. MKV plays in Chrome and Edge only, so keep MP4 if you want everyone to see it. Reload a page on the website to test it (it can take about a minute to reach visitors).</p></div>';
 }
 function lvIntroMsg(t,bad){var n=document.getElementById('lv-intro-up');if(!n)return;n.textContent=t;n.className='ad-msg '+(bad?'err':'ok');n.hidden=!t}
+/* protect the video before it goes up: "SKV1" + the bytes XORed with a key. The website unscrambles it in memory, so a downloaded copy does not play. */
+function lvScramble(buf){return new Promise(function(ok){
+  var KEYB=[83,75,45,105,110,116,114,111,45,118,49,45,107,101,121,33],u=new Uint8Array(buf),o=new Uint8Array(u.length+4);o[0]=83;o[1]=75;o[2]=86;o[3]=49;
+  for(var i=0;i<u.length;i++)o[i+4]=u[i]^KEYB[i&15]^((i>>8)&255);ok(new Blob([o],{type:'application/octet-stream'}))})}
 function lvIntroUpload(file){
   var C=window.SK_CFG||{},S=window.skUser;if(!file)return;
   if(file.size>52428800){lvIntroMsg('That file is bigger than 50 MB. Make the video smaller and try again.',true);return}
-  var m=/\.([a-z0-9]{2,5})$/i.exec(file.name||''),ext=m?m[1].toLowerCase():'mp4',path='intro/intro-'+Date.now()+'.'+ext;
-  lvIntroMsg('Uploading… 0%');
-  S.token().then(function(t){if(!t)throw new Error('Please connect first.');
+  var path='intro/intro-'+Date.now()+'.skv';
+  lvIntroMsg('Protecting the video…');
+  file.arrayBuffer().then(function(buf){return Promise.all([S.token(),lvScramble(buf)])}).then(function(a){var t=a[0],body=a[1];if(!t)throw new Error('Please connect first.');
+    if(body.size>52428800)throw new Error('After protecting, the file is bigger than 50 MB. Make the video smaller and try again.');
     return new Promise(function(ok,no){
       var x=new XMLHttpRequest();x.open('POST',C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-media/'+path);
-      x.setRequestHeader('apikey',C.anon);x.setRequestHeader('Authorization','Bearer '+t);x.setRequestHeader('Content-Type',LV_MIME[ext]||file.type||'application/octet-stream');x.setRequestHeader('x-upsert','true');
+      x.setRequestHeader('apikey',C.anon);x.setRequestHeader('Authorization','Bearer '+t);x.setRequestHeader('Content-Type','application/octet-stream');x.setRequestHeader('x-upsert','true');
       x.upload.onprogress=function(e){if(e.lengthComputable)lvIntroMsg('Uploading… '+Math.round(e.loaded/e.total*100)+'%')};
       x.onerror=function(){no(new Error('The upload could not start. Check your internet and try again.'))};
       x.onload=function(){if(x.status<300)return ok();var msg='Upload failed.';try{msg=JSON.parse(x.responseText).message||msg}catch(e){}
         if(x.status===404||/bucket/i.test(msg))msg='Run supabase-admin-access.sql again in Supabase first (UPDATE 28 makes the video storage).';if(x.status===413)msg='The file is too big (50 MB is the limit).';no(new Error(msg))};
-      x.send(file)})
+      x.send(body)})
   }).then(function(){
-    var old=lvIntroSet().url,I=Object.assign(lvIntroSet(),{url:C.url.replace(/\/+$/,'')+'/storage/v1/object/public/sk-media/'+path+'?v='+Date.now(),name:file.name});
+    var old=lvIntroSet().url,I=Object.assign(lvIntroSet(),{url:C.url.replace(/\/+$/,'')+'/storage/v1/object/public/sk-media/'+path+'?v='+Date.now(),name:file.name,enc:'skv1'});
     return lvSave('intro',I,'Saved. The new video reaches visitors within about a minute.').then(function(){lvIntroDrop(old);renderApp()})
   }).catch(function(e){lvIntroMsg(e&&e.message||'Upload failed.',true)});
 }
 function lvIntroDrop(u){var m=String(u||'').match(/\/storage\/v1\/object\/public\/sk-media\/([^?#]+)/),C=window.SK_CFG||{},S=window.skUser;if(!m||!S)return Promise.resolve();
   return S.token().then(function(t){if(!t)return;return fetch(C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-media/'+m[1].split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:C.anon,Authorization:'Bearer '+t}})}).catch(function(){})}
+
+/* ---------- full shutdown: every page of the website shows only a maintenance page (owner only) ---------- */
+function lvSd(){return Object.assign({on:false,start:0,end:0,hours:'',title:'',reason:'',desc:'',contact:''},LV.d.shutdown||{})}
+function lvLocal(ms){var d=new Date(ms||Date.now()),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
+function lvShutdown(){
+  var D=lvSd(),now=Date.now(),live=D.on&&(!D.start||now>=D.start)&&(!D.end||now<D.end),sched=D.on&&D.start&&now<D.start,when=function(ms){return new Date(ms).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})};
+  var status=live?'<div class="ad-msg err" style="display:block;padding:.8rem 1rem;border-radius:14px;line-height:1.5"><b>The website is SHUT DOWN right now.</b> Visitors only see the maintenance page'+(D.end?' until '+esc(when(D.end))+', then it opens by itself.':'. It stays closed until you turn it back on.')+'</div>':
+    sched?'<div class="ad-msg ok" style="display:block;padding:.8rem 1rem;border-radius:14px;line-height:1.5"><b>Shutdown is scheduled</b> for '+esc(when(D.start))+(D.end?' until '+esc(when(D.end)):'')+'.</div>':
+    '<div class="ad-msg ok" style="display:block;padding:.8rem 1rem;border-radius:14px;line-height:1.5"><b>The website is ON.</b>'+(D.on&&D.end&&D.end<=now?' The last shutdown ended by itself.':'')+'</div>';
+  var f=function(id,label,input){return '<label class="f">'+label+input+'</label>'};
+  return '<div class="ad-card"><h3>Full shutdown</h3><p class="ad-muted">Close the whole website for maintenance. Visitors cannot use any page, only a calm maintenance page with the time, a countdown, your reason and your details. Your admin page keeps working. It reaches visitors within about a minute.</p>'+status+
+    '<div class="lv-form" style="margin-top:1rem">'+
+    f('sd-title','Title','<input id="sd-title" maxlength="80" placeholder="We are improving SkillsKnowledge" value="'+esc(D.title)+'" autocomplete="off">')+
+    f('sd-start','Starts at (leave as it is to start now)','<input id="sd-start" type="datetime-local" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit" value="'+esc(lvLocal(D.start&&D.start>now-864e5?D.start:now))+'">')+
+    f('sd-hours','Lasts for (hours). Leave empty to stay closed until you turn it back on','<input id="sd-hours" type="number" min="0.1" max="720" step="0.1" placeholder="for example 3" value="'+esc(D.end&&D.start?(Math.round((D.end-D.start)/36e5*10)/10):'')+'">')+
+    f('sd-reason','Reason (shown under "Why we are doing this")','<textarea id="sd-reason" rows="4" maxlength="2000" placeholder="Why the website is closed">'+esc(D.reason)+'</textarea>')+
+    f('sd-desc','Description (shown under "What is happening"). Leave an empty line for a new paragraph','<textarea id="sd-desc" rows="9" maxlength="6000" placeholder="Write the full story here: what you are doing, what visitors should know, what happens to orders and points…">'+esc(D.desc)+'</textarea>')+
+    f('sd-contact','Last line (optional)','<input id="sd-contact" maxlength="160" placeholder="Your account, points and orders are safe. Nothing is lost." value="'+esc(D.contact)+'" autocomplete="off">')+
+    '</div><div class="ad-btns" style="justify-content:flex-start;gap:.6rem;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" type="button" data-act="lv-sd-prev">Preview the page</button>'+
+    '<button class="btn btn-sm" type="button" data-act="lv-sd-on" style="background:#d93636;color:#fff;border:0">Shut down the website</button>'+
+    (D.on?'<button class="btn btn-solid btn-sm" type="button" data-act="lv-sd-off">Turn the website back on</button>':'')+'</div>'+
+    '<p class="ad-muted" style="margin-top:.7rem">If the start time is later than now, the website closes by itself at that time. The page you write here is stored on the website, so do not put passwords or private information in it.</p></div>';
+}
+function lvSdRead(){
+  var g=function(i){var e=document.getElementById(i);return e?e.value:''},st=g('sd-start')?new Date(g('sd-start')).getTime():Date.now(),h=parseFloat(g('sd-hours'));
+  if(!(st>0))st=Date.now();
+  return {on:true,start:st,end:(h>0?st+Math.round(h*36e5):0),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),contact:g('sd-contact').trim()};
+}
 function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&LV.sub&&(LV.sub==='css'||LV.sub==='js'))LV.draft[LV.sub+':'+(LV.sub==='css'?LV.cpage:LV.jpage)]=ta.value}
 function lvPrev(){var p=document.getElementById('lv-prev');if(p)p.style.background=lvGrad(LV.bl)+',#fff'}
 function liveClick(e){
   var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('lv-')!==0)return;var a=t.dataset.act;
   if(a==='lv-refresh'){LV.state='idle';renderApp();return}
+  if(a==='lv-sd-prev'){var sp=lvSdRead(),url=(SITE||'https://skillsknowledge.site/')+'index.html#maint-preview='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(sp)))));window.open(url,'_blank','noopener');return}
+  if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();ask('Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.'),'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
+  if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
   if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
