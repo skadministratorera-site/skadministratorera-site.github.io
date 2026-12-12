@@ -1581,9 +1581,9 @@ function tabLive(){
   var h='<header class="ad-head"><div><h1>Live control</h1><p class="ad-muted">Change the website without uploading any file. A change reaches visitors within about a minute, when they open or reload a page. Someone already on a page keeps what they loaded.</p></div></header>';
   if(LV.state==='idle'){lvLoad();return stateCard(h,'loading')}
   if(LV.state!=='ready')return stateCard(h,LV.state,LV.err,'Live control','lv-refresh');
-  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes']];
+  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes'],['intro','Intro video']];
   var tabs='<div class="seg" role="tablist">'+subs.map(function(s){return '<button type="button" class="seg-b" data-act="lv-sub" data-v="'+s[0]+'"'+(LV.sub===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
-  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml})[LV.sub]();
+  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml,intro:lvIntro})[LV.sub]();
 }
 function lvParts(){
   var by={};LV_PARTS.forEach(function(p){(by[p[0]]=by[p[0]]||[]).push(p)});
@@ -1626,11 +1626,52 @@ function lvHtml(){
     '<label class="f">HTML or text<textarea class="mono" id="lv-pv" rows="5" spellcheck="false"></textarea></label>'+
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="lv-p-add">Add and save live</button></div></div></div>';
 }
+
+/* ---------- intro video: when it plays, and the file (uploaded here, or the file named "intro" in the site folder) ---------- */
+var LV_MIME={mkv:'video/x-matroska',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/mp4',ogv:'video/ogg'};
+function lvIntroSet(){return Object.assign({on:true,reload:true,signin:true,signup:true,url:'',name:''},LV.d.intro||{})}
+function lvIntro(){
+  var I=lvIntroSet(),ck=function(k,t,sm){return '<li><label class="lv-row"><input type="checkbox" data-lv="intro" data-k="'+k+'"'+(I[k]?' checked':'')+'><span><b>'+t+'</b><small>'+sm+'</small></span></label></li>'};
+  return '<div class="ad-card"><h3>Intro video</h3><p class="ad-muted">A full screen video with no controls. The page fades to black, the video plays, then the page comes back. Visitors skip it with the X key (on a phone: tap the screen 3 times).</p>'+
+    '<ul class="lv-list">'+ck('on','Show the intro video','Switch everything below on or off at once')+
+    ck('reload','When the page is reloaded','Every time a visitor reloads a page')+
+    ck('signin','After signing in','Right after a member logs in')+
+    ck('signup','After signing up','Right after a new account is made')+'</ul>'+
+    '<h4 style="margin:1rem 0 .4rem">The video</h4>'+
+    (I.url?'<video class="lv-vid" src="'+esc(I.url)+'" controls preload="metadata" style="width:100%;max-width:520px;border-radius:14px;background:#000"></video><p class="ad-muted">Uploaded here'+(I.name?': <b>'+esc(I.name)+'</b>':'')+'.</p>':
+      '<p class="ad-muted">No video uploaded here. The website plays the file named <b>intro</b> in its folder (intro.mkv, intro.webm or intro.mp4), if there is one.</p>')+
+    '<div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-solid btn-sm" style="cursor:pointer">'+(I.url?'Replace video':'Upload video')+'<input type="file" id="lv-intro-file" data-lv="introfile" accept="video/*,.mkv" hidden></label>'+(I.url?'<button class="btn btn-ghost btn-sm" type="button" data-act="lv-intro-del">Remove uploaded video</button>':'')+'</div>'+
+    '<p class="ad-msg" id="lv-intro-up" role="status" hidden></p>'+
+    '<p class="ad-muted" style="margin-top:.6rem">Up to 50 MB. MP4 (H.264) plays on every phone and browser. MKV plays in Chrome and Edge only, so keep MP4 if you want everyone to see it. Reload a page on the website to test it (it can take about a minute to reach visitors).</p></div>';
+}
+function lvIntroMsg(t,bad){var n=document.getElementById('lv-intro-up');if(!n)return;n.textContent=t;n.className='ad-msg '+(bad?'err':'ok');n.hidden=!t}
+function lvIntroUpload(file){
+  var C=window.SK_CFG||{},S=window.skUser;if(!file)return;
+  if(file.size>52428800){lvIntroMsg('That file is bigger than 50 MB. Make the video smaller and try again.',true);return}
+  var m=/\.([a-z0-9]{2,5})$/i.exec(file.name||''),ext=m?m[1].toLowerCase():'mp4',path='intro/intro-'+Date.now()+'.'+ext;
+  lvIntroMsg('Uploading… 0%');
+  S.token().then(function(t){if(!t)throw new Error('Please connect first.');
+    return new Promise(function(ok,no){
+      var x=new XMLHttpRequest();x.open('POST',C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-media/'+path);
+      x.setRequestHeader('apikey',C.anon);x.setRequestHeader('Authorization','Bearer '+t);x.setRequestHeader('Content-Type',LV_MIME[ext]||file.type||'application/octet-stream');x.setRequestHeader('x-upsert','true');
+      x.upload.onprogress=function(e){if(e.lengthComputable)lvIntroMsg('Uploading… '+Math.round(e.loaded/e.total*100)+'%')};
+      x.onerror=function(){no(new Error('The upload could not start. Check your internet and try again.'))};
+      x.onload=function(){if(x.status<300)return ok();var msg='Upload failed.';try{msg=JSON.parse(x.responseText).message||msg}catch(e){}
+        if(x.status===404||/bucket/i.test(msg))msg='Run supabase-admin-access.sql again in Supabase first (UPDATE 28 makes the video storage).';if(x.status===413)msg='The file is too big (50 MB is the limit).';no(new Error(msg))};
+      x.send(file)})
+  }).then(function(){
+    var old=lvIntroSet().url,I=Object.assign(lvIntroSet(),{url:C.url.replace(/\/+$/,'')+'/storage/v1/object/public/sk-media/'+path+'?v='+Date.now(),name:file.name});
+    return lvSave('intro',I,'Saved. The new video reaches visitors within about a minute.').then(function(){lvIntroDrop(old);renderApp()})
+  }).catch(function(e){lvIntroMsg(e&&e.message||'Upload failed.',true)});
+}
+function lvIntroDrop(u){var m=String(u||'').match(/\/storage\/v1\/object\/public\/sk-media\/([^?#]+)/),C=window.SK_CFG||{},S=window.skUser;if(!m||!S)return Promise.resolve();
+  return S.token().then(function(t){if(!t)return;return fetch(C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-media/'+m[1].split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:C.anon,Authorization:'Bearer '+t}})}).catch(function(){})}
 function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&LV.sub&&(LV.sub==='css'||LV.sub==='js'))LV.draft[LV.sub+':'+(LV.sub==='css'?LV.cpage:LV.jpage)]=ta.value}
 function lvPrev(){var p=document.getElementById('lv-prev');if(p)p.style.background=lvGrad(LV.bl)+',#fff'}
 function liveClick(e){
   var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('lv-')!==0)return;var a=t.dataset.act;
   if(a==='lv-refresh'){LV.state='idle';renderApp();return}
+  if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
   if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
   if(a==='lv-hide-del'){var h2=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});lvSave('hide',h2).then(renderApp);return}
@@ -1647,6 +1688,8 @@ function liveClick(e){
 function liveChange(e){
   var t=e.target,k=t.dataset&&t.dataset.lv;if(!k)return;
   if(k==='part'){var h=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});if(!t.checked)h.push({page:t.dataset.page,sel:t.dataset.sel});lvSave('hide',h);return}
+  if(k==='intro'){var I=lvIntroSet();I[t.dataset.k]=t.checked;lvSave('intro',I);return}
+  if(k==='introfile'){var f=t.files&&t.files[0];t.value='';lvIntroUpload(f);return}
   if(k==='flag'){var f=Object.assign({},LV.d.flags||{});f[t.dataset.flag]=!t.checked;lvSave('flags',f);return}
   if(k==='cssaq'||k==='csspg'){lvRead();LV.cpage=t.value;renderApp();return}
   if(k==='jspg'){lvRead();LV.jpage=t.value;renderApp();return}
