@@ -105,6 +105,108 @@ function ask(text,okLabel,danger){
     document.addEventListener('keydown',key);document.body.appendChild(b);$('[data-r="1"]',b).focus();
   });
 }
+
+/* ---------------- block dialog: what to block, a title, and a message with bold / colours / links ---------------- */
+var BLOCK_TITLES=['Fraud','Abuse','Suspicious activity','Fake information','Spam','Payment dispute (chargeback)','Breaking the rules','Other'];
+var BK_COLORS=[['#dc2626','Red'],['#ea580c','Orange'],['#16a34a','Green'],['#2563eb','Blue'],['#7c3aed','Purple'],['#475569','Grey']];
+var BK_TAGS={B:'b',STRONG:'b',I:'i',EM:'i',U:'u',BR:'br',P:'p',DIV:'p',SPAN:'span',A:'a'};
+function rgbHex(c){var m=/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(c||'');if(!m)return /^#[0-9a-f]{3,8}$/i.test(c||'')?c:'';return '#'+[m[1],m[2],m[3]].map(function(v){return ('0'+Math.min(255,+v).toString(16)).slice(-2)}).join('')}
+function bkWalk(src,dst){
+  for(var n=src.firstChild;n;n=n.nextSibling){
+    if(n.nodeType===3){dst.appendChild(document.createTextNode(n.nodeValue.replace(/\u00a0/g,' ')));continue}
+    if(n.nodeType!==1)continue;
+    var t=BK_TAGS[n.tagName];
+    if(!t){if(!/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED)$/.test(n.tagName))bkWalk(n,dst);continue}
+    var e=document.createElement(t);
+    if(t==='a'){var h=(n.getAttribute('href')||'').trim();if(!/^(https:\/\/[^\s"'<>]+|mailto:[^\s"'<>]+)$/i.test(h)){bkWalk(n,dst);continue}e.setAttribute('href',h)}
+    if(t==='span'){var c=rgbHex(n.style&&n.style.color);if(c)e.style.color=c;else{bkWalk(n,dst);continue}}
+    if(t!=='br')bkWalk(n,e);
+    var oc=(t==='span'||t==='br')?'':rgbHex(n.style&&n.style.color);
+    if(oc){var w=document.createElement('span');w.style.color=oc;w.appendChild(e);dst.appendChild(w)}else dst.appendChild(e);
+  }
+}
+/* emails and https links typed as plain text become links (blue) */
+function bkAutolink(root){
+  var re=/(https:\/\/[^\s<]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g,list=[];
+  (function w(n){for(var c=n.firstChild;c;c=c.nextSibling){if(c.nodeType===3)list.push(c);else if(c.nodeType===1&&c.tagName!=='A')w(c)}})(root);
+  list.forEach(function(tn){
+    var v=tn.nodeValue;if(!re.test(v)){re.lastIndex=0;return}re.lastIndex=0;
+    var f=document.createDocumentFragment(),last=0,m;
+    while((m=re.exec(v))){
+      if(m.index>last)f.appendChild(document.createTextNode(v.slice(last,m.index)));
+      var a=document.createElement('a'),u=m[0].replace(/[.,;:!?)]+$/,'');a.href=u.indexOf('@')>0&&u.indexOf('https://')!==0?'mailto:'+u:u;a.textContent=u;f.appendChild(a);
+      last=m.index+u.length;re.lastIndex=last;
+    }
+    if(last<v.length)f.appendChild(document.createTextNode(v.slice(last)));
+    tn.parentNode.replaceChild(f,tn);
+  });
+}
+function bkClean(html){
+  var d=new DOMParser().parseFromString('<body>'+html+'</body>','text/html'),box=document.createElement('div');
+  bkWalk(d.body,box);bkAutolink(box);return box.innerHTML.trim();
+}
+function bkText(html){var d=document.createElement('div');d.innerHTML=bkClean(html);return (d.textContent||'').replace(/\s+/g,' ').trim()}
+function blockDialog(x){
+  return new Promise(function(res){
+    var n=nameOf(x),b=document.createElement('div');b.className='md-back';
+    var kinds=[['terminate','Terminate account','Cannot log in at all.'],['suspend','Suspend for some days','Cannot log in until the days pass.'],['points','Block Points only','Account works, Points are blocked.'],['orders','Block orders only','Account works, cannot place orders.']];
+    b.innerHTML='<div class="md-box bk-box" role="dialog" aria-modal="true" aria-label="Block '+esc(n)+'">'+
+      '<h3>Block '+esc(n)+'</h3>'+
+      '<div class="bk-kinds" role="radiogroup" aria-label="What to block">'+kinds.map(function(k,i){return '<label class="bk-kind"><input type="radio" name="bk-k" value="'+k[0]+'"'+(i===0?' checked':'')+'><span><b>'+k[1]+'</b><small>'+k[2]+'</small></span></label>'}).join('')+'</div>'+
+      '<label class="bk-days" hidden><span>For how many days?</span><input type="number" id="bk-days" min="1" max="3650" value="7"></label>'+
+      '<label class="bk-f"><span>Title</span><select id="bk-title"><option value="">No reason (simple block, the person sees the normal message)</option>'+BLOCK_TITLES.map(function(t){return '<option>'+esc(t)+'</option>'}).join('')+'<option value="__own">Write my own title…</option></select></label>'+
+      '<input class="bk-own" id="bk-own" type="text" maxlength="60" placeholder="Your own title" hidden>'+
+      '<div class="bk-f"><span>Message the person will see</span>'+
+      '<div class="bk-tools" role="toolbar" aria-label="Text style"><button type="button" data-c="bold" title="Bold"><b>B</b></button><button type="button" data-c="italic" title="Italic"><i>I</i></button><button type="button" data-c="underline" title="Underline"><u>U</u></button>'+
+      '<span class="bk-sep"></span>'+BK_COLORS.map(function(c){return '<button type="button" class="bk-col" data-col="'+c[0]+'" title="'+c[1]+'" style="--c:'+c[0]+'"></button>'}).join('')+'<button type="button" data-c="removeFormat" title="Remove style">Aa</button>'+
+      '<span class="bk-sep"></span><button type="button" data-link="1" title="Add a link or an email">Link</button></div>'+
+      '<div class="bk-link" hidden><input type="text" id="bk-url" placeholder="https://example.com or name@email.com"><button type="button" class="btn btn-solid btn-sm" data-addlink="1">Add</button></div>'+
+      '<div class="bk-ed" id="bk-ed" contenteditable="true" role="textbox" aria-multiline="true" data-ph="Write what happened and what the person can do. Emails and https links turn blue by themselves."></div></div>'+
+      '<p class="bk-err" id="bk-err" role="alert"></p>'+
+      '<div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-r="0">Cancel</button><button type="button" class="btn btn-solid btn-sm bk-go" data-r="1">Block</button></div></div>';
+    var ed=$('#bk-ed',b),saved=null,err=$('#bk-err',b);
+    function done(v){document.removeEventListener('keydown',key);b.remove();res(v)}
+    function key(e){if(e.key==='Escape')done(null)}
+    function kind(){return $('input[name=bk-k]:checked',b).value}
+    function sync(){
+      var k=kind();$('.bk-days',b).hidden=k!=='suspend';
+      $('.bk-go',b).textContent=({terminate:'Terminate account',suspend:'Suspend',points:'Block Points',orders:'Block orders'})[k];
+    }
+    b.addEventListener('change',function(e){
+      if(e.target.name==='bk-k')sync();
+      if(e.target.id==='bk-title'){var o=e.target.value==='__own';$('#bk-own',b).hidden=!o;if(o)$('#bk-own',b).focus()}
+    });
+    ed.addEventListener('paste',function(e){e.preventDefault();var t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t)});
+    function remember(){var s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))saved=s.getRangeAt(0).cloneRange()}
+    ed.addEventListener('keyup',remember);ed.addEventListener('mouseup',remember);ed.addEventListener('blur',remember);
+    function restore(){ed.focus();if(saved){var s=getSelection();s.removeAllRanges();s.addRange(saved)}}
+    b.addEventListener('mousedown',function(e){if(e.target.closest('.bk-tools button'))e.preventDefault()});
+    b.addEventListener('click',function(e){
+      var t=e.target;
+      var cmd=t.closest('[data-c]');if(cmd){restore();document.execCommand('styleWithCSS',false,false);document.execCommand(cmd.dataset.c,false,null);remember();return}
+      var col=t.closest('[data-col]');if(col){restore();document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,col.dataset.col);remember();return}
+      if(t.closest('[data-link]')){remember();var l=$('.bk-link',b);l.hidden=!l.hidden;if(!l.hidden)$('#bk-url',b).focus();return}
+      if(t.closest('[data-addlink]')){
+        var u=$('#bk-url',b).value.trim();if(!u)return;
+        if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u))u='mailto:'+u;else if(/^http:\/\//i.test(u))u=u.replace(/^http:/i,'https:');else if(!/^https:\/\//i.test(u))u='https://'+u;
+        restore();var sel=getSelection();
+        if(sel.isCollapsed){document.execCommand('insertHTML',false,'<a href="'+esc(u)+'">'+esc(u.replace(/^mailto:|^https:\/\//,''))+'</a>')}else document.execCommand('createLink',false,u);
+        $('#bk-url',b).value='';$('.bk-link',b).hidden=true;remember();return}
+      var r=t.dataset&&t.dataset.r;
+      if(r==='0'||t===b){done(null);return}
+      if(r==='1'){
+        var k=kind(),ti=$('#bk-title',b).value,title=ti==='__own'?$('#bk-own',b).value.trim():ti,body=bkClean(ed.innerHTML),days=0;
+        if(k==='suspend'){days=Math.round(+$('#bk-days',b).value);if(!(days>=1&&days<=3650)){err.textContent='Please type days from 1 to 3650.';return}}
+        if(ti==='__own'&&!title){err.textContent='Please write the title, or pick one from the list.';return}
+        var plain=bkText(body);
+        if(body.length>2800){err.textContent='The message is too long. Please shorten it.';return}
+        var html=(title?'<h4>'+esc(title)+'</h4>':'')+body;
+        done({kind:k,days:days,html:html,simple:!title&&!plain});
+      }
+    });
+    document.addEventListener('keydown',key);document.body.appendChild(b);sync();$('input[name=bk-k]',b).focus();
+  });
+}
 var popEl=null;
 function closePop(){if(popEl){popEl.remove();popEl=null}}
 function pop(anchor,items,pick){
@@ -456,9 +558,10 @@ function uAgo(d){
 }
 function isOnline(x){return !!(x.last_seen&&Date.now()-new Date(x.last_seen).getTime()<150000)}
 function uStatus(x){
-  if(x.blocked)return '<em class="chip danger">Blocked</em>';
-  if(isOnline(x))return '<em class="chip ok">Online</em>';
-  return '<em class="chip">Offline</em><small class="u-ago">'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</small>';
+  var part=(x.points_blocked?'<em class="chip danger">Points blocked</em>':'')+(x.orders_blocked?'<em class="chip danger">Orders blocked</em>':'');
+  if(x.blocked)return '<em class="chip danger">'+(x.blocked_until?'Suspended':'Blocked')+'</em>'+part+(x.blocked_until?'<small class="u-ago">until '+esc(uWhen(x.blocked_until))+'</small>':'');
+  if(isOnline(x))return '<em class="chip ok">Online</em>'+part;
+  return '<em class="chip">Offline</em>'+part+'<small class="u-ago">'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</small>';
 }
 function nameOf(x){return x.display_name||(x.email||'').split('@')[0]||'User'}
 function badges(x){return (x.is_owner?' '+VB+'<em class="chip dark">Owner</em>':x.is_admin?' '+VB+'<em class="chip dark">Admin</em>':'')}
@@ -473,8 +576,8 @@ function uRows(){
     return '<tr><td><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></td><td>'+esc(x.email)+'</td><td>'+esc(uWhen(x.created_at))+'</td>'+
       '<td class="u-st">'+uStatus(x)+'</td>'+
       '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+(can('umanage')?'':' disabled')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
-      '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+'</td></tr>'+
-      (open?'<tr class="u-det"><td colspan="6"><dl><dt>Phone</dt><dd>'+esc(x.phone||'Not given')+'</dd><dt>Location</dt><dd>'+esc(x.location||'Not given')+'</dd><dt>Website</dt><dd>'+esc(x.website||'Not given')+'</dd><dt>Bio</dt><dd>'+esc(x.bio||'Not given')+'</dd><dt>Signed in with</dt><dd>'+esc(x.provider||'')+'</dd><dt>Last seen</dt><dd>'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</dd><dt>Last sign-in</dt><dd>'+esc(uWhen(x.last_sign_in_at))+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd></dl>'+
+      '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
+      (open?'<tr class="u-det"><td colspan="6"><dl><dt>Phone</dt><dd>'+esc(x.phone||'Not given')+'</dd><dt>Location</dt><dd>'+esc(x.location||'Not given')+'</dd><dt>Website</dt><dd>'+esc(x.website||'Not given')+'</dd><dt>Bio</dt><dd>'+esc(x.bio||'Not given')+'</dd><dt>Signed in with</dt><dd>'+esc(x.provider||'')+'</dd><dt>Last seen</dt><dd>'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</dd><dt>Last sign-in</dt><dd>'+esc(uWhen(x.last_sign_in_at))+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd>'+(x.blocked&&x.block_reason?'<dt>Block message</dt><dd>'+esc(bkText(x.block_reason))+'</dd>':'')+(x.blocked&&x.block_code?'<dt>Block code</dt><dd>'+esc(x.block_code)+'</dd>':'')+'</dl>'+
         (can('umanage')&&!x.is_admin&&!x.is_owner?'<button class="ad-link u-danger" type="button" data-act="u-del" data-id="'+esc(x.id)+'">Delete user</button>':'')+(ME.is_owner&&!x.is_owner?'<button class="ad-link" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="'+(x.is_admin?'0':'1')+'">'+(x.is_admin?'Remove admin rights':'Make admin')+'</button>':'')+'</td></tr>':'');
   }).join('');
 }
@@ -505,7 +608,7 @@ function tabUsers(){
 function uAct(p,ok){return p.then(function(){flash(ok);return loadUsersQuiet()},function(e){flash(e.message||'Something went wrong.','err');renderApp()})}
 
 /* ---------------- analysis + orders (need the extra part of supabase-admin.sql) ---------------- */
-var A={days:30,state:'idle',d:null,err:''},O={state:'idle',list:[],err:'',sort:'new',st:'all'},PT={state:'idle',d:null,err:'',view:'codes'},NT={state:'idle',list:[],err:''};
+var A={days:30,state:'idle',d:null,err:''},O={state:'idle',list:[],err:'',sort:'new',st:'all'},PT={state:'idle',d:null,err:'',view:'codes'},NT={state:'idle',list:[],err:'',auto:undefined,draft:false};
 function pct(c,p){if(!p)return c?'<span class="an-up">&#9650; new</span>':'<span class="an-flat">-</span>';var v=Math.round((c-p)/p*100);return '<span class="'+(v>=0?'an-up':'an-down')+'">'+(v>=0?'&#9650; ':'&#9660; ')+Math.abs(v)+'%</span>'}
 function dur(s){s=Math.round(s||0);var m=Math.floor(s/60);return m+'M '+('0'+(s%60)).slice(-2)+'S'}
 function loadAnalysis(){A.state='loading';renderApp();A.v=null;uApi('admin_visits',{p_days:A.days}).then(function(v){A.v=v;if(A.state==='ready')renderApp()},function(){A.v=false;if(A.state==='ready')renderApp()});uApi('admin_analytics',{p_days:A.days}).then(function(r){A.d=r;A.state='ready';renderApp()},function(e){A.state=(e.status===404?'nosql':'error');A.err=e.message||'';renderApp()})}
@@ -632,15 +735,34 @@ function tabPoints(){
   return h+'<div class="ad-kpis">'+k+'</div><div class="ad-card">'+tabs+body+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="pt-refresh">Refresh</button></div></div>';
 }
 /* ---------------- notifications (the bell on the website): post website updates ---------------- */
-function loadNotify(){NT.state='loading';renderApp();uApi('admin_notify_list').then(function(r){NT.list=r||[];NT.state='ready';renderApp()},function(e){NT.state=(e.status===404?'nosql':'error');NT.err=e.message||'';renderApp()})}
+var NA_INFO={welcome:['Welcome message','Sent once, when a person first opens the website after joining.'],verify_email:['Verify-email reminder','Sent when someone joins and their email is not verified yet.'],reply:['Reply notice','Sent when you answer someone\'s comment or complaint. {kind} becomes comment or complaint.'],after_join:['Message after joining','Sent to people who join after you save it, this many hours after they join.']};
+function autoCard(r){
+  var id=r.id==null?'new':r.id,i=NA_INFO[r.ev]||NA_INFO.after_join;
+  return '<div class="na-card" data-na="'+id+'"><div class="na-top"><div><b>'+esc(i[0])+'</b><span>'+esc(i[1])+'</span></div>'+
+    '<div class="na-sw"><label class="na-chk"><input type="checkbox" id="na-on-'+id+'"'+(r.enabled?' checked':'')+'> Send</label>'+
+    '<label class="na-chk imp"><input type="checkbox" id="na-im-'+id+'"'+(r.important?' checked':'')+'> Important</label></div></div>'+
+    '<div class="na-grid"><label class="f">Title<input id="na-t-'+id+'" maxlength="80" value="'+esc(r.title||'')+'" placeholder="Title"></label>'+
+    '<label class="f">Link (optional)<input id="na-l-'+id+'" maxlength="200" value="'+esc(r.link||'')+'" placeholder="account.html, points, or https://..."></label>'+
+    (r.ev==='after_join'?'<label class="f">Hours after joining<input id="na-d-'+id+'" type="number" min="0" max="8760" value="'+(r.delay_hours||0)+'"></label>':'')+
+    '<label class="f na-wide">Message<textarea id="na-b-'+id+'" maxlength="400" rows="2" placeholder="Short message. {name} becomes the person\'s name.">'+esc(r.body||'')+'</textarea></label></div>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="na-save" data-id="'+id+'" data-ev="'+esc(r.ev||'after_join')+'">Save</button>'+(r.ev==='after_join'?'<button class="btn btn-ghost btn-sm" type="button" data-act="na-del" data-id="'+id+'">Delete</button>':'')+'</div></div>';
+}
+function autoBlock(){
+  if(NT.auto===null)return '<div class="ad-card"><h3>Automatic messages</h3><p class="ad-msg warn">Not installed yet. Run the newest <b>supabase-admin-access.sql</b> (UPDATE 30) in DBeaver, then press Refresh.</p></div>';
+  if(!NT.auto)return '';
+  var rows=NT.auto.slice();if(NT.draft)rows.push({id:null,ev:'after_join',enabled:true,important:false,title:'',body:'',link:'',delay_hours:24});
+  return '<div class="ad-card"><h3>Automatic messages</h3><p class="ad-muted">You decide what is <b>Important</b> (red, cannot be muted) and what is normal. Untick <b>Send</b> to stop a message. Changes apply to new messages and to the importance of old ones.</p>'+
+    '<div class="na-list">'+rows.map(autoCard).join('')+'</div><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="na-add">+ Add a message for new members</button></div></div>';
+}
+function loadNotify(){NT.state='loading';renderApp();uApi('admin_notify_auto_list').then(function(r){NT.auto=r||[]},function(){NT.auto=null}).then(function(){return uApi('admin_notify_list')}).then(function(r){NT.list=r||[];NT.state='ready';renderApp()},function(e){NT.state=(e.status===404?'nosql':'error');NT.err=e.message||'';renderApp()})}
 function tabNotify(){
-  var h='<div class="ad-head"><h1>Notifications</h1><p class="ad-muted">Post a website update. Every logged-in user sees it in the bell icon next to their profile. The welcome notice is sent automatically.</p></div>';
+  var h='<div class="ad-head"><h1>Notifications</h1><p class="ad-muted">Post a website update, and control the automatic messages. Every logged-in user sees them in the bell icon next to their profile.</p></div>';
   if(NT.state==='idle'){loadNotify();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
   if(NT.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(NT.state==='error'&&NT.err==='noauth')return connectCard(h);
   if(NT.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(NT.state==='nosql'?'Notifications are not installed yet. Run supabase-notifications.sql in the Supabase SQL Editor.':'Could not load. '+esc(NT.err))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="nt-refresh">Try again</button></div></div>';
   var dt=function(v){try{return new Date(v).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
-  return h+'<div class="ad-card"><h3>New notification</h3><div class="nt-form"><label class="f">Type<select id="nt-k"><option value="update">Normal website update</option><option value="important">Important notice (unmuted)</option></select></label>'+
+  return h+autoBlock()+'<div class="ad-card"><h3>New notification</h3><div class="nt-form"><label class="f">Type<select id="nt-k"><option value="update">Normal website update</option><option value="important">Important notice (unmuted)</option></select></label>'+
     '<label class="f">Target user (optional)<input id="nt-u" maxlength="120" autocomplete="off" placeholder="Email or user ID — leave empty for everyone"></label>'+
     '<label class="f">Title<input id="nt-t" maxlength="80" autocomplete="off" placeholder="For example: Points are live"></label>'+
     '<label class="f">Message<textarea id="nt-b" maxlength="400" rows="3" placeholder="A short message (up to 400 characters)"></textarea></label>'+
@@ -689,8 +811,8 @@ function fbCard(f){
 }
 function appealCard(x){
   var n=x.display_name||(x.email||'').split('@')[0],open=x.status==='open';
-  return '<div class="u-appeal"><div><b>'+esc(n)+'</b> <span>'+(x.username?'@'+esc(x.username)+' · ':'')+esc(x.email)+' · '+esc(uAgo(x.created_at))+'</span>'+' <em class="chip'+(x.kind==='email'?'':' bad')+'">'+({points:'Points blocked',email:'Email not verified'}[x.kind]||'Account blocked')+'</em>'+(x.code?' <em class="chip">Code '+esc(x.code)+'</em>':'')+(open?'':' <em class="chip">Closed</em>')+'</div><p>'+esc(x.message)+'</p>'+
-    (open?'<div class="u-act"><button class="ad-link" type="button" data-act="u-appeal-ok" data-id="'+esc(x.id)+'" data-uid="'+esc(x.user_id)+'" data-kind="'+esc(x.kind||'account')+'" data-code="'+esc(x.code||'')+'">'+({points:'Unblock Points and close',email:'Verify email and close'}[x.kind]||'Unblock and close')+'</button><button class="ad-link u-danger" type="button" data-act="u-appeal-no" data-id="'+esc(x.id)+'">Reject</button></div>':'')+'</div>';
+  return '<div class="u-appeal"><div><b>'+esc(n)+'</b> <span>'+(x.username?'@'+esc(x.username)+' · ':'')+esc(x.email)+' · '+esc(uAgo(x.created_at))+'</span>'+' <em class="chip'+(x.kind==='email'?'':' bad')+'">'+({points:'Points blocked',orders:'Orders blocked',email:'Email not verified'}[x.kind]||'Account blocked')+'</em>'+(x.code?' <em class="chip">Code '+esc(x.code)+'</em>':'')+(open?'':' <em class="chip">Closed</em>')+'</div><p>'+esc(x.message)+'</p>'+
+    (open?'<div class="u-act"><button class="ad-link" type="button" data-act="u-appeal-ok" data-id="'+esc(x.id)+'" data-uid="'+esc(x.user_id)+'" data-kind="'+esc(x.kind||'account')+'" data-code="'+esc(x.code||'')+'">'+({points:'Unblock Points and close',orders:'Unblock orders and close',email:'Verify email and close'}[x.kind]||'Unblock and close')+'</button><button class="ad-link u-danger" type="button" data-act="u-appeal-no" data-id="'+esc(x.id)+'">Reject</button></div>':'')+'</div>';
 }
 function tabFeedback(){
   var h='<div class="ad-head"><div><h1>Feedback</h1><p class="ad-muted">Comments with a rating, complaints and appeals from the website.</p></div></div>';
@@ -1267,6 +1389,12 @@ function onClick(e){
   if(a==='nt-send'){var tt=(document.getElementById('nt-t')||{}).value||'',bb=(document.getElementById('nt-b')||{}).value||'',ll=(document.getElementById('nt-l')||{}).value||'',kk=(document.getElementById('nt-k')||{}).value||'update',uu=(document.getElementById('nt-u')||{}).value||'';
     if(!tt.trim()){flash('Write a title first.','err');return}
     uApi('admin_notify_create',{p_title:tt.trim(),p_body:bb.trim(),p_link:ll.trim(),p_kind:kk,p_target:uu.trim()}).then(function(){flash('Sent. Users see it in their bell.');loadNotify()},function(er){flash(/Bad link/.test(er.message||'')?'The link must be a page name like points, or start with https://':/No such user/.test(er.message||'')?'No user found with that email or ID.':(er.message||'Failed.'),'err')});return}
+  if(a==='na-add'){NT.draft=true;renderApp();return}
+  if(a==='na-del'){var did=+t.dataset.id;if(!did){NT.draft=false;renderApp();return}ask('Delete this automatic message? People who already got it keep it.','Delete',true).then(function(ok){if(ok)uApi('admin_notify_auto_delete',{p_id:did}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
+  if(a==='na-save'){var ni=t.dataset.id,g=function(p){return document.getElementById('na-'+p+'-'+ni)},ev=t.dataset.ev;
+    var args={p_id:ni==='new'?null:+ni,p_enabled:!!g('on').checked,p_important:!!g('im').checked,p_title:g('t').value.trim(),p_body:g('b').value.trim(),p_link:g('l').value.trim(),p_delay:ev==='after_join'&&g('d')?Math.round(+g('d').value||0):0};
+    if(!args.p_title){flash('Write a title first.','err');return}
+    uApi('admin_notify_auto_save',args).then(function(){NT.draft=false;flash('Saved.');loadNotify()},function(er){flash(/Bad link/.test(er.message||'')?'The link must be a page name like points, or start with https://':(er.message||'Failed.'),'err')});return}
   if(a==='nt-del'){var nid=+t.dataset.id;ask('Delete this update for everyone?','Delete',true).then(function(ok){if(ok)uApi('admin_notify_delete',{p_id:nid}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
   if(a==='pt-refresh'){loadPoints();return}
   if(a==='pt-block'||a==='pt-blockbox'){var who=a==='pt-block'?t.dataset.who:(document.getElementById('pt-who')||{}).value,blk=t.dataset.b==='1';
@@ -1293,11 +1421,22 @@ function onClick(e){
   if(a==='f-menu'){e.stopPropagation();fbMenu(t,+t.dataset.id);return}
   if(a==='o-set'){uApi('admin_set_order',{p_id:+t.dataset.id,p_status:t.dataset.s}).then(function(){flash('Order updated.');loadOrders()},function(er){flash(er.message||'Failed.','err');renderApp()});return}
   if(a==='u-open'){U.open=U.open===t.dataset.id?null:t.dataset.id;renderApp();return}
-  if(a==='u-block'){var f=t.dataset.flag==='1',id=t.dataset.id;(f?ask('Block this person? They will not be able to log in.','Block',true):Promise.resolve(true)).then(function(ok){if(ok)uAct(uApi('admin_set_blocked',{uid:id,flag:f}),f?'User blocked.':'User unblocked.')});return}
+  if(a==='u-block'){var f=t.dataset.flag==='1',id=t.dataset.id;
+    if(!f){uAct(uApi('admin_set_blocked',{uid:id,flag:false}),'User unblocked.');return}
+    var bu=U.list.filter(function(z){return z.id===id})[0]||{id:id};
+    blockDialog(bu).then(function(r){if(!r)return;
+      var p;
+      if(r.kind==='terminate')p=r.simple?uApi('admin_set_blocked',{uid:id,flag:true}):uApi('admin_block_user',{uid:id,p_kind:'terminate',p_html:r.html,p_days:0});
+      else if(r.kind==='suspend')p=uApi('admin_block_user',{uid:id,p_kind:'terminate',p_html:r.html,p_days:r.days});
+      else if(r.kind==='points')p=r.simple?uApi('admin_points_block',{p_who:id,p_block:true,p_reason:''}):uApi('admin_points_block_reason',{p_who:id,p_html:r.html});
+      else p=uApi('admin_block_user',{uid:id,p_kind:'orders',p_html:r.html,p_days:0});
+      uAct(p,({terminate:'Account terminated.',suspend:'Account suspended for '+r.days+' days.',points:'Points blocked.',orders:'Orders blocked.'})[r.kind])});return}
+  if(a==='u-unorders'){uAct(uApi('admin_unblock_orders',{uid:t.dataset.id}),'Orders unblocked.');return}
+  if(a==='u-unpoints'){uAct(uApi('admin_points_block',{p_who:t.dataset.id,p_block:false,p_reason:''}),'Points unblocked.');return}
   if(a==='u-appeal-ok'){var aid=+t.dataset.id,au=t.dataset.uid,ak=t.dataset.kind||'account',ac=t.dataset.code||'';
-    var qs={points:'Unblock this person\'s Points and close the appeal?',email:'Mark this email as verified and close the appeal?'}[ak]||'Unblock this person and close their appeal?';
+    var qs={points:'Unblock this person\'s Points and close the appeal?',orders:'Unblock this person\'s orders and close the appeal?',email:'Mark this email as verified and close the appeal?'}[ak]||'Unblock this person and close their appeal?';
     ask(qs,ak==='email'?'Verify':'Unblock').then(function(ok){if(!ok)return;
-      var act=ak==='email'?uApi('admin_confirm_email',{uid:au}):(ak==='points'||ac==='5PB60')?uApi('admin_points_block',{p_who:au,p_block:false,p_reason:''}):uApi('admin_set_blocked',{uid:au,flag:false});
+      var act=ak==='email'?uApi('admin_confirm_email',{uid:au}):ak==='orders'?uApi('admin_unblock_orders',{uid:au}):(ak==='points'||ac==='5PB60')?uApi('admin_points_block',{p_who:au,p_block:false,p_reason:''}):uApi('admin_set_blocked',{uid:au,flag:false});
       act.then(function(){return uApi('admin_close_appeal',{aid:aid})}).then(function(){flash(ak==='email'?'Email verified. Appeal closed.':'Unblocked. Appeal closed.');loadUsersQuiet().catch(function(){});loadFeedback(true)},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='u-appeal-no'){var rid=+t.dataset.id;ask('Reject this appeal? The person stays blocked.','Reject',true).then(function(ok){if(ok)uApi('admin_close_appeal',{aid:rid}).then(function(){flash('Appeal rejected.');loadFeedback(true)},function(er){flash(er.message||'Failed.','err');renderApp()})});return}
   if(a==='u-admin'){var g=t.dataset.flag==='1',gid=t.dataset.id;ask(g?'Make this person an admin? You then get a code to give them, and you choose what they may open.':'Remove this person\'s admin rights?',g?'Make admin':'Remove',!g).then(function(ok){if(!ok)return;
