@@ -1720,9 +1720,9 @@ function tabLive(){
   var h='<header class="ad-head"><div><h1>Live control</h1><p class="ad-muted">Change the website without uploading any file. A change reaches visitors within about a minute, when they open or reload a page. Someone already on a page keeps what they loaded.</p></div></header>';
   if(LV.state==='idle'){lvLoad();return stateCard(h,'loading')}
   if(LV.state!=='ready')return stateCard(h,LV.state,LV.err,'Live control','lv-refresh');
-  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes'],['intro','Intro video']].concat(ME&&ME.is_owner?[['shutdown','Shutdown']]:[]);
+  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes'],['intro','Intro video'],['ntf','Message panel design']].concat(ME&&ME.is_owner?[['shutdown','Shutdown']]:[]);
   var tabs='<div class="seg" role="tablist">'+subs.map(function(s){return '<button type="button" class="seg-b" data-act="lv-sub" data-v="'+s[0]+'"'+(LV.sub===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
-  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml,intro:lvIntro,shutdown:lvShutdown})[LV.sub]();
+  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml,intro:lvIntro,ntf:lvNtf,shutdown:lvShutdown})[LV.sub]();
 }
 function lvParts(){
   var by={};LV_PARTS.forEach(function(p){(by[p[0]]=by[p[0]]||[]).push(p)});
@@ -1769,6 +1769,18 @@ function lvHtml(){
 /* ---------- intro video: when it plays, and the file (uploaded here, or the file named "intro" in the site folder) ---------- */
 var LV_MIME={mkv:'video/x-matroska',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/mp4',ogv:'video/ogg'};
 function lvIntroSet(){return Object.assign({on:true,reload:true,signin:true,signup:true,url:'',name:''},LV.d.intro||{})}
+/* ---------- message panel design: 5 looks, the visitors get the one picked here ---------- */
+var NTF_DESIGNS=[['Classic','Flat rows with a round icon. The original look.'],['Cards','Each message is a thin bordered card.'],['Compact','No icons, thin lines. Fits the most messages.'],['Timeline','A vertical line with a dot for each message.'],['Bold bar','A coloured bar on the left, a tinted row when new.']];
+function lvNtfPick(){var n=+((LV.d.ntf_style||{}).n);return n>=1&&n<=5?n:1}
+function lvNtfPrev(n){
+  var rows=[['Welcome to SK','Thanks for joining us.','2h',1],['Your order was updated','Open it to see more.','1d',0],['Important notice','Please read this.','3d',0]];
+  return '<div class="nt-prev nt-v'+n+'">'+rows.map(function(r,i){return '<div class="nt-row'+(r[3]?' new':'')+(i===2?' imp':'')+'"><i class="nt-ic"></i><span><b>'+r[0]+'</b><em>'+r[1]+'</em><small>'+r[2]+' ago</small></span></div>'}).join('')+'</div>';
+}
+function lvNtf(){
+  var cur=lvNtfPick();
+  return '<div class="ad-card"><h3>Message panel design</h3><p class="ad-muted">Pick how the message (bell) panel looks for every visitor. It saves at once and reaches visitors within about a minute.</p><div class="nt-grid">'+
+    NTF_DESIGNS.map(function(d,i){var n=i+1;return '<label class="nt-opt'+(cur===n?' on':'')+'"><input type="radio" name="ntfd" data-lv="ntfd" data-n="'+n+'"'+(cur===n?' checked':'')+'>'+lvNtfPrev(n)+'<span><b>'+n+'. '+d[0]+'</b><small>'+d[1]+'</small></span></label>'}).join('')+'</div></div>';
+}
 function lvIntro(){
   var I=lvIntroSet(),ck=function(k,t,sm){return '<li><label class="lv-row"><input type="checkbox" data-lv="intro" data-k="'+k+'"'+(I[k]?' checked':'')+'><span><b>'+t+'</b><small>'+sm+'</small></span></label></li>'};
   return '<div class="ad-card"><h3>Intro video</h3><p class="ad-muted">A full screen video with no controls. The page fades to black, the video plays, then the page comes back. Visitors skip it with the X key (on a phone: tap the screen 3 times).</p>'+
@@ -1863,6 +1875,7 @@ function liveClick(e){
 function liveChange(e){
   var t=e.target,k=t.dataset&&t.dataset.lv;if(!k)return;
   if(k==='part'){var h=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});if(!t.checked)h.push({page:t.dataset.page,sel:t.dataset.sel});lvSave('hide',h);return}
+  if(k==='ntfd'){lvSave('ntf_style',{n:+t.dataset.n},'Saved. Visitors get the new design within about a minute.').then(renderApp);return}
   if(k==='intro'){var I=lvIntroSet();I[t.dataset.k]=t.checked;lvSave('intro',I);return}
   if(k==='introfile'){var f=t.files&&t.files[0];t.value='';lvIntroUpload(f);return}
   if(k==='flag'){var f=Object.assign({},LV.d.flags||{});f[t.dataset.flag]=!t.checked;lvSave('flags',f);return}

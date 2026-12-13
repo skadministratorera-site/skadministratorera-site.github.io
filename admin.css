@@ -750,3 +750,17 @@ li.lv-row{cursor:default;justify-content:space-between}
 .na-chk.imp{background:rgba(220,38,38,.1)}
 .na-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.na-wide{grid-column:1/-1}
 @media (max-width:620px){.na-grid{grid-template-columns:1fr}}
+
+/* message panel design picker */
+.nt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.9rem;margin-top:.8rem}
+.nt-opt{display:grid;gap:.6rem;padding:.7rem;border:2px solid var(--line);border-radius:14px;cursor:pointer;transition:border-color .15s}
+.nt-opt:hover{border-color:var(--acc)}.nt-opt.on{border-color:var(--acc)}.nt-opt input{position:absolute;opacity:0;pointer-events:none}
+.nt-opt span b{display:block}.nt-opt span small{display:block;color:var(--muted)}
+.nt-prev{background:#fff;color:#0f172a;border-radius:12px;padding:.4rem;display:grid;align-content:start;gap:.2rem;font-size:.7rem;border:1px solid rgba(15,23,42,.08)}
+.nt-row{display:flex;gap:.5rem;padding:.4rem;border-radius:9px;position:relative}.nt-row span{display:block;min-width:0}.nt-row b,.nt-row em,.nt-row small{display:block;font-style:normal}.nt-row b{font-size:.72rem}.nt-row em{opacity:.75}.nt-row small{opacity:.5}
+.nt-ic{flex:none;width:24px;height:24px;border-radius:50%;background:rgba(2,132,199,.15)}.nt-row.imp .nt-ic{background:rgba(220,38,38,.15)}
+.nt-row.new::after{content:"";position:absolute;right:.4rem;top:.5rem;width:6px;height:6px;border-radius:50%;background:#0284c7}
+.nt-v2{gap:.35rem}.nt-v2 .nt-row{border:1px solid rgba(15,23,42,.12);border-radius:11px}.nt-v2 .nt-ic{border-radius:7px}
+.nt-v3{gap:0}.nt-v3 .nt-row{border-radius:0;border-bottom:1px solid rgba(127,127,127,.2)}.nt-v3 .nt-ic{display:none}
+.nt-v4{position:relative;padding-left:.8rem}.nt-v4::before{content:"";position:absolute;left:1.35rem;top:.6rem;bottom:.6rem;width:2px;background:rgba(127,127,127,.3)}.nt-v4 .nt-ic{width:16px;height:16px;background:#fff;border:2px solid #0369a1;position:relative}.nt-v4 .nt-row.imp .nt-ic{border-color:#dc2626}.nt-v4 .nt-row.new::after{display:none}
+.nt-v5 .nt-row{border-left:3px solid rgba(127,127,127,.3);border-radius:7px}.nt-v5 .nt-row.new{border-left-color:#0369a1;background:rgba(3,105,161,.08)}.nt-v5 .nt-row.imp{border-left-color:#dc2626}.nt-v5 .nt-ic{border-radius:6px}.nt-v5 .nt-row.new::after{display:none}
