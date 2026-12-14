@@ -301,7 +301,7 @@ var PAGES=[['about','About page','about.html'],['video','Video page','video.html
 var SECTIONS=[['stats','Abilities numbers'],['services','Services (skills list)'],['about','About card'],['skills','Tools I reach for'],['wyg','Fast to load / tidy hand-over'],['work','Projects (Work)'],['process','How a project runs'],['journal','Users Common Questions'],['contact','Feedback']];
 
 /* ---------------- UI state ---------------- */
-var ui={tab:(function(){try{var t=sessionStorage.getItem('sk_adm_tab');return t&&t!=='content'?t:'overview'}catch(e){return 'overview'}})(),col:'home:svc-list',edit:null,msg:null,pv:null,dev:'desktop'};
+var ui={tab:(function(){try{var t=sessionStorage.getItem('sk_adm_tab');return t&&t!=='content'?(/^(pages|settings|publish)$/.test(t)?'live':t):'overview'}catch(e){return 'overview'}})(),col:'home:svc-list',edit:null,msg:null,pv:null,dev:'desktop'};
 function flash(text,kind){ui.msg={text:text,kind:kind||'ok'};}
 function msgHtml(){var m=ui.msg;ui.msg=null;return m?'<p class="ad-msg '+m.kind+'" role="status">'+esc(m.text)+'</p>':''}
 function rerender(){if(app.dataset.view==='app')renderApp()}
@@ -846,9 +846,9 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['content','Content'],['pages','Pages and sections'],['app','App'],['store','Apps'],['users','Users'],['settings','Settings'],['publish','Publish'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Live control'],['admins','Owner and admins'],['security','Security']];
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['admins','Owner and admins'],['security','Security']];
 NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.live='<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
-var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content']};
+var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content','pages']};
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
   if(ME&&ME.is_owner)return id!=='team';
@@ -914,7 +914,7 @@ function renderApp(){
   acts.insertAdjacentHTML('afterbegin',bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var nav='<aside class="ad-nav" aria-label="Admin sections"><button type="button" class="ad-brand" data-tab="profile" title="Profile settings" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span>Control</span></button>'+
     '<p class="ad-me">'+esc(meName())+vbOf(rankOf())+'<em>'+esc(RANKN[rankOf()])+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
-    TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='publish'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
+    TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='live'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
   var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
@@ -928,7 +928,7 @@ function renderApp(){
     window.scrollTo(0,same?y0:0);
   }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="nav-tg"><button type="button" data-act="v-nav" aria-label="Hide the side panel" title="Hide or show the side panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div><div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
   app.__tab=ui.tab;
-  enhance(app);
+  enhance(app);lnSync();
   var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
     var em=$('#g-e').value.trim(),us=$('#g-u').value.trim(),p=$('#g-p').value,p2=$('#g-p2').value,er=$('#g-err');
     function bad(t){er.textContent=t;er.hidden=false}er.hidden=true;
@@ -940,6 +940,22 @@ function renderApp(){
   });
 }
 
+function ovExtra(rows,pagesOn){
+  var can=function(t){return canTab(t)},go=function(sub,label,d,ic){return '<button type="button" class="ov-act" data-tab="live" data-sub="'+sub+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+ic+'</svg><span><b>'+label+'</b><small>'+d+'</small></span></button>'};
+  var A=[];
+  if(can('live')){A.push(go('show','Show or hide pages','Turn pages and sections on or off','<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'));
+    A.push(go('texts','Edit texts','Main wording and skills count','<path d="M5 6h14M12 6v13M8 19h8"/>'));
+    A.push(go('editor','Open the IDE','Edit lists with a live preview','<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'));
+    A.push(go('publish','Publish','Send your draft to the live site','<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'))}
+  var N=[],off=PAGES.filter(function(p){return (draft.settings.pages||{})[p[0]]===false});
+  if(dirty())N.push(['warn','You have unpublished changes.','publish','Publish now']);
+  if(off.length)N.push(['warn',off.length+' page'+(off.length>1?'s are':' is')+' switched off: '+off.map(function(p){return p[1]}).join(', ')+'.','show','Change']);
+  var hid=rows.filter(function(r){return r.off});if(hid.length)N.push(['warn',hid.reduce(function(s,r){return s+r.off},0)+' item(s) are hidden in '+hid.map(function(r){return r.c.label}).join(', ')+'.','editor','Open IDE']);
+  if(!N.length)N.push(['ok','Nothing needs your attention. The website is live and up to date.']);
+  return (A.length?'<div class="ad-card" style="margin-bottom:12px"><h2>Quick actions</h2><div class="ov-acts">'+A.join('')+'</div></div>':'')+
+    '<div class="ad-card" style="margin-bottom:12px"><h2>Needs attention</h2><ul class="ov-need">'+N.map(function(n){return '<li class="'+n[0]+'"><i></i><span>'+esc(n[1])+'</span>'+(n[2]&&can('live')?'<button type="button" class="ad-link" data-tab="live" data-sub="'+n[2]+'">'+n[3]+'</button>':'')+'</li>'}).join('')+'</ul></div>'+
+    '<div class="ad-card" style="margin-bottom:12px"><h2>Pages</h2><div class="ov-pages">'+PAGES.map(function(p){var on=(draft.settings.pages||{})[p[0]]!==false;return '<span class="chip '+(on?'ok':'warn')+'">'+esc(p[1])+' · '+(on?'on':'off')+'</span>'}).join('')+'</div></div>';
+}
 function tabOverview(){
   var C=SK.counts(),pagesOn=PAGES.filter(function(p){return (draft.settings.pages||{})[p[0]]!==false}),pOn=pagesOn.length,pAll=PAGES.length;
   var rows=COLS.map(function(c){var L=listOf(c.id),off=L.filter(function(x){return x._off}).length;return {c:c,n:L.length,off:off}});
@@ -947,7 +963,7 @@ function tabOverview(){
   var secOn=SECTIONS.filter(function(s){return (draft.settings.sections||{})[s[0]]!==false}).length;
   var ico=function(p){return '<span class="ad-ico"><svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg></span>'};
   var pct=Math.round(pOn/pAll*100);
-  var bars=rows.slice().sort(function(x,y){return y.n-x.n}).slice(0,8).map(function(r){return '<li><span>'+esc(r.c.label)+'</span><i><u style="width:'+Math.max(4,Math.round(r.n/max*100))+'%"></u></i><b>'+r.n+'</b></li>'}).join('');
+  var bars=rows.slice().sort(function(x,y){return y.n-x.n}).slice(0,8).map(function(r){return '<li><span>'+esc(r.c.label)+' <small>'+esc(r.c.page)+'</small></span><i><u style="width:'+Math.max(4,Math.round(r.n/max*100))+'%"></u></i><b>'+r.n+'</b></li>'}).join('');
   var trs=rows.map(function(r){return '<tr><td><b>'+esc(r.c.label)+'</b><span>'+esc(r.c.page)+'</span></td><td>'+r.n+'</td><td>'+(r.off?'<em class="chip warn">'+r.off+' hidden</em>':'<em class="chip ok">All visible</em>')+'</td><td><button type="button" class="ad-link" data-act="goto-col" data-col="'+esc(r.c.id)+'">Edit</button></td></tr>'}).join('');
   return '<header class="ad-head"><div><h1>Welcome back</h1><p>'+new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</p></div>'+
    '<span class="chip '+(dirty()?'warn':'ok')+' big">'+(dirty()?'Unpublished changes':'Everything is published')+'</span></header>'+
@@ -956,6 +972,7 @@ function tabOverview(){
    '<div class="ad-kpi">'+ico('<rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/>')+'<div><span>Content items</span><b>'+total+'</b><small>across '+rows.length+' lists</small></div></div>'+
    '<div class="ad-kpi">'+ico('<path d="M6 3h8l4 4v14H6z"/>')+'<div><span>Pages on</span><b>'+pOn+'/'+pAll+'</b><small>'+(pAll-pOn?(pAll-pOn)+' switched off':'all switched on')+'</small></div></div>'+
    '<div class="ad-kpi">'+ico('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>')+'<div><span>Hidden items</span><b>'+hidden+'</b><small>'+secOn+' of '+SECTIONS.length+' sections on</small></div></div></div>'+
+   ovExtra(rows,pagesOn)+
    '<div class="ad-cols"><div class="ad-card"><h2>Items per list</h2><ul class="ad-bars">'+bars+'</ul></div>'+
    '<div class="ad-card"><h2>Pages switched on</h2><div class="ad-donut"><div class="ring" style="--p:'+pct+'"><b>'+pct+'%</b></div><ul><li><i class="d1"></i>On <b>'+pOn+'</b></li><li><i class="d2"></i>Off <b>'+(pAll-pOn)+'</b></li></ul></div></div></div>'+
    '<div class="ad-card" style="margin-top:12px"><h2>Your lists</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>List</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody>'+trs+'</tbody></table></div></div>';
@@ -996,7 +1013,7 @@ function treeHtml(){
 function shellHtml(){
   return '<div class="st" id="studio"><header class="st-bar"><button type="button" class="st-back" data-tab="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Admin</button>'+
     '<b class="st-title">Content editor</b><span class="st-status" id="st-status"></span><span class="st-sp"></span>'+
-    '<button type="button" class="btn btn-solid btn-sm" data-tab="publish">Publish…</button></header>'+
+    '<button type="button" class="btn btn-solid btn-sm" data-tab="live" data-sub="publish">Publish…</button></header>'+
    '<div class="st-body" id="st-body"><section class="st-left" aria-label="Content"><nav class="st-tree" id="st-tree" aria-label="Lists"></nav><div class="st-edit" id="st-edit"></div></section>'+
    '<div class="st-vs" id="st-vs" role="separator" aria-orientation="vertical" aria-label="Resize panels"></div>'+
    '<section class="st-right"><div class="st-pv"><div class="st-pvbar"><select id="st-page" data-dd aria-label="Page to show">'+PVNAME.map(function(p){return '<option value="'+p[0]+'">'+p[1]+'</option>'}).join('')+'</select><span class="st-sp"></span>'+
@@ -1266,14 +1283,15 @@ function tabApp(){
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="submit" id="app-cfg-save">Save App Infrastructure</button></div>'+
   '</form>';
 }
+function stCols(){try{var n=+localStorage.getItem('sk_adm_stcols');return n>=1&&n<=3?n:2}catch(e){return 2}}
 function tabSettings(){
   var st=draft.settings,autoN=SK.list('home:svc-list').length,tx=st.texts||{},dt=D._texts||{};
   return '<form id="settings-form" class="ad-form" novalidate><div class="ad-card"><h2>Skills count</h2>'+
    '<p>Leave the number box <b>empty</b> and the site counts the items in the Home skills list for you (right now <b>'+autoN+'</b>), so adding a skill raises it everywhere. Type a number to use your own instead.</p>'+
    '<div class="ad-grid2"><label class="f">Number <small>empty = automatic</small><input type="number" min="0" max="99" name="skillsManual" placeholder="Automatic ('+autoN+')" value="'+esc(st.skillsManual!=null?st.skillsManual:'')+'"></label>'+
    '<label class="f">Sign after the number<input type="text" maxlength="3" name="skillsSuffix" value="'+esc(st.skillsSuffix!=null?st.skillsSuffix:'+')+'"></label></div></div>'+
-   '<div class="ad-card"><h2>Main texts</h2><p>Leave a box empty to keep the original wording.</p><div class="ad-form">'+
-   TEXTS.map(function(t){return '<label class="f">'+esc(t[1])+(t[2]==='area'?'<textarea name="t_'+t[0]+'" placeholder="'+esc(dt[t[0]]||'')+'">'+esc(tx[t[0]]||'')+'</textarea>':'<input type="text" name="t_'+t[0]+'" placeholder="'+esc(dt[t[0]]||'')+'" value="'+esc(tx[t[0]]||'')+'">')+'</label>'}).join('')+'</div></div>'+
+   '<div class="ad-card"><div class="st-colhead"><div><h2>Main texts</h2><p>Leave a box empty to keep the original wording.</p></div><div class="seg st-cols" role="group" aria-label="Columns">'+[1,2,3].map(function(n){return '<button type="button" data-act="lv-stcols" data-n="'+n+'"'+(stCols()===n?' aria-current="true"':'')+'>'+n+' col'+(n>1?'s':'')+'</button>'}).join('')+'</div></div><div class="st-grid c'+stCols()+'" id="st-grid">'+
+   TEXTS.map(function(t){return '<label class="f'+(t[2]==='area'?' wide':'')+'">'+esc(t[1])+(t[2]==='area'?'<textarea name="t_'+t[0]+'" placeholder="'+esc(dt[t[0]]||'')+'">'+esc(tx[t[0]]||'')+'</textarea>':'<input type="text" name="t_'+t[0]+'" placeholder="'+esc(dt[t[0]]||'')+'" value="'+esc(tx[t[0]]||'')+'">')+'</label>'}).join('')+'</div></div>'+
    '<p class="ad-msg err" id="st-err" role="alert" hidden></p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="submit">Save</button></div></form>';
 }
 function tabPublish(){
@@ -1352,7 +1370,7 @@ function tabSecurity(){
 function onClick(e){
   var t=e.target.closest('[data-tab],[data-col],[data-act]');if(!t)return;
   if(t.classList.contains('st-back')){ideLeave(t.dataset.tab);return}
-  if(t.dataset.tab){goTab(t.dataset.tab);return}
+  if(t.dataset.tab){if(t.dataset.sub)LV.sub=t.dataset.sub;goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
   if(a==='v-nav'){VW.nav=!VW.nav;saveView();applyView();var tg=document.querySelector('.nav-tg button');if(tg)tg.setAttribute('aria-label',VW.nav?'Hide the side panel':'Show the side panel');return}
@@ -1695,12 +1713,12 @@ function tabTeam(){
 }
 
 /* ---------- live control: changes that reach the website within about a minute, with no file upload ---------- */
-var LV={state:'idle',d:{},err:'',sub:'parts',cpage:'*',jpage:'*',draft:{},msg:''};
+var LV={state:'idle',d:{},err:'',sub:'show',csub:'css',cpage:'*',jpage:'*',draft:{},msg:''};
 var LV_PAGES=[['*','All pages'],['index','Home'],['about','About'],['portfolio','Portfolio'],['video','Video editing'],['graphics','Graphics design'],['code','Coding lab'],['ads','Ads and promotion'],['apps','Apps'],['checkout','Buy now (checkout)'],['points','Points'],['account','Account'],['login','Login']];
 var LV_PARTS=[
   ['*','Login button','#login-btn'],['*','Top menu links','.top nav'],['*','Footer','footer'],['*','Falling snow effect','#snow'],
-  ['index','Top part (hero)','.hero'],['index','Hero animation card','.hero .t-shape'],['index','Line under the animation card','.hero .t-pill'],['index','Three numbers (My Abilities of Work)','#stats'],
-  ['index','What I can build for you','#services'],['index','Tools I reach for','#skills'],['index','Fast to load, tidy to hand over','#wyg'],['index','Work','#work'],['index','How a project runs','#process'],['index','Journal','#journal'],['index','Contact','#contact'],['index','About','#about'],
+  ['index','Top part (hero)','.hero'],['index','Hero animation card','.hero .t-shape'],['index','Line under the animation card','.hero .t-pill'],
+  
   ['index','Write a comment button','#fbx-comment'],
   ['checkout','Place order button','#co-go'],['checkout','Order summary box','#co-sum'],['checkout','Payment methods','#co-methods']
 ];
@@ -1716,13 +1734,35 @@ function lvHidden(page,sel){return (LV.d.hide||[]).some(function(h){return h.sel
 function lvPageName(p){for(var i=0;i<LV_PAGES.length;i++)if(LV_PAGES[i][0]===p)return LV_PAGES[i][1];return p}
 function lvBlobs(){var b=LV.d.blobs;return (b&&b.list&&b.list.length)?b.list:LV_BLOBS.map(function(x){return Object.assign({},x)})}
 function lvGrad(list){return list.map(function(x){var n=parseInt((x.c||'#9b5cff').slice(1),16),s=+x.s||380;return 'radial-gradient('+s+'px '+Math.round(s*.86)+'px at '+x.x+'% '+x.y+'px,rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+((+x.b||0)/100)+'),transparent 70%)'}).join(',')}
+var LV_ICON={show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
+/* every website setting lives here, in groups, so nothing is edited in two places */
+function lvGroups(){
+  var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')]]],
+    ['Look and feel',[['colours','Background colours',has('content')],['code','Code (CSS, JS, HTML)',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
+    ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
+}
+var LV_NEEDS={show:1,colours:1,code:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
-  var h='<header class="ad-head"><div><h1>Live control</h1><p class="ad-muted">Change the website without uploading any file. A change reaches visitors within about a minute, when they open or reload a page. Someone already on a page keeps what they loaded.</p></div></header>';
-  if(LV.state==='idle'){lvLoad();return stateCard(h,'loading')}
-  if(LV.state!=='ready')return stateCard(h,LV.state,LV.err,'Live control','lv-refresh');
-  var subs=[['parts','Show or hide'],['colours','Background colours'],['css','CSS'],['js','JavaScript'],['html','HTML changes'],['intro','Intro video'],['ntf','Message panel design']].concat(ME&&ME.is_owner?[['shutdown','Shutdown']]:[]);
-  var tabs='<div class="seg" role="tablist">'+subs.map(function(s){return '<button type="button" class="seg-b" data-act="lv-sub" data-v="'+s[0]+'"'+(LV.sub===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
-  return h+tabs+'<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+({parts:lvParts,colours:lvColours,css:function(){return lvCode('css')},js:function(){return lvCode('js')},html:lvHtml,intro:lvIntro,ntf:lvNtf,shutdown:lvShutdown})[LV.sub]();
+  var h='<header class="ad-head"><div><h1>Website control</h1><p class="ad-muted">Every setting for the website is here. Some changes are live in about a minute. Others are saved as a draft until you publish.</p></div></header>';
+  var m={parts:'show',css:'code',js:'code',html:'code'};if(m[LV.sub]){if(LV.sub==='js')LV.csub='js';if(LV.sub==='html')LV.csub='html';LV.sub=m[LV.sub]}
+  var G=lvGroups(),ok=G.some(function(g){return g[1].some(function(x){return x[0]===LV.sub})});if(!ok)LV.sub=G.length?G[0][1][0][0]:'show';
+  var nav='<nav class="wc-nav" aria-label="Website control">'+G.map(function(g){return '<div class="wc-g"><span class="wc-t">'+g[0]+'</span><div class="wc-b">'+g[1].map(function(x,i){return '<button type="button" class="wc-i" data-act="lv-sub" data-v="'+x[0]+'"'+(LV.sub===x[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+LV_ICON[x[0]]+'</svg><span>'+x[1]+'</span>'+(x[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</div></div>'}).join('')+'</nav>';
+  var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
+  if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
+    if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,colours:lvColours,code:lvCodeIde,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
+  return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
+}
+function lvShow(){return tabPages()+lvParts()}
+function lvEditor(){
+  return '<div class="ad-card"><h2>Page editor (IDE)</h2><p class="ad-muted">The full editor for your website content: lists, texts, items and a live preview. When you leave it you come back here. Your changes stay a draft until you publish them in the Publish part of this area.</p>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="lv-ide">Open the IDE</button></div></div>';
+}
+function lvCodeIde(){
+  var F=[['css','styles.css'],['js','script.js'],['html','html-changes']],k=LV.csub||'css';if(!F.some(function(f){return f[0]===k}))k=LV.csub='css';
+  return '<div class="ide-win"><div class="ide-top"><i></i><i></i><i></i><span>Live code editor</span></div><div class="ide-tabs">'+F.map(function(f){return '<button type="button" data-act="lv-csub" data-v="'+f[0]+'"'+(k===f[0]?' aria-current="true"':'')+'>'+f[1]+'</button>'}).join('')+'</div>'+
+    '<div class="ide-pane">'+(k==='html'?lvHtml():lvCode(k))+'</div></div>';
 }
 function lvParts(){
   var by={};LV_PARTS.forEach(function(p){(by[p[0]]=by[p[0]]||[]).push(p)});
@@ -1752,7 +1792,7 @@ function lvCode(kind){
   var pg=kind==='css'?LV.cpage:LV.jpage,store=LV.d[kind]||{},val=(LV.draft[kind+':'+pg]!=null)?LV.draft[kind+':'+pg]:(pg==='*'?store.all:(store.pages||{})[pg])||'';
   return '<div class="ad-card"><h3>'+(kind==='css'?'Extra CSS':'Extra JavaScript')+'</h3><p class="ad-muted">'+(kind==='css'?'Styles written here are added to the page and win over the normal styles.':'This code runs on the page after it loads. Only paste code you trust.')+'</p>'+
     '<label class="f">Page<select id="lv-pg" data-lv="'+kind+'pg">'+LV_PAGES.map(function(p){return '<option value="'+p[0]+'"'+(p[0]===pg?' selected':'')+'>'+esc(p[1])+'</option>'}).join('')+'</select></label>'+
-    '<textarea class="mono lv-code" id="lv-ta" data-lv="'+kind+'ta" rows="16" spellcheck="false" autocomplete="off" placeholder="'+(kind==='css'?'.hero h1{color:#14193b}':'console.log(\'hello\')')+'">'+esc(val)+'</textarea>'+
+    '<div class="ide-ed"><pre class="ide-ln" id="lv-ln" aria-hidden="true">1</pre><textarea class="mono lv-code" id="lv-ta" data-lv="'+kind+'ta" rows="16" spellcheck="false" autocomplete="off" wrap="off" placeholder="'+(kind==='css'?'.hero h1{color:#14193b}':'console.log(\'hello\')')+'">'+esc(val)+'</textarea></div>'+
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="lv-code-save" data-k="'+kind+'">Save live</button><button class="btn btn-ghost btn-sm" type="button" data-act="lv-code-clear" data-k="'+kind+'">Clear this page</button></div></div>';
 }
 function lvHtml(){
@@ -1850,7 +1890,11 @@ function lvSdRead(){
   if(!(st>0))st=Date.now();
   return {on:true,start:st,end:(h>0?st+Math.round(h*36e5):0),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),contact:g('sd-contact').trim()};
 }
-function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&LV.sub&&(LV.sub==='css'||LV.sub==='js'))LV.draft[LV.sub+':'+(LV.sub==='css'?LV.cpage:LV.jpage)]=ta.value}
+/* line numbers beside the code box */
+function lnSync(){var ta=document.getElementById('lv-ta'),ln=document.getElementById('lv-ln');if(!ta||!ln)return;var n=ta.value.split('\n').length;if(ln.__n!==n){ln.__n=n;for(var s='',i=1;i<=n;i++)s+=i+'\n';ln.textContent=s}ln.scrollTop=ta.scrollTop}
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='lv-ta')lnSync()});
+document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='lv-ta')lnSync()},true);
+function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&LV.sub==='code'&&(LV.csub==='css'||LV.csub==='js'))LV.draft[LV.csub+':'+(LV.csub==='css'?LV.cpage:LV.jpage)]=ta.value}
 function lvPrev(){var p=document.getElementById('lv-prev');if(p)p.style.background=lvGrad(LV.bl)+',#fff'}
 function liveClick(e){
   var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('lv-')!==0)return;var a=t.dataset.act;
@@ -1859,6 +1903,9 @@ function liveClick(e){
   if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();ask('Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.'),'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
+  if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
+  if(a==='lv-ide'){goTab('content');return}
+  if(a==='lv-csub'){lvRead();LV.csub=t.dataset.v;renderApp();return}
   if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
   if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
   if(a==='lv-hide-del'){var h2=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});lvSave('hide',h2).then(renderApp);return}
@@ -1984,7 +2031,7 @@ function ideLeave(tab){
     var o=document.createElement('div');o.className='ide-load closing';
     o.innerHTML='<div class="ide-c"><div class="ide-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 14h26v8H22v8h14a14 14 0 0 1 0 28H12v-8h24a6 6 0 0 0 0-12H14z"/></svg></div><h2>SK<span>SkillsKnowledge IDE</span></h2><p>Closing the editor...</p><div class="vf-bar"><i id="ide-cb"></i></div></div>';
     document.body.appendChild(o);requestAnimationFrame(function(){o.classList.add('on');var b=document.getElementById('ide-cb');if(b)b.style.width='100%'});
-    setTimeout(function(){goTab(tab);o.classList.remove('on');o.classList.add('off');setTimeout(function(){o.remove()},500)},850);
+    setTimeout(function(){LV.sub=tab==='publish'?'publish':'editor';goTab('live');o.classList.remove('on');o.classList.add('off');setTimeout(function(){o.remove()},500)},850);
   }
   if(dirty())ask('Your changes are not published yet, so your website is not updated. They stay saved as a draft in this browser. Press Publish to put them live. Leave the editor now?','Leave anyway').then(function(ok){if(ok)out()});
   else out();
