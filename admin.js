@@ -264,7 +264,7 @@ function snap(o){return JSON.stringify({lists:(o&&o.lists)||{},settings:(o&&o.se
 function dirty(){var s=snap(draft);return s!==snap(window.SK_PUBLISHED)&&s!==store.get(LAST_KEY)}
 function publish(){
   download('site-data.js','/* PUBLISHED site data. Made in the admin panel on '+new Date().toISOString().slice(0,10)+'. Replace the old site-data.js with this file. */\nwindow.SK_PUBLISHED='+JSON.stringify(draft,null,1)+';\n').then(function(ok){
-    if(ok){store.put(LAST_KEY,snap(draft));flash('Saved site-data.js. Put it in your website folder in place of the old one and upload.')}
+    if(ok){logAct('publish',{},'Published website changes');store.put(LAST_KEY,snap(draft));flash('Saved site-data.js. Put it in your website folder in place of the old one and upload.')}
     else flash('Publish cancelled. Nothing was saved.','warn');
     renderApp();
   });
@@ -308,8 +308,22 @@ function rerender(){if(app.dataset.view==='app')renderApp()}
 
 
 /* ---------------- views ---------------- */
+var IMP={admin_block_user:'Blocked a user',admin_set_blocked:'Changed a user block',admin_unblock_orders:'Unblocked orders for a user',admin_points_block:'Blocked or unblocked Points',admin_points_block_reason:'Blocked Points with a message',admin_set_order:'Changed an order status',admin_delete_orders:'Deleted orders',admin_points_grant:'Gave points',admin_points_set:'Changed a Points rule',admin_points_bonus:'Gave extra codes',admin_set_perms:'Changed admin rights',admin_rank_set:'Changed an admin rank',admin_rank_defaults_set:'Changed default rights',admin_set_admin:'Made or removed an admin',admin_delete_user:'Deleted a user',admin_code_new:'Made a new admin code',admin_transfer_owner:'Started an ownership handover',admin_cancel_handover:'Cancelled the ownership handover',admin_live_set:'Changed Website control',admin_notify_create:'Sent a notification',admin_set_app_config:'Changed the app settings',admin_set_role:'Changed a user role',admin_kick:'Logged a user out',admin_store_delete:'Removed an app',admin_delete_feedback:'Deleted feedback'};
+/* a short, safe description of who or what a change was about (names, never codes or messages) */
+function whoName(id){id=String(id||'');var f=function(L){var r=(L||[]).filter(function(x){return String(x.id)===id})[0];return r&&(r.name||r.display_name||r.email||r.username)};
+  return f(typeof U!=='undefined'&&U.list)||f(typeof ACC!=='undefined'&&ACC.list)||(id?'ID '+id.slice(0,8):'')}
+function logAct(fn,body,label){
+  try{var b=body||{},bits=[],who=b.uid||b.p_uid||b.p_user||b.p_to;if(who)bits.push(whoName(who));
+    ['p_kind','p_rank','p_k','p_days','p_n','p_key','flag','p_ok','p_status'].forEach(function(k){if(b[k]!==undefined&&b[k]!==null&&typeof b[k]!=='object')bits.push(k.replace(/^p_/,'')+': '+String(b[k]).slice(0,30))});
+    if(b.p_perms&&b.p_perms.length!==undefined)bits.push(b.p_perms.length+' rights');
+    if(b.p_ids&&b.p_ids.length!==undefined)bits.push(b.p_ids.length+' item(s)');
+    if(b.p_id!==undefined&&typeof b.p_id!=='object')bits.push('#'+b.p_id);
+    var S=window.skUser;if(!S)return;S.token().then(function(t){if(t)S.api('/rest/v1/rpc/admin_log',{method:'POST',token:t,body:{p_action:label||IMP[fn]||fn,p_detail:bits.filter(Boolean).join(' · ')}}).catch(function(){})}).catch(function(){})}catch(e){}
+}
 function uApi(fn,body){var S=window.skUser;if(!S)return Promise.reject({status:0,message:'nosupabase'});
-  return S.token().then(function(t){if(!t)throw {status:401,message:'noauth'};return S.api('/rest/v1/rpc/'+fn,{method:'POST',token:t,body:body||{}})})}
+  return S.token().then(function(t){if(!t)throw {status:401,message:'noauth'};return S.api('/rest/v1/rpc/'+fn,{method:'POST',token:t,body:body||{}})}).then(function(r){if(IMP[fn])logAct(fn,body);return r})}
+/* tell the server this admin is here (it keeps "last online") */
+var PINGT=0;function pingAdmin(){if(PINGT||!ME||ME.review||ME.limited)return;var go=function(){if(document.hidden||!ME||ME.review)return;uApi('admin_ping').catch(function(){})};go();PINGT=setInterval(go,60000)}
 function gate(){document.body.dataset.v='gate'}
 /* a look-only session: one minute, then it ends by itself and the code is used up */
 function reviewInfo(){try{var x=JSON.parse(localStorage.getItem('sk_sess')||'null');return x&&x.rv&&x.rv>Date.now()?{until:x.rv,code:x.rc}:null}catch(e){return null}}
@@ -378,6 +392,7 @@ var RIGHTS=[
  ['app','App','Control the live mobile app: sections, banners and maintenance mode.'],
  ['store','Apps','Add, edit and remove apps on the apps page, upload APK files and logos.'],
  ['users','Users','See every user and who is online. Look only: nothing about a user can be changed with this right.'],
+ ['activity','Admin activity','See when other admins were last online and what important changes they made. Every admin always sees their own history, with or without this right.'],
  ['umanage','User management','Block or unblock accounts, confirm emails and phone numbers, change roles, close appeals and delete users. Cannot make or remove admins.']];
 var RCAP={vadmin:['analysis','pages','content'],sadmin:['analysis','orders','feedback','content','pages','app','store','users'],aadmin:['analysis','orders','points','notify','feedback','content','pages','app','store','users','umanage']};
 function rightName(k){var r=RIGHTS.filter(function(x){return x[0]===k})[0];return r?r[1]:k}
@@ -535,7 +550,7 @@ function googleStep(code,bad,busy,close){
 
 
 /* ---------------- logged-in app ---------------- */
-var NAVI={"store": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/>", "notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
+var NAVI={"activity": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","store": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/>", "notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
 
 /* ---------------- users (needs Supabase + supabase-admin.sql and supabase-owner.sql) ---------------- */
 var U={state:'idle',list:[],q:'',open:null,err:'',who:'all',st:'all',sort:'new'};
@@ -648,32 +663,170 @@ function chart(daily,ser){
 })();
 /* every visit to the website, signed up or not (counted by track.js; no personal data) */
 function visitsCard(){
-  var head='<div class="ad-card"><h2>Website visits</h2><p class="ad-muted">Everyone who opens your website counts, even without an account. A visit is one page opened. A visitor is one browser, counted once.</p>';
+  var head='<div class="ad-card"><h2>Day by day</h2><p class="ad-muted">Everyone who opens your website counts, even without an account. A visit is one page opened. A visitor is one browser, counted once.</p>';
   var v=A.v;
   if(v===null||v===undefined)return head+'<p class="ad-muted">Loading…</p></div>';
   if(v===false)return head+'<p class="ad-msg warn">The daily table is not installed yet. Run supabase-visits.sql once in the Supabase SQL Editor, then refresh.</p></div>';
-  var dl=v.days||[],yest=dl[1]?dl[1].views:0,hp=function(c,p){return p===undefined||p===null?'':pct(c,p)};
-  var cards=[['Visits today',v.today,dl[1]?pct(v.today,yest):''],['Visitors',v.visitors,hp(v.visitors,v.prev_visitors)],['Sessions',v.sessions,hp(v.sessions,v.prev_sessions)],['Total visits',v.views,hp(v.views,v.prev_views)]];
+  var dl=v.days||[];
   var rows=dl.map(function(x,i){if(!x.views&&!x.visitors&&!x.sessions)return '';var pv=dl[i+1],ch=function(c,k){return pv?' '+pct(c,pv[k]):''};var dt=new Date(x.day+'T00:00:00');return '<tr><td>'+esc(dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</td><td>'+x.views+ch(x.views,'views')+'</td><td>'+x.visitors+ch(x.visitors,'visitors')+'</td><td>'+x.sessions+ch(x.sessions,'sessions')+'</td></tr>'}).join('')||'<tr><td colspan="4" class="ad-muted">No visits yet.</td></tr>';
-  return head+'<div class="an-stats">'+cards.map(function(c,i){return '<div class="an-stat an-'+'abc'[i%3]+'"><span>'+c[0]+'</span><b>'+c[1]+'</b>'+c[2]+'</div>'}).join('')+'</div>'+
-    '<h3 class="an-sub">Day by day</h3><div class="ad-tablewrap an-scroll"><table class="ad-table"><thead><tr><th>Date</th><th>Visits</th><th>Visitors</th><th>Sessions</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<h3 class="an-sub">Visits and visitors over time</h3>'+chart(dl.slice().reverse(),[{k:'views',l:'Visits'},{k:'visitors',l:'Visitors'}])+'</div>';
+  return head+'<div class="ad-tablewrap an-scroll"><table class="ad-table"><thead><tr><th>Date</th><th>Visits</th><th>Visitors</th><th>Sessions</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
+/* ---------------- analysis dashboards: traffic, orders and points ---------------- */
+var AN={sec:'traffic',op:'month'};
+var CL={ok:'#1fb58f',warn:'#f0a020',bad:'#ef5b7b',mut:'#9aa3c7',acc:'var(--acc)',acc2:'var(--acc2)'};
+function num(n){return Number(n||0).toLocaleString('en-US')}
+function p2(n){return ('0'+n).slice(-2)}
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+/* small line with a soft area under it */
+function spark(vals,color){
+  vals=vals||[];var W=120,H=38,n=vals.length;if(n<2)return '<span class="sp sp-e"></span>';
+  var mx=Math.max.apply(null,vals.concat([1])),pt=vals.map(function(v,i){return (i*W/(n-1)).toFixed(1)+','+(H-4-v/mx*(H-10)).toFixed(1)}),d='M'+pt.join(' L');
+  return '<svg class="sp" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true" style="--c:'+(color||CL.acc)+'"><path d="'+d+' L'+W+','+H+' L0,'+H+' Z" class="sp-a"/><path d="'+d+'" class="sp-l"/></svg>';
+}
+/* thick donut with a legend (parts: [{l,v,c}]) */
+function dn(parts,mid,sub){
+  var t=parts.reduce(function(s,p){return s+p.v},0),acc=0,st=[];
+  if(!t)st=['var(--soft2) 0 100%'];else parts.forEach(function(p){var a=acc/t*100;acc+=p.v;st.push(p.c+' '+a.toFixed(2)+'% '+(acc/t*100).toFixed(2)+'%')});
+  return '<div class="dn-w"><span class="rg dn" style="--sz:156px;--th:26px;background:conic-gradient('+st.join(',')+')"><b>'+mid+(sub?'<small>'+sub+'</small>':'')+'</b></span>'+
+    '<ul class="dn-l">'+parts.map(function(p){return '<li><i style="background:'+p.c+'"></i><span>'+esc(p.l)+'</span><b>'+num(p.v)+'</b><em>'+(t?Math.round(p.v/t*100):0)+'%</em></li>'}).join('')+'</ul></div>';
+}
+/* stacked columns (rows: [{l,full,v:{key:n}}]) */
+function stack(rows,keys,cols,names){
+  if(!rows.length)return '<p class="ad-muted ad-empty">Nothing to show yet.</p>';
+  var W=640,H=240,P=36,n=rows.length,mx=Math.max.apply(null,[4].concat(rows.map(function(r){return keys.reduce(function(s,k){return s+(r.v[k]||0)},0)})));mx=Math.ceil(mx/4)*4;
+  var step=(W-P-8)/n,bw=Math.max(5,Math.min(34,step*.62)),g='',every=Math.ceil(n/9);
+  for(var k=0;k<=4;k++){var v=mx/4*k,y=H-28-v*(H-50)/mx;g+='<line x1="'+P+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" class="an-grid"/><text x="'+(P-6)+'" y="'+(y+4)+'" text-anchor="end">'+Math.round(v)+'</text>'}
+  rows.forEach(function(r,i){
+    var x=P+i*step+(step-bw)/2,y=H-28,tot=0,tip=r.full+': '+keys.map(function(k,j){return (names[j]||k)+' '+num(r.v[k]||0)}).join(', ');
+    keys.forEach(function(k,j){var h=(r.v[k]||0)/mx*(H-50);tot+=r.v[k]||0;if(h>0){y-=h;g+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+cols[j]+'" class="bar-r"/>'}});
+    g+='<rect x="'+(P+i*step).toFixed(1)+'" y="10" width="'+step.toFixed(1)+'" height="'+(H-38)+'" fill="transparent" class="bar-h"><title>'+esc(tip)+'</title></rect>';
+    if(i%every===0||i===n-1)g+='<text x="'+(P+i*step+step/2).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(r.l)+'</text>';
+  });
+  return '<svg class="an-chart bar-svg" viewBox="0 0 '+W+' '+H+'" role="img">'+g+'</svg><p class="an-leg">'+keys.map(function(k,j){return '<span><i style="background:'+cols[j]+'"></i>'+esc(names[j]||k)+'</span>'}).join('')+'</p>';
+}
+function anHead(title,sub,extra){return '<div class="an-h"><div><h2>'+title+'</h2>'+(sub?'<p class="ad-muted">'+sub+'</p>':'')+'</div>'+(extra||'')+'</div>'}
+function anStat(label,big,delta,sp,color){return '<div class="an-k"><span>'+label+'</span><b>'+big+'</b><div class="an-kb">'+(delta||'')+'</div>'+(sp||'')+'</div>'}
+function barList(items,fmt){ /* [{l,v,s}] */
+  var mx=Math.max.apply(null,items.map(function(x){return x.v}).concat([1]));
+  if(!items.length)return '<p class="ad-muted">Nothing yet.</p>';
+  return '<ul class="bl">'+items.map(function(x,i){return '<li><div class="bl-t"><b>'+esc(x.l)+'</b>'+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</div><span class="bl-n">'+(fmt?fmt(x.v):num(x.v))+'</span><i><u style="width:'+Math.max(3,Math.round(x.v/mx*100))+'%;background:'+(x.c||CL.acc)+'"></u></i></li>'}).join('')+'</ul>';
+}
+function needLoad(st,fn){if(st==='idle')fn();return st==='idle'||st==='loading'}
+
+/* ----- traffic ----- */
+function anTraffic(){
+  if(A.state==='idle'){loadAnalysis();return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(A.state==='loading')return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
+  if(A.state==='error'&&A.err==='noauth')return connectCard('');
+  if(A.state!=='ready')return '<div class="ad-card"><p class="ad-msg warn">'+(A.state==='nosql'?'Analytics is not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(A.err==='noauth'?'Log in on the website with your admin Google account first.':'Could not load analytics. '+esc(A.err)))+'</p></div>';
+  var d=A.d,daily=d.daily||[],v=A.v||null,vd=v&&v.days?v.days.slice().reverse():[];
+  var sess=daily.map(function(x){return x.sessions||0}),views=vd.map(function(x){return x.views||0}),vis=vd.map(function(x){return x.visitors||0});
+  var kp=[anStat('Sessions',num(d.sessions),pct(d.sessions,d.prev_sessions),spark(sess,CL.acc)),
+    anStat('Unique visitors',num(d.visitors),pct(d.visitors,d.prev_visitors),spark(vis.length?vis:daily.map(function(x){return x.visitors||0}),CL.ok)),
+    anStat('Average session',dur(d.avg_seconds),pct(d.avg_seconds,d.prev_avg_seconds),'')];
+  if(v)kp.push(anStat('Total visits',num(v.views),v.prev_views!=null?pct(v.views,v.prev_views):'',spark(views,CL.warn)));
+  var pg=(d.pages||[]),totv=pg.reduce(function(s,p){return s+(p.views||0)},0),cols=[CL.acc,CL.ok,CL.warn,CL.bad,CL.acc2];
+  var top5=pg.slice(0,5).map(function(p,i){return {l:p.page,v:p.views||0,c:cols[i]}}),rest=totv-top5.reduce(function(s,p){return s+p.v},0);
+  if(rest>0)top5.push({l:'Other pages',v:rest,c:CL.mut});
+  return '<div class="an-bar"><h2>Traffic</h2><select id="an-days" data-dd aria-label="Date range">'+[[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days']].map(function(o){return '<option value="'+o[0]+'"'+(A.days===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
+    '<div class="an-ks">'+kp.join('')+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Traffic over time</h3>'+chart(daily)+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">Where visits go</h3>'+(totv?dn(top5,num(totv),'views'):'<p class="ad-muted">No visits yet.</p>')+'</div></div>'+
+    '<div class="ad-card"><h3 class="an-sub">Top pages</h3>'+barList(pg.slice(0,8).map(function(p){return {l:p.page,v:p.views||0,s:p.avg_seconds?'Avg. time '+dur(p.avg_seconds):''}}))+'</div>'+
+    visitsCard();
+}
+
+/* ----- orders ----- */
+function ordBuckets(list,mode){
+  var now=new Date(),B=[],idx={},N=mode==='day'?30:mode==='month'?12:5;
+  function key(d){return mode==='day'?d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()):mode==='month'?d.getFullYear()+'-'+p2(d.getMonth()+1):''+d.getFullYear()}
+  for(var i=N-1;i>=0;i--){
+    var d=mode==='day'?new Date(now.getFullYear(),now.getMonth(),now.getDate()-i):mode==='month'?new Date(now.getFullYear(),now.getMonth()-i,1):new Date(now.getFullYear()-i,0,1);
+    var b={k:key(d),l:mode==='day'?p2(d.getDate()):mode==='month'?MON[d.getMonth()]:''+d.getFullYear(),
+      full:mode==='day'?d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):mode==='month'?MON[d.getMonth()]+' '+d.getFullYear():''+d.getFullYear(),v:{paid:0,pending:0,cancelled:0},rev:0,n:0};
+    idx[b.k]=b;B.push(b);
+  }
+  list.forEach(function(o){var b=idx[key(new Date(o.created_at))];if(!b)return;var s=o.status==='paid'||o.status==='cancelled'?o.status:'pending';b.n++;b.v[s]++;if(s==='paid')b.rev+=Number(o.amount)||0});
+  return B;
+}
+function ordersPanel(inTab){
+  var L=O.list,B=ordBuckets(L,AN.op),cur=B[B.length-1],prev=B[B.length-2],tw={day:'today',month:'this month',year:'this year'}[AN.op];
+  var all={paid:0,pending:0,cancelled:0},rev=0,items={};
+  L.forEach(function(o){var s=o.status==='paid'||o.status==='cancelled'?o.status:'pending';all[s]++;if(s==='paid'){rev+=Number(o.amount)||0;var k=o.item||'Other';items[k]=items[k]||{n:0,rev:0};items[k].n++;items[k].rev+=Number(o.amount)||0}});
+  var top=Object.keys(items).map(function(k){return {l:k,v:items[k].rev,s:items[k].n+' paid'}}).sort(function(a,b){return b.v-a.v}).slice(0,5);
+  var old=L.filter(function(o){return o.status!=='paid'&&o.status!=='cancelled'}).slice().sort(cmpDate('created_at','old')).slice(0,5);
+  var seg='<div class="seg an-seg" role="group" aria-label="Period">'+[['day','Day'],['month','Month'],['year','Year']].map(function(x){return '<button type="button" data-act="an-op" data-v="'+x[0]+'"'+(AN.op===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>';
+  var ks=[anStat('Received '+tw,num(cur.n),pct(cur.n,prev.n),spark(B.map(function(b){return b.n}),CL.acc)),
+    anStat('Completed',num(cur.v.paid),pct(cur.v.paid,prev.v.paid),spark(B.map(function(b){return b.v.paid}),CL.ok)),
+    anStat('Pending',num(cur.v.pending),'<span class="an-flat">'+num(all.pending)+' in total</span>',spark(B.map(function(b){return b.v.pending}),CL.warn)),
+    anStat('Cancelled',num(cur.v.cancelled),pct(cur.v.cancelled,prev.v.cancelled),spark(B.map(function(b){return b.v.cancelled}),CL.bad)),
+    anStat('Income '+tw,'PKR '+num(cur.rev),pct(cur.rev,prev.rev),spark(B.map(function(b){return b.rev}),CL.acc2))];
+  return '<div class="an-bar">'+(inTab?'<h2>Received orders</h2>':'<h2>Orders</h2>')+seg+'</div><div class="an-ks an-ks5">'+ks.join('')+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Orders received '+({day:'each day (last 30 days)',month:'each month (last 12 months)',year:'each year'}[AN.op])+'</h3>'+stack(B,['paid','pending','cancelled'],[CL.ok,CL.warn,CL.bad],['Completed','Pending','Cancelled'])+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">All orders by status</h3>'+dn([{l:'Completed',v:all.paid,c:CL.ok},{l:'Pending',v:all.pending,c:CL.warn},{l:'Cancelled',v:all.cancelled,c:CL.bad}],num(L.length),'orders')+'<p class="an-note">Income so far: <b>PKR '+num(rev)+'</b></p></div></div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Waiting the longest (pending)</h3>'+(old.length?'<ul class="pl">'+old.map(function(o){return '<li><span><b>#'+o.id+' '+esc(o.name||'')+'</b><small>'+esc(o.item||'')+' · '+esc(uAgo(o.created_at))+'</small></span><em>PKR '+num(o.amount)+'</em></li>'}).join('')+'</ul>':'<p class="ad-muted">No pending orders. Everything is handled.</p>')+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">Best selling (by income)</h3>'+barList(top,function(v){return 'PKR '+num(v)})+'</div></div>';
+}
+function anOrders(){
+  if(O.state==='idle'||O.state==='loading'){if(O.state==='idle')loadOrders();return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(O.state!=='ready')return '<div class="ad-card"><p class="ad-msg warn">Orders could not be loaded. '+esc(O.err||'')+'</p></div>';
+  return ordersPanel();
+}
+
+/* ----- points ----- */
+function anPoints(){
+  if(PT.state==='idle'||PT.state==='loading'){if(PT.state==='idle')loadPoints();return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(PT.state!=='ready')return '<div class="ad-card"><p class="ad-msg warn">Points could not be loaded. '+esc(PT.err||'')+'</p></div>';
+  var d=PT.d,hid=PT.hid||[],codes=(d.codes||[]).filter(function(c){return hid.indexOf(c.id)<0}),refs=d.referrals||[],bal=d.balances||[];
+  var appr=refs.filter(function(r){return r.status==='approved'}).length,pend=refs.length-appr,wallet=bal.reduce(function(a,b){return a+(b.balance||0)},0),act=codes.filter(function(c){return c.active}).length;
+  var now=new Date(),days=[],ix={};
+  for(var i=29;i>=0;i--){var x=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),k=x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate());var r={day:k,codes:0,joined:0};ix[k]=r;days.push(r)}
+  var dk=function(v){var x=new Date(v);return x.getFullYear()+'-'+p2(x.getMonth()+1)+'-'+p2(x.getDate())};
+  codes.forEach(function(c){var r=ix[dk(c.created_at)];if(r)r.codes++});refs.forEach(function(c){var r=ix[dk(c.created_at)];if(r)r.joined++});
+  var by={};codes.forEach(function(c){var k=c.owner_name||c.owner_email||'Unknown';by[k]=by[k]||{j:0,a:0,n:0};by[k].j+=c.joined||0;by[k].a+=c.approved||0;by[k].n++});
+  var top=Object.keys(by).map(function(k){return {l:k,v:by[k].j,s:by[k].n+' code'+(by[k].n>1?'s':'')+' · '+by[k].a+' approved'}}).sort(function(a,b){return b.v-a.v}).slice(0,6);
+  var j7=days.slice(-7).reduce(function(s,r){return s+r.joined},0),jp=days.slice(-14,-7).reduce(function(s,r){return s+r.joined},0);
+  var ks=[anStat('Joined (7 days)',num(j7),pct(j7,jp),spark(days.map(function(r){return r.joined}),CL.ok)),
+    anStat('Codes made (30 days)',num(days.reduce(function(s,r){return s+r.codes},0)),'',spark(days.map(function(r){return r.codes}),CL.acc)),
+    anStat('Active codes',num(act),'<span class="an-flat">of '+num(codes.length)+' made</span>',''),
+    anStat('Points in wallets',num(wallet),'<span class="an-flat">'+num(bal.length)+' people</span>','')];
+  return '<div class="an-bar"><h2>Points</h2></div><div class="an-ks">'+ks.join('')+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">People joined and codes made (last 30 days)</h3>'+chart(days,[{k:'joined',l:'People joined'},{k:'codes',l:'Codes made'}])+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">Referral approvals</h3>'+dn([{l:'Approved',v:appr,c:CL.ok},{l:'Waiting',v:pend,c:CL.warn}],num(refs.length),'joined')+'</div></div>'+
+    '<div class="ad-card"><h3 class="an-sub">Top people who share codes</h3>'+barList(top)+'</div>';
+}
+
+function anSecs(){return [['traffic','Traffic',can('analysis')],['orders','Orders',can('orders')],['points','Points',can('points')]].filter(function(s){return s[2]})}
 function tabAnalysis(){
-  var h='<div class="ad-head"><h1>Analysis</h1><p class="ad-muted">Visits and time spent on your website.</p></div>';
-  if(A.state==='idle'){loadAnalysis();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
-  if(A.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
-  if(A.state==='error'&&A.err==='noauth')return connectCard(h);
-  if(A.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(A.state==='nosql'?'Analytics is not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(A.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load analytics. '+esc(A.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="a-refresh">Try again</button></div></div>';
-  var d=A.d,cards=[['Total Site Sessions',d.sessions||0,pct(d.sessions,d.prev_sessions),'a'],['Unique Visitors',d.visitors||0,pct(d.visitors,d.prev_visitors),'b'],['Average Session Duration',dur(d.avg_seconds),pct(d.avg_seconds,d.prev_avg_seconds),'c']];
-  var pages=(d.pages||[]).map(function(p){return '<tr><td>'+esc(p.page)+'</td><td>'+p.views+'</td><td>'+(p.avg_seconds?dur(p.avg_seconds):'-')+'</td></tr>'}).join('')||'<tr><td colspan="3" class="ad-muted">No visits yet.</td></tr>';
-  return h+'<div class="ad-card an"><div class="an-top"><h2>Traffic Overview</h2><select id="an-days" data-dd aria-label="Date range">'+[[7,'Last 7 Days'],[30,'Last 30 Days'],[90,'Last 90 Days']].map(function(o){return '<option value="'+o[0]+'"'+(A.days===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
-    '<div class="an-stats">'+cards.map(function(c){return '<div class="an-stat an-'+c[3]+'"><span>'+c[0]+'</span><b>'+c[1]+'</b>'+c[2]+'</div>'}).join('')+'</div>'+
-    '<h3 class="an-sub">Traffic over Time</h3>'+chart(d.daily||[])+'</div>'+
-    '<div class="ad-card"><h2>Top pages</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Page</th><th>Views</th><th>Avg. time</th></tr></thead><tbody>'+pages+'</tbody></table></div></div>'+
-    visitsCard()+
-    '<div class="ad-card"><h2>Ratings</h2><p class="ad-muted">Product ratings will show here when the rating feature is added to your products.</p></div>';
+  var S=anSecs();if(!S.length)return '';
+  if(!S.some(function(s){return s[0]===AN.sec}))AN.sec=S[0][0];
+  var seg='<div class="seg an-tabs" role="tablist" aria-label="Analysis">'+S.map(function(s){return '<button type="button" role="tab" data-act="an-sec" data-v="'+s[0]+'"'+(AN.sec===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
+  return '<header class="ad-head"><div><h1>Analysis</h1><p class="ad-muted">Everything about your website, orders and points in one place.</p></div></header>'+seg+
+    '<div class="wc-body" data-sec="'+AN.sec+'">'+(AN.sec==='orders'?anOrders():AN.sec==='points'?anPoints():anTraffic())+'</div>';
 }
+
+/* ----- the short version on the Overview ----- */
+var OVL={};
+function ovLoad(){
+  if(OVL.on||!ME||ME.limited||ME.review)return;OVL.on=true;var again=function(){if(ui.tab==='overview')renderApp()};
+  if(can('analysis')&&!A.v)uApi('admin_visits',{p_days:14}).then(function(v){A.v=v;again()},function(){A.v=false;again()});
+  if(can('orders')&&O.state==='idle'){O.state='loading';uApi('admin_list_orders').then(function(r){O.list=r||[];O.state='ready';again()},function(e){O.state='idle';OVL.bad=1})}
+  if(can('points')&&PT.state==='idle'){PT.state='loading';Promise.all([uApi('admin_points_overview'),uApi('admin_points_hidden').catch(function(){return []})]).then(function(a){PT.d=a[0];PT.hid=a[1]||[];PT.state='ready';again()},function(e){PT.state='idle'})}
+}
+function ovGlance(){
+  ovLoad();var cards=[];
+  var go=function(sec,body,title){return '<button type="button" class="gl" data-tab="analysis" data-sec="'+sec+'"><span class="gl-t">'+title+'<i aria-hidden="true">&rsaquo;</i></span>'+body+'</button>'};
+  if(can('analysis')){var v=A.v,dl=v&&v.days?v.days.slice(0,14).reverse():[];
+    cards.push(go('traffic',v?'<b>'+num(v.views)+'</b><small>visits, '+num(v.visitors)+' visitors</small>'+spark(dl.map(function(x){return x.views||0}),CL.acc):(v===false?'<small>Not available yet</small>':'<small>Loading…</small>'),'Traffic'))}
+  if(can('orders')){if(O.state==='ready'){var B=ordBuckets(O.list,'day'),m=ordBuckets(O.list,'month'),cm=m[m.length-1],pe=O.list.filter(function(o){return o.status!=='paid'&&o.status!=='cancelled'}).length;
+      cards.push(go('orders','<b>'+num(cm.n)+'</b><small>orders this month · '+num(pe)+' pending · PKR '+num(cm.rev)+'</small>'+spark(B.slice(-14).map(function(b){return b.n}),CL.ok),'Orders'))}
+    else cards.push(go('orders','<small>Loading…</small>','Orders'))}
+  if(can('points')){if(PT.state==='ready'){var rf=(PT.d.referrals||[]),ap=rf.filter(function(r){return r.status==='approved'}).length;
+      cards.push(go('points','<b>'+num(rf.length)+'</b><small>people joined · '+num(ap)+' approved</small>'+(rf.length?dnMini(ap,rf.length):''),'Points'))}
+    else cards.push(go('points','<small>Loading…</small>','Points'))}
+  return cards.length?'<div class="ad-card"><h2>At a glance</h2><div class="gls">'+cards.join('')+'</div></div>':'';
+}
+function dnMini(a,t){var p=t?Math.round(a/t*100):0;return '<span class="rg gl-rg" style="--p:'+p+';--sz:46px;--th:8px;--rc:'+CL.ok+'"><b>'+p+'%</b></span>'}
 function loadOrders(){O.state='loading';renderApp();uApi('admin_list_orders').then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
 
 /* ---------------- points (reference codes, who joined, balances, rules) ---------------- */
@@ -776,11 +929,10 @@ function tabOrders(){
   if(O.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(O.state==='error'&&O.err==='noauth')return connectCard(h);
   if(O.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(O.state==='nosql'?'Orders are not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(O.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load orders. '+esc(O.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="o-refresh">Try again</button></div></div>';
-  var paid=O.list.filter(function(o){return o.status==='paid'}),sum=paid.reduce(function(a,o){return a+o.amount},0);
-  var OL=O.list.filter(function(o){return O.st==='all'||o.status===O.st}).slice().sort(O.sort==='old'?cmpDate('created_at','old'):O.sort==='hi'?function(a,b){return b.amount-a.amount}:O.sort==='lo'?function(a,b){return a.amount-b.amount}:cmpDate('created_at','new'));
+    var OL=O.list.filter(function(o){return O.st==='all'||o.status===O.st}).slice().sort(O.sort==='old'?cmpDate('created_at','old'):O.sort==='hi'?function(a,b){return b.amount-a.amount}:O.sort==='lo'?function(a,b){return a.amount-b.amount}:cmpDate('created_at','new'));
   O.shown=OL.map(function(o){return o.id});
   var rows=OL.map(function(o){return '<tr><td>#'+o.id+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+(o.phone?' · '+esc(o.phone):'')+'</span></td><td>'+esc(o.item)+'<span>'+esc(o.plan)+'</span></td><td>PKR '+Number(o.amount).toLocaleString('en-US')+(o.points_used?'<span>'+o.points_used+' points used (PKR '+Number(o.discount).toLocaleString('en-US')+' off)</span>':'')+'</td><td>'+esc(o.method)+(o.reference?'<span>'+esc(o.reference)+'</span>':'')+'</td><td><em class="chip'+(o.status==='paid'?' ok':o.status==='cancelled'?' danger':'')+'">'+esc(o.status)+'</em></td><td class="u-act">'+(o.status!=='paid'?'<button class="ad-link" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button> ':'')+(o.status!=='cancelled'?'<button class="ad-link u-danger" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel</button> ':'')+'<button class="ad-link u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></td></tr>'}).join('')||'<tr><td colspan="7" class="ad-muted">No orders yet.</td></tr>';
-  return h+'<div class="ad-kpis">'+[['Orders',O.list.length],['Paid',paid.length],['Pending',O.list.filter(function(o){return o.status==='pending'}).length],['Paid total','PKR '+sum.toLocaleString('en-US')]].map(function(k){return '<div class="ad-kpi"><div><span>'+k[0]+'</span><b>'+k[1]+'</b></div></div>'}).join('')+'</div>'+
+  return h+ordersPanel(true)+
     '<div class="ad-card"><div class="u-bar fb-sortbar">'+sortSel('o-st',O.st,[['all','Any status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Filter orders')+sortSel('o-sort',O.sort,[['new','Newest first'],['old','Oldest first'],['hi','Highest amount'],['lo','Lowest amount']],'Sort orders')+'</div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Payment</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="od-bar"><button class="btn btn-ghost btn-sm" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'</div>';
 }
 /* ---------------- feedback: comments, complaints and appeals ---------------- */
@@ -846,14 +998,14 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['admins','Owner and admins'],['security','Security']];
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['activity','Activity'],['admins','Owner and admins'],['security','Security']];
 NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.live='<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
-var TABPERM={analysis:['analysis'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content','pages']};
+var TABPERM={analysis:['analysis','orders','points'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content','pages']};
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
   if(ME&&ME.is_owner)return id!=='team';
   if(id==='admins'||id==='security')return false;
-  if(id==='overview'||id==='chat'||id==='requests'||id==='profile')return !(ME&&ME.review);
+  if(id==='overview'||id==='chat'||id==='requests'||id==='profile'||id==='activity')return !(ME&&ME.review);
   if(id==='team')return rankOf()==='aadmin';
   var need=TABPERM[id]||[],have=(ME&&ME.perms)||[];
   return need.some(function(p){return have.indexOf(p)>-1});
@@ -905,6 +1057,7 @@ function goTab(t){
 function brand(name,role){var o=document.querySelector('.ad-owner');if(!o)return;var b=o.querySelector('b'),e=o.querySelector('em');if(b)b.textContent=name;if(e)e.textContent=role;var sv=o.querySelector('svg.vb');if(sv)sv.setAttribute('class','vb vb-'+(role==='vAdmin'?'v':role==='S Admin'?'s':'a'))}
 var BELL_ON=false;function pollBellOnce(){if(!BELL_ON){BELL_ON=true;pollBell()}}
 function renderApp(){
+  pingAdmin();
   applyView();brand(meName(),ME&&ME.review?'Checking':RANKN[rankOf()]);if(!ME||!ME.review)pollBellOnce();
   if(ME&&ME.review){renderReview();return}
   var pend=false;
@@ -914,7 +1067,7 @@ function renderApp(){
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">'+(rankOf()==='vadmin'?'Send for approval':'Publish')+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
   acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
-  var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live']],['Account',['admins','security']]];
+  var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live']],['Account',['activity','admins','security']]];
   var navBadge=function(id){return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
   var logoSvg=(document.querySelector('.ad-logo svg')||{outerHTML:''}).outerHTML;
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="sb-top"><a class="sb-logo" href="#" data-tab="overview" aria-label="SK, home">'+logoSvg+'<span class="sb-name"><b>SkillsKnowledge</b><small>Admin</small></span></a>'+
@@ -922,7 +1075,7 @@ function renderApp(){
     '<div class="sb-scroll">'+GRP.map(function(g){var items=g[1].map(function(id){return TABS.filter(function(t){return t[0]===id&&canTab(id)})[0]}).filter(Boolean);if(!items.length)return '';
       return '<div class="sb-g"><p class="sb-l">'+g[0]+'</p>'+items.map(function(t){return '<button type="button" class="sb-i" data-tab="'+t[0]+'" title="'+esc(t[1])+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+esc(t[1])+'</span>'+navBadge(t[0])+'</button>'}).join('')+'</div>'}).join('')+'</div>'+
     '<button type="button" class="sb-me" data-tab="profile" title="'+esc(ME.last_login?'Last login '+dtFmt(ME.last_login):'First login')+'" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span><b>'+esc(meName())+'</b><small>'+esc(RANKN[rankOf()])+'</small></span></button></aside>';
-  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,profile:tabProfile})[ui.tab]();
+  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
@@ -982,7 +1135,7 @@ function tabOverview(){
    kp(Math.round(o.pOn/o.pAll*100),o.pOn+'/'+o.pAll,'Pages on',o.pOn+' of '+o.pAll,(o.pAll-o.pOn?(o.pAll-o.pOn)+' switched off':'all switched on'),'k2')+
    kp(Math.round(o.secOn/SECTIONS.length*100),o.secOn+'/'+SECTIONS.length,'Home sections on',o.secOn+' of '+SECTIONS.length,(SECTIONS.length-o.secOn?(SECTIONS.length-o.secOn)+' hidden':'all showing'),'k3')+
    kp(o.total?Math.round((o.total-o.hidden)/o.total*100):100,(o.total-o.hidden)+'','Items visible',o.total+' items',o.hidden+' hidden of '+o.total,'k4')+'</div>'+
-   ovExtra(rows,o.pagesOn);
+   ovGlance()+ovExtra(rows,o.pagesOn);
 }
 function lvLists(){
   var o=ovData(),rows=o.rows,pct=Math.round(o.pOn/o.pAll*100),max=Math.max.apply(null,rows.map(function(r){return r.n}).concat([1]));
@@ -1322,12 +1475,13 @@ function loadAcc(){
   ACC.state='loading';
   uApi('admin_rank_defaults_get').then(function(d){if(d)RD=d},function(){}).then(function(){return uApi('admin_access_list')}).then(function(r){ACC.list=r||[];ACC.state='ready';renderApp()},function(e){ACC.state=e.status===404?'nosql':'error';ACC.err=e.message||'';renderApp()});
 }
+var RDE=false;
 function defCard(){
   var R=[['vadmin','vAdmin'],['sadmin','S Admin'],['aadmin','A Admin']];
   return '<div class="ad-card" style="margin-top:14px"><h2>Default rights for each rank</h2><p class="ad-muted">Tick what each rank starts with. New admins and rank changes use these ticks. It does not change admins you already set up. On any admin\'s own card you can still tick extra rights, even ones their rank does not have by default.</p>'+
-    '<div class="rd-t"><div class="rd-r rd-h"><span></span>'+R.map(function(r){return '<b>'+r[1]+'</b>'}).join('')+'</div>'+
-    RIGHTS.map(function(p){return '<div class="rd-r"><span><b>'+p[1]+'</b></span>'+R.map(function(r){return '<label class="rd-c" aria-label="'+esc(p[1]+' for '+r[1])+'"><input type="checkbox" data-rd="'+r[0]+'" data-p="'+p[0]+'"'+(rankDef(r[0]).indexOf(p[0])>-1?' checked':'')+'></label>'}).join('')+'</div>'}).join('')+'</div>'+
-    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="rd-save">Save default rights</button></div></div>';
+    '<div class="rd-t'+(RDE?'':' lock')+'"'+(RDE?'':' aria-disabled="true"')+'><div class="rd-r rd-h"><span></span>'+R.map(function(r){return '<b>'+r[1]+'</b>'}).join('')+'</div>'+
+    RIGHTS.map(function(p){return '<div class="rd-r"><span><b>'+p[1]+'</b></span>'+R.map(function(r){return '<label class="rd-c" aria-label="'+esc(p[1]+' for '+r[1])+'"><input type="checkbox" data-rd="'+r[0]+'" data-p="'+p[0]+'"'+(rankDef(r[0]).indexOf(p[0])>-1?' checked':'')+(RDE?'':' disabled')+'></label>'}).join('')+'</div>'}).join('')+'</div>'+
+    '<div class="ad-btns" style="justify-content:flex-start">'+(RDE?'<button class="btn btn-solid btn-sm" type="button" data-act="rd-save">Save default rights</button><button class="btn btn-ghost btn-sm" type="button" data-act="rd-cancel">Cancel</button>':'<button class="btn btn-solid btn-sm" type="button" data-act="rd-edit">Edit default rights</button><span class="ad-muted rd-hint">Locked. Press Edit to change these.</span>')+'</div></div>';
 }
 function accAlerts(){return (ACC.list||[]).filter(function(x){return x.alert}).length}
 function rowsHtml(a){return '<div class="ow-rows">'+a.map(function(r){return '<div class="cc-r"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join('')+'</div>'}
@@ -1355,8 +1509,8 @@ function tabAdmins(){
     var al=x.alert?'<div class="ow-alert '+(x.alert==='not_me'?'bad':'')+'"><b>'+(x.alert==='recover'?'Recovery requested':'Account locked')+'</b><span>'+(x.alert==='recover'?'This admin forgot the code and is waiting. They were only told it is being processed.':'Someone pressed &ldquo;No, it is not me&rdquo; after typing this admin\'s code, so the account was locked and the code changed.')+' &middot; '+esc(dtFmt(x.alert_at))+'</span>'+rinfo+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-code" data-id="'+esc(x.id)+'">Make new code</button>'+(x.alert==='recover'?'<button class="btn btn-ghost btn-sm" type="button" data-act="acc-dismiss" data-id="'+esc(x.id)+'">Dismiss</button>':'')+'</div></div>':'';
     var df=rankDef(x.rank||'vadmin');
     var perms=RIGHTS.map(function(p){var on=(x.perms||[]).indexOf(p[0])>-1,ex=on&&df.indexOf(p[0])<0;return '<label class="acc-p"><input type="checkbox" data-perm="'+p[0]+'"'+(on?' checked':'')+'><span><b>'+p[1]+(ex?' <em class="acc-x">extra</em>':'')+'</b><small>'+p[2]+'</small></span></label>'}).join('');
-    return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+vbOf(x.rank)+rankChip(x.rank)+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta">'+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
-      (open?'<div class="acc-body">'+al+rowsHtml([['Email',esc(x.email)],['Username',x.username?'@'+esc(x.username):'Not set'],['Last login',x.last_login?esc(dtFmt(x.last_login)):'Never'],['Rights',n?esc((x.perms||[]).map(rightName).join(', ')):'None yet']])+
+    return '<div class="ad-card acc'+(open?' open':'')+'" data-id="'+esc(x.id)+'" style="margin-top:14px"><button type="button" class="acc-sum" data-act="acc-open" data-id="'+esc(x.id)+'" aria-expanded="'+open+'"><span class="ow-name"><b>'+esc(x.name||x.email)+'</b>'+vbOf(x.rank)+rankChip(x.rank)+(x.alert?'<em class="chip warn">'+alert+'</em>':'')+'</span><span class="acc-meta"><i class="on-dot'+(isOnline(x)?' on':'')+'"></i>'+(isOnline(x)?'Online':esc(uAgo(x.last_seen||x.last_login)))+' &middot; '+n+' of '+RIGHTS.length+' rights</span><i class="acc-ch" aria-hidden="true"></i></button>'+
+      (open?'<div class="acc-body">'+al+rowsHtml([['Email',esc(x.email)],['Username',x.username?'@'+esc(x.username):'Not set'],['Last online',isOnline(x)?'<em class="chip ok">Online now</em>':esc(uAgo(x.last_seen||x.last_login))],['Last login',x.last_login?esc(dtFmt(x.last_login)):'Never'],['Rights',n?esc((x.perms||[]).map(rightName).join(', ')):'None yet']])+
       '<h3 class="acc-h">Rank</h3><p class="ad-muted">The rank sets the starting rights. Changing it gives them the default rights of that rank (set above); you can then tick or untick anything for this person. They log in again to see it.</p><div class="ad-btns" style="justify-content:flex-start">'+[['vadmin','vAdmin'],['sadmin','S Admin'],['aadmin','A Admin']].map(function(r){return '<button class="btn btn-sm '+((x.rank||'vadmin')===r[0]?'btn-solid':'btn-ghost')+'" type="button" data-act="acc-rank" data-id="'+esc(x.id)+'" data-r="'+r[0]+'">'+r[1]+'</button>'}).join('')+'</div>'+
       '<h3 class="acc-h">Admin Rights</h3><div class="acc-perms">'+perms+'</div>'+
       '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="acc-save" data-id="'+esc(x.id)+'">Save rights</button></div>'+
@@ -1368,6 +1522,26 @@ function tabAdmins(){
   var xfer=ho?'':ads.length?'<div class="ad-card" style="margin-top:14px"><h2>Hand over ownership</h2><p>Choose an admin to become the new owner. They get owner rights at once. You keep yours for 3 more days, so you can cancel if something is wrong, then you become a normal admin.</p>'+
     '<div class="ad-row2"><select id="x-to" data-dd aria-label="New owner">'+ads.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name||x.email)+' ('+esc(x.email)+')</option>'}).join('')+'</select><button class="btn btn-danger btn-sm" type="button" data-act="x-owner">Hand over ownership</button></div></div>':'';
   return h+owner+hoCard+defCard()+how+cards+xfer;
+}
+
+/* ---------------- activity: last online and important changes ---------------- */
+var AC={state:'idle',who:null,pres:[],list:[],err:''};
+function loadAct(){
+  AC.state='loading';
+  Promise.all([uApi('admin_presence_list'),uApi('admin_activity_list',{p_admin:AC.who||null,p_limit:150})]).then(function(r){AC.pres=r[0]||[];AC.list=r[1]||[];AC.state='ready';if(ui.tab==='activity')renderApp()},
+    function(e){AC.state=e.status===404||/does not exist|schema cache/i.test(e.message||'')?'nosql':'error';AC.err=e.message||'';if(ui.tab==='activity')renderApp()});
+}
+function tabActivity(){
+  var h='<header class="ad-head"><div><h1>Activity</h1><p class="ad-muted">When admins were last online and the important changes they made. You always see your own.'+(can('activity')?' You may also see the other admins.':'')+'</p></div><button class="btn btn-ghost btn-sm" type="button" data-act="ac-refresh">Refresh</button></header>';
+  if(AC.state==='idle'){loadAct();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(AC.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
+  if(AC.state==='nosql')return h+'<div class="ad-card"><p class="ad-msg warn">Activity is not installed yet. Run supabase-admin-activity.sql once in the Supabase SQL Editor.</p></div>';
+  if(AC.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">Could not load activity. '+esc(AC.err)+'</p></div>';
+  var P=AC.pres,cur=P.filter(function(p){return AC.who?p.id===AC.who:p.me})[0]||P[0]||{name:'You'};
+  var who=P.length>1?'<div class="ad-card"><h2>Admins</h2><ul class="ac-who">'+P.map(function(p){var on=isOnline(p),sel=(AC.who?AC.who===p.id:p.me);
+    return '<li><button type="button" class="ac-p'+(sel?' sel':'')+'" data-act="ac-pick" data-id="'+(p.me?'':esc(p.id))+'"><span class="ac-av">'+esc((p.name||'?').slice(0,1).toUpperCase())+'<i class="on-dot'+(on?' on':'')+'"></i></span><span class="ac-n"><b>'+esc(p.name)+(p.me?' (you)':'')+(p.owner?' &middot; Owner':'')+'</b><small>'+(on?'Online now':'Last online '+esc(uAgo(p.last_seen)))+'</small></span></button></li>'}).join('')+'</ul></div>':'';
+  var L=AC.list,rows=L.length?'<ul class="ac-tl">'+L.map(function(x){return '<li><i></i><div><b>'+esc(x.action)+'</b>'+(x.detail?'<span>'+esc(x.detail)+'</span>':'')+'<small>'+esc(dtFmt(x.created_at))+' &middot; '+esc(uAgo(x.created_at))+'</small></div></li>'}).join('')+'</ul>':'<p class="ad-muted">No important changes recorded yet.</p>';
+  return h+who+'<div class="ad-card"><h2>History'+(AC.who&&cur?' of '+esc(cur.name):'')+'</h2><p class="ad-muted">Important changes only: blocks, rights, orders, points, publishing and similar. Newest first.</p>'+rows+'</div>';
 }
 
 /* ---------------- security tab (owner only): the first login screen ---------------- */
@@ -1385,7 +1559,7 @@ function tabSecurity(){
 function onClick(e){
   var t=e.target.closest('[data-tab],[data-col],[data-act]');if(!t)return;
   if(t.classList.contains('st-back')){ideLeave(t.dataset.tab);return}
-  if(t.dataset.tab){if(t.dataset.sub)LV.sub=t.dataset.sub;goTab(t.dataset.tab);return}
+  if(t.dataset.tab){if(t.dataset.sub)LV.sub=t.dataset.sub;if(t.dataset.sec)AN.sec=t.dataset.sec;goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
   if(a==='v-nav'){VW.nav=!VW.nav;saveView();applyView();var tg=document.querySelector('.sb-tg');if(tg){tg.setAttribute('aria-label',VW.nav?'Hide the side panel':'Show the side panel');tg.title=tg.getAttribute('aria-label')}return}
@@ -1439,6 +1613,8 @@ function onClick(e){
     uApi('admin_points_bonus',{p_who:t.dataset.who,p_extra:nv}).then(function(){flash('Extra codes saved.');loadPoints()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='pt-rate'){uApi('admin_refresh_rate').then(function(r){flash(r?'Rate updated: 1 USD = '+r+' PKR.':'Rate could not be read.');loadPoints()},function(er){flash('Could not update. Turn on the http and pg_cron extensions in Supabase first.','err')});return}
   if(a==='c-verify'){verifyStart();return}
+  if(a==='an-sec'){AN.sec=t.dataset.v;smooth(function(){renderApp()});return}
+  if(a==='an-op'){AN.op=t.dataset.v;renderApp();return}
   if(a==='pt-view'){PT.view=t.dataset.v;renderApp();if(PT.view==='phones'){uApi('admin_phone_list').then(function(r){PT.ph=r||[];renderApp()},function(er){PT.ph=[];flash(er.message||'Failed.','err');renderApp()})}return}
   if(a==='pt-phone'){var pb=t.dataset.b==='1';uApi('admin_set_phone_verified',{p_who:t.dataset.who,p_flag:pb}).then(function(){flash(pb?'Phone verified.':'Verification removed.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='pt-grant'){var gw=((document.getElementById('pg-who')||{}).value||'').trim(),gn=parseInt((document.getElementById('pg-n')||{}).value,10),gt=((document.getElementById('pg-note')||{}).value||'').trim();
@@ -1484,9 +1660,13 @@ function onClick(e){
   if(a==='acc-open'){ACC.open=ACC.open===t.dataset.id?null:t.dataset.id;renderApp();return}
   if(a==='acc-copy'){var cv=SHOWN[t.dataset.id];if(cv&&navigator.clipboard)navigator.clipboard.writeText(cv).then(function(){t.textContent='Copied'},function(){t.textContent='Select and copy it'});return}
   if(a==='acc-dismiss'){uApi('admin_alert_clear',{uid:t.dataset.id}).then(function(){ACC.state='idle';flash('Dismissed.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
+  if(a==='ac-refresh'){AC.state='idle';renderApp();return}
+  if(a==='ac-pick'){AC.who=t.dataset.id||null;AC.state='idle';renderApp();return}
+  if(a==='rd-edit'){RDE=true;renderApp();return}
+  if(a==='rd-cancel'){RDE=false;renderApp();return}
   if(a==='rd-save'){
     var nd={};['vadmin','sadmin','aadmin'].forEach(function(r){nd[r]=[].map.call(document.querySelectorAll('input[data-rd="'+r+'"]:checked'),function(i){return i.dataset.p})});
-    Promise.all(Object.keys(nd).map(function(r){return uApi('admin_rank_defaults_set',{p_rank:r,p_perms:nd[r]})})).then(function(){RD=nd;flash('Default rights saved.');renderApp()},function(er){flash(er.status===404?'Run the newest supabase-admin-access.sql in Supabase first.':(er.message||'Failed.'),'err')});return}
+    Promise.all(Object.keys(nd).map(function(r){return uApi('admin_rank_defaults_set',{p_rank:r,p_perms:nd[r]})})).then(function(){RD=nd;RDE=false;flash('Default rights saved.');renderApp()},function(er){flash(er.status===404?'Run the newest supabase-admin-access.sql in Supabase first.':(er.message||'Failed.'),'err')});return}
   if(a==='acc-save'){var card=t.closest('.acc'),ps=[].map.call(card.querySelectorAll('input[data-perm]:checked'),function(i){return i.dataset.perm});
     uApi('admin_set_perms',{uid:t.dataset.id,p_perms:ps}).then(function(){ACC.state='idle';flash('Admin rights saved.');renderApp()},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='acc-refresh'){ACC.state='idle';renderApp();return}
