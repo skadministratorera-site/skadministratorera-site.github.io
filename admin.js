@@ -863,10 +863,11 @@ var RD=null; /* default rights of each rank, set by the owner (falls back to the
 function rankDef(r){return (RD&&RD[r])||RCAP[r]||[]}
 var animT=0;
 /* how the admin page looks for this person: size and the side panel (kept in this browser only) */
-var VW={z:'s',nav:true};
-try{var vv=JSON.parse(localStorage.getItem('sk_adm_view')||'null');if(vv){if(/^[sml]$/.test(vv.z))VW.z=vv.z;VW.nav=vv.nav!==false}}catch(e){}
+var VW={z:'s',nav:true,th:''};
+try{var vv=JSON.parse(localStorage.getItem('sk_adm_view')||'null');if(vv){if(/^[sml]$/.test(vv.z))VW.z=vv.z;VW.nav=vv.nav!==false;if(vv.th==='dark'||vv.th==='light')VW.th=vv.th}}catch(e){}
 function saveView(){try{localStorage.setItem('sk_adm_view',JSON.stringify(VW))}catch(e){}}
-function applyView(){document.body.dataset.z=VW.z;document.body.classList.toggle('nav-off',!VW.nav)}
+function themeNow(){return VW.th||((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light')}
+function applyView(){document.body.dataset.z=VW.z;document.body.classList.toggle('nav-off',!VW.nav);document.documentElement.dataset.theme=document.body.dataset.v==='app'?themeNow():'light'}
 /* only the part under a heading fades; the rest of the page and the side panel stay still */
 function smoothPart(fn,sel){
   clearTimeout(animT);
@@ -911,22 +912,28 @@ function renderApp(){
   if(!pend&&ui.tab==='content'&&renderStudio())return;
   delete document.body.dataset.studio;
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">'+(rankOf()==='vadmin'?'Send for approval':'Publish')+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
-  acts.insertAdjacentHTML('afterbegin',bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
-  var nav='<aside class="ad-nav" aria-label="Admin sections"><button type="button" class="ad-brand" data-tab="profile" title="Profile settings" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span>Control</span></button>'+
-    '<p class="ad-me">'+esc(meName())+vbOf(rankOf())+'<em>'+esc(RANKN[rankOf()])+'</em></p>'+'<p class="ad-ll">'+(ME.last_login?'Last login '+esc(dtFmt(ME.last_login)):'First login')+'</p>'+
-    TABS.filter(function(t){return canTab(t[0])}).map(function(t){return '<button type="button" data-tab="'+t[0]+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='live'&&dirty()?'<em>•</em>':'')+(t[0]==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')+'</button>'}).join('')+'</aside>';
+  acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
+  var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
+  var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live']],['Account',['admins','security']]];
+  var navBadge=function(id){return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
+  var logoSvg=(document.querySelector('.ad-logo svg')||{outerHTML:''}).outerHTML;
+  var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="sb-top"><a class="sb-logo" href="#" data-tab="overview" aria-label="SK, home">'+logoSvg+'<span class="sb-name"><b>SkillsKnowledge</b><small>Admin</small></span></a>'+
+    '<button type="button" class="sb-tg" data-act="v-nav" aria-label="'+(VW.nav?'Hide the side panel':'Show the side panel')+'" title="'+(VW.nav?'Hide the side panel':'Show the side panel')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>'+
+    '<div class="sb-scroll">'+GRP.map(function(g){var items=g[1].map(function(id){return TABS.filter(function(t){return t[0]===id&&canTab(id)})[0]}).filter(Boolean);if(!items.length)return '';
+      return '<div class="sb-g"><p class="sb-l">'+g[0]+'</p>'+items.map(function(t){return '<button type="button" class="sb-i" data-tab="'+t[0]+'" title="'+esc(t[1])+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+esc(t[1])+'</span>'+navBadge(t[0])+'</button>'}).join('')+'</div>'}).join('')+'</div>'+
+    '<button type="button" class="sb-me" data-tab="profile" title="'+esc(ME.last_login?'Last login '+dtFmt(ME.last_login):'First login')+'" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span><b>'+esc(meName())+'</b><small>'+esc(RANKN[rankOf()])+'</small></span></button></aside>';
   var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
     var key=nav.replace(/ aria-current="true"/g,'');
-    if(app.__navkey!==key){app.__navkey=key;var st=oldNav.scrollTop;var tmp=document.createElement('div');tmp.innerHTML=nav;oldNav.replaceWith(tmp.firstChild);var nn=shell.querySelector('.ad-nav');if(nn)nn.scrollTop=st}
-    else{[].forEach.call(oldNav.querySelectorAll('button[data-tab]'),function(bt){if(bt.dataset.tab===ui.tab)bt.setAttribute('aria-current','true');else bt.removeAttribute('aria-current')})}
+    if(app.__navkey!==key){app.__navkey=key;var oS=oldNav.querySelector('.sb-scroll'),st=oS?oS.scrollTop:0;var tmp=document.createElement('div');tmp.innerHTML=nav;oldNav.replaceWith(tmp.firstChild);var nn=shell.querySelector('.sb-scroll');if(nn)nn.scrollTop=st}
+    else{[].forEach.call(oldNav.querySelectorAll('.sb-i[data-tab]'),function(bt){if(bt.dataset.tab===ui.tab)bt.setAttribute('aria-current','true');else bt.removeAttribute('aria-current')})}
     var y0=window.scrollY,same=app.__tab===ui.tab;
     if(same){var hh=mainEl.offsetHeight;if(hh>(app.__mh||0))app.__mh=hh;mainEl.style.minHeight=app.__mh+'px'}else{app.__mh=0;mainEl.style.minHeight=''}
     mainEl.classList.remove('ad-out');mainEl.innerHTML=main;
     window.scrollTo(0,same?y0:0);
-  }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="nav-tg"><button type="button" data-act="v-nav" aria-label="Hide the side panel" title="Hide or show the side panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div><div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
+  }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
   app.__tab=ui.tab;
   enhance(app);lnSync();
   var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
@@ -956,26 +963,34 @@ function ovExtra(rows,pagesOn){
     '<div class="ad-card" style="margin-bottom:12px"><h2>Needs attention</h2><ul class="ov-need">'+N.map(function(n){return '<li class="'+n[0]+'"><i></i><span>'+esc(n[1])+'</span>'+(n[2]&&can('live')?'<button type="button" class="ad-link" data-tab="live" data-sub="'+n[2]+'">'+n[3]+'</button>':'')+'</li>'}).join('')+'</ul></div>'+
     '<div class="ad-card" style="margin-bottom:12px"><h2>Pages</h2><div class="ov-pages">'+PAGES.map(function(p){var on=(draft.settings.pages||{})[p[0]]!==false;return '<span class="chip '+(on?'ok':'warn')+'">'+esc(p[1])+' · '+(on?'on':'off')+'</span>'}).join('')+'</div></div>';
 }
-function tabOverview(){
+function ovData(){
   var C=SK.counts(),pagesOn=PAGES.filter(function(p){return (draft.settings.pages||{})[p[0]]!==false}),pOn=pagesOn.length,pAll=PAGES.length;
   var rows=COLS.map(function(c){var L=listOf(c.id),off=L.filter(function(x){return x._off}).length;return {c:c,n:L.length,off:off}});
-  var total=rows.reduce(function(s,r){return s+r.n},0),hidden=rows.reduce(function(s,r){return s+r.off},0),max=Math.max.apply(null,rows.map(function(r){return r.n}).concat([1]));
+  var total=rows.reduce(function(s,r){return s+r.n},0),hidden=rows.reduce(function(s,r){return s+r.off},0);
   var secOn=SECTIONS.filter(function(s){return (draft.settings.sections||{})[s[0]]!==false}).length;
-  var ico=function(p){return '<span class="ad-ico"><svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg></span>'};
-  var pct=Math.round(pOn/pAll*100);
-  var bars=rows.slice().sort(function(x,y){return y.n-x.n}).slice(0,8).map(function(r){return '<li><span>'+esc(r.c.label)+' <small>'+esc(r.c.page)+'</small></span><i><u style="width:'+Math.max(4,Math.round(r.n/max*100))+'%"></u></i><b>'+r.n+'</b></li>'}).join('');
-  var trs=rows.map(function(r){return '<tr><td><b>'+esc(r.c.label)+'</b><span>'+esc(r.c.page)+'</span></td><td>'+r.n+'</td><td>'+(r.off?'<em class="chip warn">'+r.off+' hidden</em>':'<em class="chip ok">All visible</em>')+'</td><td><button type="button" class="ad-link" data-act="goto-col" data-col="'+esc(r.c.id)+'">Edit</button></td></tr>'}).join('');
-  return '<header class="ad-head"><div><h1>Welcome back</h1><p>'+new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</p></div>'+
+  return {C:C,pOn:pOn,pAll:pAll,rows:rows,total:total,hidden:hidden,secOn:secOn,pagesOn:pagesOn};
+}
+/* big round progress ring (thick, like a donut) */
+function ring(p,mid){return '<span class="rg" style="--p:'+Math.max(0,Math.min(100,p))+'"><b>'+mid+'</b></span>'}
+function tabOverview(){
+  var o=ovData(),C=o.C,rows=o.rows,first=(meName()||'').split(' ')[0]||'there';
+  var kp=function(p,mid,label,big,sub,c){return '<div class="ad-kpi rgk '+c+'">'+ring(p,mid)+'<div><span>'+label+'</span><b>'+big+'</b><small>'+sub+'</small></div></div>'};
+  return '<header class="ad-head"><div><h1>Hi, '+esc(first)+'!</h1><p>'+new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'. Here is what needs you today.</p></div>'+
    '<span class="chip '+(dirty()?'warn':'ok')+' big">'+(dirty()?'Unpublished changes':'Everything is published')+'</span></header>'+
    '<div class="ad-kpis">'+
-   '<div class="ad-kpi">'+ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')+'<div><span>Skills shown</span><b>'+esc(C.n+C.suffix)+'</b><small>'+(SK.setting&&SK.setting('skillsCount')?'set by hand':'counted automatically')+'</small></div></div>'+
-   '<div class="ad-kpi">'+ico('<rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/>')+'<div><span>Content items</span><b>'+total+'</b><small>across '+rows.length+' lists</small></div></div>'+
-   '<div class="ad-kpi">'+ico('<path d="M6 3h8l4 4v14H6z"/>')+'<div><span>Pages on</span><b>'+pOn+'/'+pAll+'</b><small>'+(pAll-pOn?(pAll-pOn)+' switched off':'all switched on')+'</small></div></div>'+
-   '<div class="ad-kpi">'+ico('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>')+'<div><span>Hidden items</span><b>'+hidden+'</b><small>'+secOn+' of '+SECTIONS.length+' sections on</small></div></div></div>'+
-   ovExtra(rows,pagesOn)+
-   '<div class="ad-cols"><div class="ad-card"><h2>Items per list</h2><ul class="ad-bars">'+bars+'</ul></div>'+
-   '<div class="ad-card"><h2>Pages switched on</h2><div class="ad-donut"><div class="ring" style="--p:'+pct+'"><b>'+pct+'%</b></div><ul><li><i class="d1"></i>On <b>'+pOn+'</b></li><li><i class="d2"></i>Off <b>'+(pAll-pOn)+'</b></li></ul></div></div></div>'+
-   '<div class="ad-card" style="margin-top:12px"><h2>Your lists</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>List</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody>'+trs+'</tbody></table></div></div>';
+   kp(100,esc(C.n+C.suffix),'Skills shown',esc(C.n+C.suffix)+' skills',(SK.setting&&SK.setting('skillsCount')?'set by hand':'counted automatically'),'k1')+
+   kp(Math.round(o.pOn/o.pAll*100),o.pOn+'/'+o.pAll,'Pages on',o.pOn+' of '+o.pAll,(o.pAll-o.pOn?(o.pAll-o.pOn)+' switched off':'all switched on'),'k2')+
+   kp(Math.round(o.secOn/SECTIONS.length*100),o.secOn+'/'+SECTIONS.length,'Home sections on',o.secOn+' of '+SECTIONS.length,(SECTIONS.length-o.secOn?(SECTIONS.length-o.secOn)+' hidden':'all showing'),'k3')+
+   kp(o.total?Math.round((o.total-o.hidden)/o.total*100):100,(o.total-o.hidden)+'','Items visible',o.total+' items',o.hidden+' hidden of '+o.total,'k4')+'</div>'+
+   ovExtra(rows,o.pagesOn);
+}
+function lvLists(){
+  var o=ovData(),rows=o.rows,pct=Math.round(o.pOn/o.pAll*100),max=Math.max.apply(null,rows.map(function(r){return r.n}).concat([1]));
+  var bars=rows.slice().sort(function(x,y){return y.n-x.n}).slice(0,8).map(function(r){return '<li><span>'+esc(r.c.label)+' <small>'+esc(r.c.page)+'</small></span><i><u style="width:'+Math.max(4,Math.round(r.n/max*100))+'%"></u></i><b>'+r.n+'</b></li>'}).join('');
+  var trs=rows.map(function(r){return '<tr><td><b>'+esc(r.c.label)+'</b><span>'+esc(r.c.page)+'</span></td><td>'+r.n+'</td><td>'+(r.off?'<em class="chip warn">'+r.off+' hidden</em>':'<em class="chip ok">All visible</em>')+'</td><td><button type="button" class="ad-link" data-act="goto-col" data-col="'+esc(r.c.id)+'">Edit</button></td></tr>'}).join('');
+  return '<div class="ad-cols"><div class="ad-card"><h2>Items per list</h2><ul class="ad-bars">'+bars+'</ul></div>'+
+   '<div class="ad-card"><h2>Pages switched on</h2><div class="ad-donut">'+ring(pct,pct+'%')+'<ul><li><i class="d1"></i>On <b>'+o.pOn+'</b></li><li><i class="d2"></i>Off <b>'+(o.pAll-o.pOn)+'</b></li></ul></div></div></div>'+
+   '<div class="ad-card"><h2>Your lists</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>List</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody>'+trs+'</tbody></table></div></div>';
 }
 
 
@@ -1373,7 +1388,8 @@ function onClick(e){
   if(t.dataset.tab){if(t.dataset.sub)LV.sub=t.dataset.sub;goTab(t.dataset.tab);return}
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
-  if(a==='v-nav'){VW.nav=!VW.nav;saveView();applyView();var tg=document.querySelector('.nav-tg button');if(tg)tg.setAttribute('aria-label',VW.nav?'Hide the side panel':'Show the side panel');return}
+  if(a==='v-nav'){VW.nav=!VW.nav;saveView();applyView();var tg=document.querySelector('.sb-tg');if(tg){tg.setAttribute('aria-label',VW.nav?'Hide the side panel':'Show the side panel');tg.title=tg.getAttribute('aria-label')}return}
+  if(a==='v-theme'){VW.th=themeNow()==='dark'?'light':'dark';saveView();applyView();return}
   if(a==='v-size'){setTimeout(function(){pop(t,[{v:'s',t:'Small',on:VW.z==='s'},{v:'m',t:'Medium',on:VW.z==='m'},{v:'l',t:'Large',on:VW.z==='l'}],function(v){VW.z=v;saveView();applyView()})},0);return}
   if(a==='logout'){endSession();draft=null;ME=null;LOGIN_MSG='';view();return}
   if(a==='relogin'){expire('Please log in again.');return}
@@ -1734,11 +1750,11 @@ function lvHidden(page,sel){return (LV.d.hide||[]).some(function(h){return h.sel
 function lvPageName(p){for(var i=0;i<LV_PAGES.length;i++)if(LV_PAGES[i][0]===p)return LV_PAGES[i][1];return p}
 function lvBlobs(){var b=LV.d.blobs;return (b&&b.list&&b.list.length)?b.list:LV_BLOBS.map(function(x){return Object.assign({},x)})}
 function lvGrad(list){return list.map(function(x){var n=parseInt((x.c||'#9b5cff').slice(1),16),s=+x.s||380;return 'radial-gradient('+s+'px '+Math.round(s*.86)+'px at '+x.x+'% '+x.y+'px,rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+((+x.b||0)/100)+'),transparent 70%)'}).join(',')}
-var LV_ICON={show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
+var LV_ICON={show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',lists:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['code','Code (CSS, JS, HTML)',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
 }
@@ -1751,7 +1767,7 @@ function tabLive(){
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
   if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
     if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
-  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,colours:lvColours,code:lvCodeIde,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,colours:lvColours,code:lvCodeIde,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
   return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
 }
 function lvShow(){return tabPages()+lvParts()}
