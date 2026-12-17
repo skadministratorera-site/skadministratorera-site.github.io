@@ -996,3 +996,5 @@ body.nav-off .sb-me{justify-content:center;margin:10px 10px 12px;padding:.45rem}
 .az-m{display:grid;gap:.15rem;padding-left:.9rem;border-left:3px solid var(--acc)}
 .az-m span{font:700 .72rem var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .az-m b{font:800 2.1rem/1.1 var(--f-display);letter-spacing:-.02em}
+
+.up-hds{display:grid;gap:.5rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:12px}

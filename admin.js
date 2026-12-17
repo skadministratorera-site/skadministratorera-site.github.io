@@ -1938,11 +1938,11 @@ var LV_ICON={show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circ
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
 }
-var LV_NEEDS={show:1,colours:1,editor:1,social:1,intro:1,ntf:1,shutdown:1};
+var LV_NEEDS={show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
   var h='<header class="ad-head"><div><h1>Website control</h1><p class="ad-muted">Every setting for the website is here. Some changes are live in about a minute. Others are saved as a draft until you publish.</p></div></header>';
   var m={parts:'show',css:'editor',js:'editor',html:'editor',code:'editor'};if(m[LV.sub]){if(LV.sub==='js')IDE.cur='x:js';if(LV.sub==='html')IDE.cur='x:html';if(LV.sub==='css')IDE.cur='x:css';LV.sub=m[LV.sub]}
@@ -1951,7 +1951,7 @@ function tabLive(){
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
   if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
     if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
-  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
   return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
 }
 function lvShow(){return tabPages()+lvParts()}
@@ -1961,6 +1961,12 @@ function lvSocial(){
   return '<div class="ad-card"><h2>Social links</h2><p class="ad-muted">These are the round icons in the footer ("Find me") on every page. Paste the link of each page. Leave a box empty to hide that icon. Platforms you add here that the footer does not have yet (YouTube, TikTok, WhatsApp, Telegram, GitHub) appear automatically.</p>'+
    '<div class="up-g2">'+LV_SOC.map(function(p){return '<label>'+p[1]+'<input type="url" data-soc="'+p[0]+'" value="'+esc(S[p[0]]||'')+'" placeholder="'+p[2]+'" autocomplete="off" spellcheck="false"></label>'}).join('')+'</div>'+
    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="lv-soc-save">Save and publish</button></div></div>';
+}
+function lvBars(){
+  var B=LV.d.bars||{};
+  return '<div class="ad-card"><h2>Home bars</h2><p class="ad-muted">The four bars in "Fast to load, tidy to hand over" on the home page. CSAT comes from real customer star ratings, Website performance is measured in each visitor\'s browser, and Orders completed comes from real orders, so nobody can edit those three. Only the progress speed number is yours.</p>'+
+   '<div class="up-g2"><label>Progress speed (0 to 100)<input type="number" min="0" max="100" data-bars="speed" value="'+(B.speed==null?90:+B.speed)+'"></label></div>'+
+   '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="lv-bars-save">Save and publish</button></div></div>';
 }
 function lvEditor(){return ideView()}
 function lvCodeIde(){
@@ -2108,6 +2114,7 @@ function liveClick(e){
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
+  if(a==='lv-bars-save'){var bi=document.querySelector('[data-bars=speed]'),bv=Math.min(100,Math.max(0,Math.round(+bi.value||0)));lvSave('bars',{speed:bv},'Home bars published.');return}
   if(a==='lv-soc-save'){var o={};[].forEach.call(document.querySelectorAll('[data-soc]'),function(i){var v=i.value.trim();if(v&&!/^https?:\/\//i.test(v)){if(/^(javascript|data):/i.test(v)){return}v='https://'+v}o[i.dataset.soc]=v});lvSave('social',o,'Social links published. Visitors see them within about a minute.');return}
   if(a==='lv-ide'){goTab('content');return}
   if(a==='lv-csub'){lvRead();LV.csub=t.dataset.v;renderApp();return}
@@ -2355,6 +2362,11 @@ function upSlot(s,i,n,pub){
      '<label>Title<input type="text" data-up="title" value="'+esc(s.title)+'" maxlength="80"></label>'+
      '<label>Short text (shown on the card hover)<textarea data-up="text" rows="2" maxlength="300">'+esc(s.text)+'</textarea></label>'+
      '<label>Detailed text (shown in the View window)<textarea data-up="more" rows="4" maxlength="2000">'+esc(s.more)+'</textarea></label>'+
+     '<div class="up-hds"><b>Headings in the View window</b><span class="ad-muted">Turn each heading on or off, rename it, and choose its size (H1 biggest to H6 smallest).</span>'+
+      '<div class="up-g4"><label>"About" heading<span>'+upSel('hAon',[[1,'Shown'],[0,'Hidden']],s.hAon==='0'?0:1)+'</span></label><label>Heading text<input type="text" data-up="hAt" maxlength="60" value="'+esc(s.hAt==null?'About this project':s.hAt)+'"></label><label>Size<span>'+upSel('hAl',[2,3,4,5,6].concat([1]).sort().map(function(n){return [n,'H'+n]}),s.hAl||3)+'</span></label><span></span></div>'+
+      '<div class="up-g4"><label>"Details" heading<span>'+upSel('hMon',[[1,'Shown'],[0,'Hidden']],s.hMon==='0'?0:1)+'</span></label><label>Heading text<input type="text" data-up="hMt" maxlength="60" value="'+esc(s.hMt==null?'Details':s.hMt)+'"></label><label>Size<span>'+upSel('hMl',[1,2,3,4,5,6].map(function(n){return [n,'H'+n]}),s.hMl||3)+'</span></label><span></span></div>'+
+      '<span class="ad-muted">Your own headings inside the detailed text: put the cursor on a line and press a button, or start a line with # (H1) to ###### (H6).</span>'+
+      '<div class="ad-btns" style="justify-content:flex-start">'+[1,2,3,4,5,6].map(function(n){return '<button type="button" class="btn btn-ghost btn-sm" data-act="up-hd" data-id="'+s.id+'" data-l="'+n+'">H'+n+'</button>'}).join('')+'</div></div>'+
      '<div class="up-g2"><label>Tags (comma between)<input type="text" data-up="tags" value="'+esc(s.tags)+'" maxlength="120" placeholder="Logo, Branding"></label><label>Year (original card look)<input type="text" data-up="year" value="'+esc(s.year||'')+'" maxlength="12" placeholder="2026"></label></div>'+
      '<div class="up-g2"><label>Small label on the card<input type="text" data-up="label" value="'+esc(s.label)+'" maxlength="30" placeholder="ledger.app"></label><label>Dot before the label<span>'+upSel('labelDot',UP_DOT,s.labelDot||'')+'</span></label></div>'+
      '<div class="up-img"><div class="up-th big" style="'+(s.img?'background-image:url('+esc(s.img)+')':'')+'"></div><div class="up-imf"><label>Picture link<input type="text" data-up="img" value="'+esc(s.img)+'" placeholder="https://..."></label>'+
@@ -2398,6 +2410,7 @@ function upPublish(pub,msg){return lvSave('uploads',pub,msg||'Published. Visitor
 function upClick(e){
   var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('up-')!==0)return;var a=t.dataset.act,d=upGet(),i=upFind(t.dataset.id);
   if(a==='up-pg'){UP.pg=t.dataset.v;renderApp();return}
+  if(a==='up-hd'){var box=t.closest('[data-slot]'),ta=box&&box.querySelector('[data-up=more]');if(!ta||i<0)return;var v=ta.value,pos=ta.selectionStart||0,ls=v.lastIndexOf('\n',pos-1)+1,le=v.indexOf('\n',ls);if(le<0)le=v.length;var line=v.slice(ls,le).replace(/^#{1,6}\s*/,'');ta.value=v.slice(0,ls)+new Array(+t.dataset.l+1).join('#')+' '+line+v.slice(le);d.slots[i].more=ta.value;upMark();ta.focus();return}
   if(a==='up-tg'){UP.open[t.dataset.id]=!UP.open[t.dataset.id];renderApp();return}
   if(a==='up-add'){var s=upNew();d.slots.push(s);UP.open[s.id]=true;upStore();renderApp();return}
   if(a==='up-ex'){[['Brand identity','Logo, Branding',50,2],['Social media set','Poster',25,2],['Promo video','Video',25,2],['Landing page','Web',100,1]].forEach(function(x){d.slots.push(upNew({title:x[0],tags:x[1],sw:x[2],h:x[3],text:'Short description of this project.',more:'Write the full details of this project here.',bg:'linear-gradient(135deg,#2b2b36,#7c3aed)'}))});upStore();renderApp();return}
