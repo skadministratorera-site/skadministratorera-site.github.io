@@ -1964,8 +1964,9 @@ function lvSocial(){
 }
 function lvBars(){
   var B=LV.d.bars||{};
-  return '<div class="ad-card"><h2>Home bars</h2><p class="ad-muted">The four bars in "Fast to load, tidy to hand over" on the home page. CSAT comes from real customer star ratings, Website performance is measured in each visitor\'s browser, and Orders completed comes from real orders, so nobody can edit those three. Only the progress speed number is yours.</p>'+
-   '<div class="up-g2"><label>Progress speed (0 to 100)<input type="number" min="0" max="100" data-bars="speed" value="'+(B.speed==null?90:+B.speed)+'"></label></div>'+
+  return '<div class="ad-card"><h2>Home bars and top animation</h2><p class="ad-muted">The four bars in "Fast to load, tidy to hand over" on the home page. CSAT comes from real customer star ratings, Website performance is measured in each visitor\'s browser, and Orders completed comes from real orders, so nobody can edit those three. Only the progress speed number is yours.</p>'+
+   '<div class="up-g2"><label>Progress speed (0 to 100)<input type="number" min="0" max="100" data-bars="speed" value="'+(B.speed==null?90:+B.speed)+'"></label>'+
+   '<label>Top skills animation (home page)<select data-bars="mark"><option value="new"'+(B.mark==='5c'?'':' selected')+'>New: SK, name, circling skills</option><option value="5c"'+(B.mark==='5c'?' selected':'')+'>Old one (5c): gears and orbit</option></select></label></div>'+
    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="lv-bars-save">Save and publish</button></div></div>';
 }
 function lvEditor(){return ideView()}
@@ -2114,7 +2115,7 @@ function liveClick(e){
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
-  if(a==='lv-bars-save'){var bi=document.querySelector('[data-bars=speed]'),bv=Math.min(100,Math.max(0,Math.round(+bi.value||0)));lvSave('bars',{speed:bv},'Home bars published.');return}
+  if(a==='lv-bars-save'){var bi=document.querySelector('[data-bars=speed]'),bv=Math.min(100,Math.max(0,Math.round(+bi.value||0)));lvSave('bars',{speed:bv,mark:document.querySelector('[data-bars=mark]').value},'Home bars published.');return}
   if(a==='lv-soc-save'){var o={};[].forEach.call(document.querySelectorAll('[data-soc]'),function(i){var v=i.value.trim();if(v&&!/^https?:\/\//i.test(v)){if(/^(javascript|data):/i.test(v)){return}v='https://'+v}o[i.dataset.soc]=v});lvSave('social',o,'Social links published. Visitors see them within about a minute.');return}
   if(a==='lv-ide'){goTab('content');return}
   if(a==='lv-csub'){lvRead();LV.csub=t.dataset.v;renderApp();return}
