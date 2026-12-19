@@ -2153,7 +2153,7 @@ document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='lv-ta
 function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&(LV.sub==='code'||LV.sub==='editor')&&(LV.csub==='css'||LV.csub==='js'))LV.draft[LV.csub+':'+(LV.csub==='css'?LV.cpage:LV.jpage)]=ta.value}
 function lvPrev(){var p=document.getElementById('lv-prev');if(p)p.style.background=lvGrad(LV.bl)+',#fff'}
 function liveClick(e){
-   var t=e.target.closest('[data-act]');if(!t||(t.dataset.act.indexOf('lv-')!==0&&t.dataset.act.indexOf('cco-')!==0))return;var a=t.dataset.act;
+  var t=e.target.closest('[data-act]');if(!t||(t.dataset.act.indexOf('lv-')!==0&&t.dataset.act.indexOf('cco-')!==0))return;var a=t.dataset.act;
   if(a==='lv-refresh'){LV.state='idle';renderApp();return}
   if(a==='lv-sd-prev'){var sp=lvSdRead(),url=(SITE||'https://skillsknowledge.site/')+'index.html#maint-preview='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(sp)))));window.open(url,'_blank','noopener');return}
   if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();ask('Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.'),'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
