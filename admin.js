@@ -838,7 +838,7 @@ function trkCell(o){
   return '<div class="trk">'+mine.map(function(s){return '<em class="chip ok">'+esc(s.label)+' <button type="button" class="ad-link" data-act="trk-del" data-sid="'+s.id+'" aria-label="Remove step" title="Remove">&times;</button></em>'}).join(' ')+
    '<div>'+TRK_DEF.filter(function(l){return have.indexOf(l)<0}).map(function(l){return '<button class="ad-link" type="button" data-act="trk-add" data-id="'+o.id+'" data-l="'+esc(l)+'">+ '+esc(l)+'</button>'}).join(' ')+' <button class="ad-link" type="button" data-act="trk-custom" data-id="'+o.id+'">+ Own step</button></div></div>';
 }
-function loadOrders(){O.state='loading';renderApp();uApi('admin_order_steps_all').then(function(s){O.steps=s||[]},function(){O.steps=[]}).then(function(){return uApi('admin_list_orders')}).then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
+function loadOrders(){O.state='loading';renderApp();uApi('admin_orders_extra').then(function(x){O.extra={};(x||[]).forEach(function(r){O.extra[r.order_id]=r})},function(){O.extra={}}).then(function(){return uApi('admin_order_steps_all')}).then(function(s){O.steps=s||[]},function(){O.steps=[]}).then(function(){return uApi('admin_list_orders')}).then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
 
 /* ---------------- points (reference codes, who joined, balances, rules) ---------------- */
 function loadPoints(){PT.state='loading';renderApp();Promise.all([uApi('admin_points_overview'),uApi('admin_points_hidden').catch(function(){return []})]).then(function(a){var r=a[0];PT.d=r;PT.hid=a[1]||[];PT.state='ready';renderApp()},function(e){PT.state=(e.status===404?'nosql':'error');PT.err=e.message||'';renderApp()})}
@@ -934,17 +934,27 @@ function tabNotify(){
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="nt-send">Send notification</button></div></div></div>'+
     '<div class="ad-card"><h3>Sent notifications</h3>'+(NT.list.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Message</th><th>Type</th><th>Link</th><th>Sent</th><th></th></tr></thead><tbody>'+NT.list.map(function(n){return '<tr><td><b>'+esc(n.title)+'</b><span>'+esc(n.body||'')+'</span></td><td><em class="chip'+(n.kind==='important'||n.kind==='warn'?' warn':'')+'">'+esc(n.kind||'update')+'</em></td><td>'+esc(n.link||'-')+'</td><td>'+esc(dt(n.created_at))+'</td><td><button class="btn btn-ghost btn-sm" type="button" data-act="nt-del" data-id="'+n.id+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">Nothing sent yet.</p>')+'</div>';
 }
+
+function ccoBrief(o){
+  var x=O.extra&&O.extra[o.id];if(!x||!x.title)return '';
+  return '<details class="od-brief"><summary>'+esc(x.title)+'</summary><p>'+esc(x.description)+'</p>'+((x.files||[]).length?'<ul>'+x.files.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">'+esc(f.name)+'</a> ('+Math.max(0.1,Math.round((+f.size||0)/104857.6)/10)+' MB)</li>'}).join('')+'</ul>':'<p class="ad-muted">No files.</p>')+'</details>';
+}
 function tabOrders(){
+  if(O.cco){
+    if(LV.state==='idle'){lvLoad();return '<div class="ad-head"><h1>CCO settings</h1></div><div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+    if(LV.state!=='ready')return '<div class="ad-head"><h1>CCO settings</h1></div>'+stateCard('',LV.state,LV.err,'CCO settings','lv-refresh');
+    return '<div class="ad-head"><h1>CCO settings</h1><p class="ad-muted">Prices, categories and the file storage address for Create Custom Order.</p></div><p id="lv-note" class="ad-msg" hidden></p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="cco-back">&larr; Back to orders</button></div>'+lvCco();
+  }
   var h='<div class="ad-head"><h1>Orders</h1><p class="ad-muted">Orders placed from the Buy now page. Mark them paid once you have checked the payment.</p></div>';
   if(O.state==='idle'){loadOrders();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
   if(O.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(O.state==='error'&&O.err==='noauth')return connectCard(h);
   if(O.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(O.state==='nosql'?'Orders are not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(O.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load orders. '+esc(O.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="o-refresh">Try again</button></div></div>';
-    var OL=O.list.filter(function(o){return O.st==='all'||o.status===O.st}).slice().sort(O.sort==='old'?cmpDate('created_at','old'):O.sort==='hi'?function(a,b){return b.amount-a.amount}:O.sort==='lo'?function(a,b){return a.amount-b.amount}:cmpDate('created_at','new'));
+    var OL=O.list.filter(function(o){return (O.st==='all'||o.status===O.st)&&(!O.ty||O.ty==='all'||(O.ty==='cco')===(o.item==='CCO'))}).slice().sort(O.sort==='old'?cmpDate('created_at','old'):O.sort==='hi'?function(a,b){return b.amount-a.amount}:O.sort==='lo'?function(a,b){return a.amount-b.amount}:cmpDate('created_at','new'));
   O.shown=OL.map(function(o){return o.id});
-  var rows=OL.map(function(o){return '<tr><td>#'+o.id+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+(o.phone?' · '+esc(o.phone):'')+'</span></td><td>'+esc(o.item)+'<span>'+esc(o.plan)+'</span></td><td>PKR '+Number(o.amount).toLocaleString('en-US')+(o.points_used?'<span>'+o.points_used+' points used (PKR '+Number(o.discount).toLocaleString('en-US')+' off)</span>':'')+'</td><td>'+esc(o.method)+(o.reference?'<span>'+esc(o.reference)+'</span>':'')+'</td><td><em class="chip'+(o.status==='paid'?' ok':o.status==='cancelled'?' danger':'')+'">'+esc(o.status)+'</em></td><td>'+trkCell(o)+'</td><td class="u-act">'+(o.status!=='paid'?'<button class="ad-link" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button> ':'')+(o.status!=='cancelled'?'<button class="ad-link u-danger" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel</button> ':'')+'<button class="ad-link u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></td></tr>'}).join('')||'<tr><td colspan="8" class="ad-muted">No orders yet.</td></tr>';
+  var rows=OL.map(function(o){return '<tr><td>#'+o.id+((O.extra&&O.extra[o.id]&&O.extra[o.id].order_key)?'<span class="od-key" title="Order Key">'+esc(O.extra[o.id].order_key)+'</span>':'')+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+(o.phone?' · '+esc(o.phone):'')+'</span></td><td>'+esc(o.item==='CCO'?'CCO (custom order)':o.item)+'<span>'+esc(o.plan)+'</span>'+ccoBrief(o)+'</td><td>PKR '+Number(o.amount).toLocaleString('en-US')+(o.points_used?'<span>'+o.points_used+' points used (PKR '+Number(o.discount).toLocaleString('en-US')+' off)</span>':'')+'</td><td>'+esc(o.method)+(o.reference?'<span>'+esc(o.reference)+'</span>':'')+'</td><td><em class="chip'+(o.status==='paid'?' ok':o.status==='cancelled'?' danger':'')+'">'+esc(o.status)+'</em></td><td>'+trkCell(o)+'</td><td class="u-act">'+(o.status!=='paid'?'<button class="ad-link" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button> ':'')+(o.status!=='cancelled'?'<button class="ad-link u-danger" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel</button> ':'')+'<button class="ad-link u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></td></tr>'}).join('')||'<tr><td colspan="8" class="ad-muted">No orders yet.</td></tr>';
   return h+ordersPanel(true)+
-    '<div class="ad-card"><div class="u-bar fb-sortbar">'+sortSel('o-st',O.st,[['all','Any status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Filter orders')+sortSel('o-sort',O.sort,[['new','Newest first'],['old','Oldest first'],['hi','Highest amount'],['lo','Lowest amount']],'Sort orders')+'</div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Payment</th><th>Status</th><th>Tracking steps</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="od-bar"><button class="btn btn-ghost btn-sm" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'</div>';
+    '<div class="ad-card"><div class="u-bar fb-sortbar">'+sortSel('o-ty',O.ty||'all',[['all','All orders'],['proj','Project orders'],['cco','CCO orders']],'Filter by type')+sortSel('o-st',O.st,[['all','Any status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Filter orders')+sortSel('o-sort',O.sort,[['new','Newest first'],['old','Oldest first'],['hi','Highest amount'],['lo','Lowest amount']],'Sort orders')+'<button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Payment</th><th>Status</th><th>Tracking steps</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="od-bar"><button class="btn btn-ghost btn-sm" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'</div>';
 }
 /* ---------------- feedback: comments, complaints and appeals ---------------- */
 var F={state:'idle',list:[],ap:[],err:'',kind:'all',reply:null,av:'open',sort:'new'};
@@ -1776,6 +1786,7 @@ app.addEventListener('change',function(e){
   if(t.id==='u-st'){U.st=t.value;renderApp();return}
   if(t.id==='u-sort'){U.sort=t.value;renderApp();return}
   if(t.id==='f-sort'){F.sort=t.value;renderApp();return}
+  if(t.id==='o-ty'){O.ty=t.value;renderApp();return}
   if(t.id==='o-st'){O.st=t.value;renderApp();return}
   if(t.id==='o-sort'){O.sort=t.value;renderApp();return}
   var s=t.closest&&t.closest('.u-role');if(s){uAct(uApi('admin_set_role',{uid:s.dataset.id,new_role:s.value}),'Access updated.');return}
@@ -1950,11 +1961,11 @@ var LV_ICON={cco:'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')],['cco','Custom orders',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
 }
-var LV_NEEDS={cco:1,show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
+var LV_NEEDS={show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
   var h='<header class="ad-head"><div><h1>Website control</h1><p class="ad-muted">Every setting for the website is here. Some changes are live in about a minute. Others are saved as a draft until you publish.</p></div></header>';
   var m={parts:'show',css:'editor',js:'editor',html:'editor',code:'editor'};if(m[LV.sub]){if(LV.sub==='js')IDE.cur='x:js';if(LV.sub==='html')IDE.cur='x:html';if(LV.sub==='css')IDE.cur='x:css';LV.sub=m[LV.sub]}
@@ -1963,7 +1974,7 @@ function tabLive(){
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
   if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
     if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
-  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,cco:lvCco,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
   return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
 }
 function lvShow(){return tabPages()+lvParts()}
@@ -1988,7 +1999,6 @@ var CCO_DEF={graphics:{cats:[{id:'logo',n:'Logo / identity',p:4000},{id:'poster'
   code:{cats:[{id:'website',n:'Website',p:40000},{id:'app',n:'App (APK)',p:90000}]},
   video:{cats:[{id:'reel',n:'Reel / short',p:3000},{id:'youtube',n:'YouTube video',p:5000},{id:'promo',n:'Simple promo',p:8000}]},
   ads:{google:[{id:'gsearch',n:'Search ads set',p:8000},{id:'gdisplay',n:'Display banners',p:6000},{id:'gyoutube',n:'YouTube ad',p:8000}],meta:[{id:'mset',n:'Facebook / Instagram ad set',p:8000},{id:'mcarousel',n:'Carousel ad',p:6000},{id:'mreel',n:'Reels ad',p:7000}]}};
-var CCOL={state:'idle',list:[],err:''};
 function ccoWork(){if(!LV.cco){var c=LV.d.cco,w=JSON.parse(JSON.stringify(c&&c.skills?c.skills:CCO_DEF));LV.cco={base:(c&&c.base)||'',skills:w}}return LV.cco}
 function ccoRead(){
   if(!LV.cco)return;var b=document.getElementById('cco-base');if(b)LV.cco.base=b.value.trim();
@@ -1996,15 +2006,12 @@ function ccoRead(){
 }
 function lvCco(){
   var W=ccoWork();
-  if(CCOL.state==='idle'){CCOL.state='loading';uApi('admin_cco_list').then(function(r){CCOL.list=r||[];CCOL.state='ready';if(LV.sub==='cco')renderApp()},function(e){CCOL.state='error';CCOL.err=(e&&e.message)||'';if(LV.sub==='cco')renderApp()})}
-  var h='<div class="ad-card"><h2>Custom orders (CCO)</h2><p class="ad-muted">These are the choices and prices people see on the "Create Custom Order" form of each skill. The price a customer pays is always taken from here on the server. A category with price 0 is hidden.</p>'+
+  var h='<div class="ad-card"><h2>CCO settings</h2><p class="ad-muted">These are the choices and prices people see on the "Create Custom Order" form of each skill. The price a customer pays is always taken from here on the server. A category with price 0 is hidden.</p>'+
    '<div class="up-g2"><label>File storage address (R2 public address, starts with https://)<input id="cco-base" value="'+esc(W.base)+'" placeholder="https://pub-xxxx.r2.dev" autocomplete="off" spellcheck="false"></label></div></div>';
   CCO_G.forEach(function(g){var k=g[0]+'.'+g[1],arr=W.skills[g[0]][g[1]]||(W.skills[g[0]][g[1]]=[]);
     h+='<div class="ad-card"><h3>'+g[2]+'</h3>'+arr.map(function(r,i){return '<div class="up-g2" style="grid-template-columns:2fr 1fr auto;align-items:end"><label>Name<input data-cg="'+k+'" data-ci="'+i+'" data-cf="n" value="'+esc(r.n)+'" maxlength="40"></label><label>Price (PKR)<input type="number" min="0" data-cg="'+k+'" data-ci="'+i+'" data-cf="p" value="'+(+r.p||0)+'"></label><button type="button" class="ad-link" data-act="cco-del" data-g="'+k+'" data-i="'+i+'">Remove</button></div>'}).join('')+
      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost" type="button" data-act="cco-add" data-g="'+k+'">Add a category</button></div></div>'});
   h+='<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="cco-save">Save and publish</button></div>';
-  h+='<div class="ad-card"><h2>Requests</h2>'+(CCOL.state==='ready'?(CCOL.list.length?'<div class="ad-tw"><table class="ad-t"><thead><tr><th>Order Key</th><th>Customer</th><th>Order</th><th>Details</th></tr></thead><tbody>'+CCOL.list.map(function(o){
-     return '<tr><td><b>'+esc(o.order_key)+'</b><span>#'+o.order_id+' · '+esc(o.status||'')+'</span></td><td><b>'+esc(o.name||'')+'</b><span>'+esc(o.email||'')+'</span></td><td>'+esc(o.skill)+(o.platform?' ('+esc(o.platform)+')':'')+'<span>'+esc(o.category)+' · PKR '+Number(o.amount||0).toLocaleString('en-US')+'</span></td><td><details><summary>'+esc(o.title)+'</summary><p style="white-space:pre-wrap;max-width:520px">'+esc(o.description)+'</p>'+((o.files||[]).length?'<ul>'+o.files.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">'+esc(f.name)+'</a> ('+Math.max(1,Math.round((+f.size||0)/1048576*10)/10)+' MB)</li>'}).join('')+'</ul>':'<p class="ad-muted">No files.</p>')+'</details></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No custom orders yet.</p>'):(CCOL.state==='error'?'<p class="ad-msg warn">Could not load. Run supabase-cco.sql in the Supabase SQL Editor. '+esc(CCOL.err)+'</p>':'<p class="ad-muted">Loading…</p>'))+'</div>';
   return h;
 }
 function lvEditor(){return ideView()}
@@ -2153,6 +2160,8 @@ function liveClick(e){
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
+  if(a==='cco-gear'){O.cco=true;renderApp();return}
+  if(a==='cco-back'){ccoRead();O.cco=false;renderApp();return}
   if(a==='cco-add'||a==='cco-del'||a==='cco-save'){
     ccoRead();var W=ccoWork();
     if(a==='cco-add'){var g=t.dataset.g.split('.');W.skills[g[0]][g[1]].push({id:'c'+Date.now().toString(36),n:'New category',p:1000});renderApp();return}
@@ -2163,7 +2172,7 @@ function liveClick(e){
   if(a==='lv-soc-save'){var o={};[].forEach.call(document.querySelectorAll('[data-soc]'),function(i){var v=i.value.trim();if(v&&!/^https?:\/\//i.test(v)){if(/^(javascript|data):/i.test(v)){return}v='https://'+v}o[i.dataset.soc]=v});lvSave('social',o,'Social links published. Visitors see them within about a minute.');return}
   if(a==='lv-ide'){goTab('content');return}
   if(a==='lv-csub'){lvRead();LV.csub=t.dataset.v;renderApp();return}
-  if(a==='lv-sub'){lvRead();if(LV.sub==='cco')ccoRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
+  if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
   if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
   if(a==='lv-hide-del'){var h2=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});lvSave('hide',h2).then(renderApp);return}
   if(a==='lv-col'){LV.bl[+t.dataset.i].c=t.dataset.c;var inp=app.querySelector('input[type=color][data-i="'+t.dataset.i+'"]');if(inp)inp.value=t.dataset.c;lvPrev();return}
