@@ -1002,3 +1002,5 @@ body.nav-off .sb-me{justify-content:center;margin:10px 10px 12px;padding:.45rem}
 .ad-card .up-lbl{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--soft2,#f3f3f5);overflow:hidden}
 .ad-card .up-lbl select{flex:none;width:3.6rem;min-width:0;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent;font-size:1.25rem;text-align:center;padding:.55rem .4rem;cursor:pointer}
 .ad-card .up-lbl input{flex:1;min-width:0;border:0;border-radius:0;background:transparent}
+
+.fb-title{margin:.2rem 0 .1rem;font:800 1rem inherit}
