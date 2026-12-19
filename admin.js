@@ -1934,15 +1934,15 @@ function lvHidden(page,sel){return (LV.d.hide||[]).some(function(h){return h.sel
 function lvPageName(p){for(var i=0;i<LV_PAGES.length;i++)if(LV_PAGES[i][0]===p)return LV_PAGES[i][1];return p}
 function lvBlobs(){var b=LV.d.blobs;return (b&&b.list&&b.list.length)?b.list:LV_BLOBS.map(function(x){return Object.assign({},x)})}
 function lvGrad(list){return list.map(function(x){var n=parseInt((x.c||'#9b5cff').slice(1),16),s=+x.s||380;return 'radial-gradient('+s+'px '+Math.round(s*.86)+'px at '+x.x+'% '+x.y+'px,rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+((+x.b||0)/100)+'),transparent 70%)'}).join(',')}
-var LV_ICON={show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',lists:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
+var LV_ICON={cco:'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/>',show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',lists:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')],['cco','Custom orders',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
 }
-var LV_NEEDS={show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
+var LV_NEEDS={cco:1,show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
   var h='<header class="ad-head"><div><h1>Website control</h1><p class="ad-muted">Every setting for the website is here. Some changes are live in about a minute. Others are saved as a draft until you publish.</p></div></header>';
   var m={parts:'show',css:'editor',js:'editor',html:'editor',code:'editor'};if(m[LV.sub]){if(LV.sub==='js')IDE.cur='x:js';if(LV.sub==='html')IDE.cur='x:html';if(LV.sub==='css')IDE.cur='x:css';LV.sub=m[LV.sub]}
@@ -1951,7 +1951,7 @@ function tabLive(){
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
   if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
     if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
-  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,cco:lvCco,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
   return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
 }
 function lvShow(){return tabPages()+lvParts()}
@@ -1968,6 +1968,32 @@ function lvBars(){
    '<div class="up-g2"><label>Progress speed (0 to 100)<input type="number" min="0" max="100" data-bars="speed" value="'+(B.speed==null?90:+B.speed)+'"></label>'+
    '<label>Top skills animation (home page)<select data-bars="mark"><option value="new"'+(B.mark==='5c'?'':' selected')+'>New: SK, name, circling skills</option><option value="5c"'+(B.mark==='5c'?' selected':'')+'>Old one (5c): gears and orbit</option></select></label></div>'+
    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="lv-bars-save">Save and publish</button></div></div>';
+}
+
+/* ---- Custom orders (CCO): prices per category, file storage address, and the requests people sent ---- */
+var CCO_G=[['graphics','cats','Graphic design'],['code','cats','Coding (website, app)'],['video','cats','Video editing (basic)'],['ads','google','Ads: Google tab'],['ads','meta','Ads: Meta tab']];
+var CCO_DEF={graphics:{cats:[{id:'logo',n:'Logo / identity',p:4000},{id:'poster',n:'Poster',p:6000},{id:'thumbnail',n:'Thumbnail',p:1500},{id:'social',n:'Social media post set',p:2000},{id:'adcreative',n:'Ad creative',p:3000}]},
+  code:{cats:[{id:'website',n:'Website',p:40000},{id:'app',n:'App (APK)',p:90000}]},
+  video:{cats:[{id:'reel',n:'Reel / short',p:3000},{id:'youtube',n:'YouTube video',p:5000},{id:'promo',n:'Simple promo',p:8000}]},
+  ads:{google:[{id:'gsearch',n:'Search ads set',p:8000},{id:'gdisplay',n:'Display banners',p:6000},{id:'gyoutube',n:'YouTube ad',p:8000}],meta:[{id:'mset',n:'Facebook / Instagram ad set',p:8000},{id:'mcarousel',n:'Carousel ad',p:6000},{id:'mreel',n:'Reels ad',p:7000}]}};
+var CCOL={state:'idle',list:[],err:''};
+function ccoWork(){if(!LV.cco){var c=LV.d.cco,w=JSON.parse(JSON.stringify(c&&c.skills?c.skills:CCO_DEF));LV.cco={base:(c&&c.base)||'',skills:w}}return LV.cco}
+function ccoRead(){
+  if(!LV.cco)return;var b=document.getElementById('cco-base');if(b)LV.cco.base=b.value.trim();
+  [].forEach.call(document.querySelectorAll('[data-cg]'),function(i){var g=i.dataset.cg.split('.'),arr=LV.cco.skills[g[0]][g[1]];var r=arr[+i.dataset.ci];if(!r)return;if(i.dataset.cf==='n')r.n=i.value;else r.p=Math.max(0,Math.round(+i.value||0))});
+}
+function lvCco(){
+  var W=ccoWork();
+  if(CCOL.state==='idle'){CCOL.state='loading';uApi('admin_cco_list').then(function(r){CCOL.list=r||[];CCOL.state='ready';if(LV.sub==='cco')renderApp()},function(e){CCOL.state='error';CCOL.err=(e&&e.message)||'';if(LV.sub==='cco')renderApp()})}
+  var h='<div class="ad-card"><h2>Custom orders (CCO)</h2><p class="ad-muted">These are the choices and prices people see on the "Create Custom Order" form of each skill. The price a customer pays is always taken from here on the server. A category with price 0 is hidden.</p>'+
+   '<div class="up-g2"><label>File storage address (R2 public address, starts with https://)<input id="cco-base" value="'+esc(W.base)+'" placeholder="https://pub-xxxx.r2.dev" autocomplete="off" spellcheck="false"></label></div></div>';
+  CCO_G.forEach(function(g){var k=g[0]+'.'+g[1],arr=W.skills[g[0]][g[1]]||(W.skills[g[0]][g[1]]=[]);
+    h+='<div class="ad-card"><h3>'+g[2]+'</h3>'+arr.map(function(r,i){return '<div class="up-g2" style="grid-template-columns:2fr 1fr auto;align-items:end"><label>Name<input data-cg="'+k+'" data-ci="'+i+'" data-cf="n" value="'+esc(r.n)+'" maxlength="40"></label><label>Price (PKR)<input type="number" min="0" data-cg="'+k+'" data-ci="'+i+'" data-cf="p" value="'+(+r.p||0)+'"></label><button type="button" class="ad-link" data-act="cco-del" data-g="'+k+'" data-i="'+i+'">Remove</button></div>'}).join('')+
+     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost" type="button" data-act="cco-add" data-g="'+k+'">Add a category</button></div></div>'});
+  h+='<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="cco-save">Save and publish</button></div>';
+  h+='<div class="ad-card"><h2>Requests</h2>'+(CCOL.state==='ready'?(CCOL.list.length?'<div class="ad-tw"><table class="ad-t"><thead><tr><th>Order Key</th><th>Customer</th><th>Order</th><th>Details</th></tr></thead><tbody>'+CCOL.list.map(function(o){
+     return '<tr><td><b>'+esc(o.order_key)+'</b><span>#'+o.order_id+' · '+esc(o.status||'')+'</span></td><td><b>'+esc(o.name||'')+'</b><span>'+esc(o.email||'')+'</span></td><td>'+esc(o.skill)+(o.platform?' ('+esc(o.platform)+')':'')+'<span>'+esc(o.category)+' · PKR '+Number(o.amount||0).toLocaleString('en-US')+'</span></td><td><details><summary>'+esc(o.title)+'</summary><p style="white-space:pre-wrap;max-width:520px">'+esc(o.description)+'</p>'+((o.files||[]).length?'<ul>'+o.files.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">'+esc(f.name)+'</a> ('+Math.max(1,Math.round((+f.size||0)/1048576*10)/10)+' MB)</li>'}).join('')+'</ul>':'<p class="ad-muted">No files.</p>')+'</details></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No custom orders yet.</p>'):(CCOL.state==='error'?'<p class="ad-msg warn">Could not load. Run supabase-cco.sql in the Supabase SQL Editor. '+esc(CCOL.err)+'</p>':'<p class="ad-muted">Loading…</p>'))+'</div>';
+  return h;
 }
 function lvEditor(){return ideView()}
 function lvCodeIde(){
@@ -2115,11 +2141,17 @@ function liveClick(e){
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
+  if(a==='cco-add'||a==='cco-del'||a==='cco-save'){
+    ccoRead();var W=ccoWork();
+    if(a==='cco-add'){var g=t.dataset.g.split('.');W.skills[g[0]][g[1]].push({id:'c'+Date.now().toString(36),n:'New category',p:1000});renderApp();return}
+    if(a==='cco-del'){var g2=t.dataset.g.split('.');W.skills[g2[0]][g2[1]].splice(+t.dataset.i,1);renderApp();return}
+    var base=(W.base||'').replace(/\/+$/,'');if(base&&!/^https:\/\//.test(base)){lvNote('The file storage address must start with https://',true);return}
+    lvSave('cco',{v:1,base:base,skills:W.skills},'Custom order prices published.');return}
   if(a==='lv-bars-save'){var bi=document.querySelector('[data-bars=speed]'),bv=Math.min(100,Math.max(0,Math.round(+bi.value||0)));lvSave('bars',{speed:bv,mark:document.querySelector('[data-bars=mark]').value},'Home bars published.');return}
   if(a==='lv-soc-save'){var o={};[].forEach.call(document.querySelectorAll('[data-soc]'),function(i){var v=i.value.trim();if(v&&!/^https?:\/\//i.test(v)){if(/^(javascript|data):/i.test(v)){return}v='https://'+v}o[i.dataset.soc]=v});lvSave('social',o,'Social links published. Visitors see them within about a minute.');return}
   if(a==='lv-ide'){goTab('content');return}
   if(a==='lv-csub'){lvRead();LV.csub=t.dataset.v;renderApp();return}
-  if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
+  if(a==='lv-sub'){lvRead();if(LV.sub==='cco')ccoRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
   if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
   if(a==='lv-hide-del'){var h2=(LV.d.hide||[]).filter(function(x){return !(x.sel===t.dataset.sel&&(x.page||'*')===t.dataset.page)});lvSave('hide',h2).then(renderApp);return}
   if(a==='lv-col'){LV.bl[+t.dataset.i].c=t.dataset.c;var inp=app.querySelector('input[type=color][data-i="'+t.dataset.i+'"]');if(inp)inp.value=t.dataset.c;lvPrev();return}
