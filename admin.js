@@ -303,7 +303,8 @@ var SECTIONS=[['stats','Abilities numbers'],['services','Services (skills list)'
 /* ---------------- UI state ---------------- */
 var ui={tab:(function(){try{var t=sessionStorage.getItem('sk_adm_tab');return t&&t!=='content'?(/^(pages|settings|publish)$/.test(t)?'live':t):'overview'}catch(e){return 'overview'}})(),col:'home:svc-list',edit:null,msg:null,pv:null,dev:'desktop'};
 function flash(text,kind){ui.msg={text:text,kind:kind||'ok'};}
-function msgHtml(){var m=ui.msg;ui.msg=null;return m?'<p class="ad-msg '+m.kind+'" role="status">'+esc(m.text)+'</p>':''}
+function barShow(m){var bar=document.querySelector('.ad-bar');if(!bar)return;var o=bar.querySelector('.ad-note');if(o)o.remove();o=document.createElement('div');o.className='ad-note '+m.kind;o.setAttribute('role','status');o.textContent=m.text;bar.appendChild(o);clearTimeout(barShow.t);barShow.t=setTimeout(function(){o.classList.add('out');setTimeout(function(){o.remove()},300)},4200)}
+function msgHtml(){var m=ui.msg;ui.msg=null;if(m&&document.body.dataset.v!=='gate'){barShow(m);return ''}return m?'<p class="ad-msg '+m.kind+'" role="status">'+esc(m.text)+'</p>':''}
 function rerender(){if(app.dataset.view==='app')renderApp()}
 
 
@@ -565,7 +566,10 @@ function loadUsers(){
 }
 function uMeta(r){return uApi('admin_users_meta').then(function(m){var by={};(m||[]).forEach(function(x){by[x.id]=x});(r||[]).forEach(function(x){var y=by[x.id];if(y){x.photo=y.photo||'';x.provider=y.provider||x.provider}});return r},function(){return r})}
 function provOf(p){p=String(p||'').toLowerCase();return p==='google'?['Google','g']:(p==='azure'||p==='microsoft')?['Microsoft','m']:['Skaiya','s']}
-function provTag(p){var v=provOf(p);return '<span class="pv pv-'+v[1]+'" title="Signed in with '+v[0]+'">'+v[0]+'</span>'}
+var PVI={g:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7.9-6.2C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.3 0 11.7-2.1 15.6-5.7l-7.5-5.8c-2.1 1.4-4.8 2.3-8.1 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>',
+ m:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M1 1h10.5v10.5H1z"/><path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00A4EF" d="M1 12.5h10.5V23H1z"/><path fill="#FFB900" d="M12.5 12.5H23V23H12.5z"/></svg>',
+ s:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><defs><linearGradient id="skgp" x1="0" x2="24" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff4fa3"/><stop offset=".5" stop-color="#9b5cff"/><stop offset="1" stop-color="#1fb6ff"/></linearGradient></defs><path stroke="url(#skgp)" d="M2 18c4-9 7-9 10-3s6 3 10-8"/><path stroke="url(#skgp)" d="M2 13c3-6 6-6 9-2" opacity=".55"/></svg>'};
+function provTag(p){var v=provOf(p);return '<span class="pv pv-'+v[1]+'" title="Signed in with '+v[0]+'" role="img" aria-label="'+v[0]+'">'+PVI[v[1]]+'</span>'}
 function loadUsersQuiet(){return uApi('admin_list_users').then(function(r){return uMeta(r)}).then(function(r){U.list=r||[];U.state='ready';renderApp()})}
 setInterval(function(){if((ui.tab==='users'||ui.tab==='admins')&&U.state==='ready'&&!document.hidden&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))loadUsersQuiet().catch(function(){})},30000);
 function uWhen(d){try{return d?new Date(d).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'Never'}catch(e){return ''}}
@@ -591,7 +595,7 @@ function uRows(){
   if(!L.length)return '<tr><td colspan="6" class="ad-muted">No users match.</td></tr>';
   return L.map(function(x){
     var n=nameOf(x),open=U.open===x.id,fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage');
-    return '<tr><td><div class="u-who">'+avatarHtml(x.photo,n)+'<div><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></div></div></td><td class="u-mail">'+provTag(x.provider)+'<span>'+esc(x.email)+'</span></td><td>'+esc(uWhen(x.created_at))+'</td>'+
+    return '<tr><td><div class="u-who">'+avatarHtml(x.photo,n)+'<div><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></div></div></td><td><div class="u-mail">'+provTag(x.provider)+'<span>'+esc(x.email)+'</span></div></td><td>'+esc(uWhen(x.created_at))+'</td>'+
       '<td class="u-st">'+uStatus(x)+'</td>'+
       '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+(can('umanage')?'':' disabled')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
       '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
@@ -955,13 +959,13 @@ function tabOrders(){
   if(O.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(O.state==='nosql'?'Orders are not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(O.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load orders. '+esc(O.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="o-refresh">Try again</button></div></div>';
     var isC=function(o){return o.item==='CCO'},ty=O.ty==='cco'?'cco':'common';
     var nC=O.list.filter(isC).length,nP=O.list.length-nC;
-    var OL=O.list.filter(function(o){return (ty==='cco')===isC(o)&&(O.st==='all'||o.status===O.st)}).slice().sort(cmpDate('created_at','new'));
+    var OL=O.list.filter(function(o){return (ty==='cco')===isC(o)&&(O.st==='all'||o.status===O.st)}).slice().sort(cmpDate('created_at',O.sort==='old'?'old':'new'));
   O.shown=OL.map(function(o){return o.id});
   var chipC=function(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'?' danger':'')+'">'+esc(st)+'</em>'};
   var rows=OL.map(function(o){var x=O.extra&&O.extra[o.id];return '<tr class="od-row'+(O.open===o.id?' on':'')+'" tabindex="0" data-act="o-open" data-id="'+o.id+'"><td><b>#'+o.id+'</b>'+(x&&x.order_key?'<span class="od-key" title="Order Key">'+esc(x.order_key)+'</span>':'')+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+'</span></td><td>'+esc(isC(o)?(x&&x.title?x.title:'Custom order'):o.item)+'<span>'+esc(o.plan)+'</span></td><td>PKR '+Number(o.amount).toLocaleString('en-US')+'</td><td>'+chipC(o.status)+'</td><td class="od-when">'+esc(uAgo(o.created_at))+'</td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">No orders here yet.</td></tr>';
   var stSeg='<div class="seg seg-sub od-st" role="group" aria-label="Status">'+[['all','All'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']].map(function(x){return '<button type="button" data-act="o-st" data-v="'+x[0]+'"'+(O.st===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>';
   return h+ordersPanel(true)+ordSplit()+
-    '<div class="ad-card"><div class="od-bar"><div class="seg od-ty" role="group" aria-label="Order kind"><button type="button" data-act="o-ty" data-v="common"'+(ty==='common'?' aria-current="true"':'')+'>Common Orders'+cnt(true,nP)+'</button><button type="button" data-act="o-ty" data-v="cco"'+(ty==='cco'?' aria-current="true"':'')+'>Create Custom Order (CCO)'+cnt(true,nC)+'</button></div>'+stSeg+'<button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>'+
+    '<div class="ad-card"><div class="od-top"><div class="seg od-ty" role="group" aria-label="Order kind"><button type="button" data-act="o-ty" data-v="common"'+(ty==='common'?' aria-current="true"':'')+'>Common Orders'+cnt(true,nP)+'</button><button type="button" data-act="o-ty" data-v="cco"'+(ty==='cco'?' aria-current="true"':'')+'>Create Custom Order (CCO)'+cnt(true,nC)+'</button></div><div class="od-bar2">'+stSeg+'<button class="od-sort'+(O.sort==='old'?' old':'')+'" type="button" data-act="o-sort" aria-label="Sort" data-tip="'+(O.sort==='old'?'Oldest first':'Newest first')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v13M2.5 14.5L5 18l2.5-3.5"/><path d="M11 6h10M11 11h7.5M11 16h5M11 21h2.5"/></svg></button><button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>'+
     '<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Status</th><th>Placed</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="ad-btns" style="justify-content:flex-end"><button class="ad-link u-danger" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'<p class="ad-muted od-hint">Click an order to open all its details.</p></div>'+ordSide();
 }
 /* three small circles: share of CCO, CCO pending, common pending/done */
@@ -1070,11 +1074,22 @@ var RD=null; /* default rights of each rank, set by the owner (falls back to the
 function rankDef(r){return (RD&&RD[r])||RCAP[r]||[]}
 var animT=0;
 /* how the admin page looks for this person: size and the side panel (kept in this browser only) */
-var VW={z:'s',nav:true,th:''};
-try{var vv=JSON.parse(localStorage.getItem('sk_adm_view')||'null');if(vv){if(/^[sml]$/.test(vv.z))VW.z=vv.z;VW.nav=vv.nav!==false;if(vv.th==='dark'||vv.th==='light')VW.th=vv.th}}catch(e){}
+var VW={z:'s',nav:true,th:'',col:'',cm:'a'};
+try{var vv=JSON.parse(localStorage.getItem('sk_adm_view')||'null');if(vv){if(/^[sml]$/.test(vv.z))VW.z=vv.z;VW.nav=vv.nav!==false;if(vv.th==='dark'||vv.th==='light')VW.th=vv.th;if(/^#[0-9a-f]{6}$/i.test(vv.col||''))VW.col=vv.col;if(/^[bia]$/.test(vv.cm||''))VW.cm=vv.cm}}catch(e){}
 function saveView(){try{localStorage.setItem('sk_adm_view',JSON.stringify(VW))}catch(e){}}
 function themeNow(){return VW.th||((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light')}
-function applyView(){document.body.dataset.z=VW.z;document.body.classList.toggle('nav-off',!VW.nav);document.documentElement.dataset.theme=document.body.dataset.v==='app'?themeNow():'light'}
+var PAL=[['#7c3aed','Purple'],['#2563eb','Blue'],['#0891b2','Teal'],['#16a34a','Green'],['#ea580c','Orange'],['#dc2626','Red'],['#db2777','Pink'],['#111827','Black']];
+function applyColour(){var b=document.body.style,c=VW.col;['--acc','--on-acc','--ic'].forEach(function(k){b.removeProperty(k)});if(!c)return;
+  var r=parseInt(c.slice(1,3),16),g=parseInt(c.slice(3,5),16),bl=parseInt(c.slice(5,7),16),lum=(0.299*r+0.587*g+0.114*bl)/255,dark=themeNow()==='dark',base=dark?'#9d6cff':'#7c3aed';
+  if(VW.cm!=='i'){b.setProperty('--acc',c);b.setProperty('--on-acc',lum>0.62?'#0b0b0e':'#fff')}
+  b.setProperty('--ic',VW.cm==='b'?base:c)}
+function palPop(btn){var o=document.getElementById('pal-pop');if(o){o.remove();return}
+  o=document.createElement('div');o.id='pal-pop';o.className='pal';o.setAttribute('role','dialog');o.setAttribute('aria-label','Admin colours');
+  var draw=function(){o.innerHTML='<p class="pal-t">Admin colour</p><div class="pal-sw">'+PAL.map(function(p){return '<button type="button" class="pal-c'+(VW.col===p[0]?' on':'')+'" data-pc="'+p[0]+'" style="background:'+p[0]+'" title="'+p[1]+'" aria-label="'+p[1]+'"></button>'}).join('')+'</div><div class="seg pal-m" role="group" aria-label="Where to use it">'+[['b','Buttons'],['i','Icons'],['a','Both']].map(function(m){return '<button type="button" data-pm="'+m[0]+'"'+(VW.cm===m[0]?' aria-current="true"':'')+'>'+m[1]+'</button>'}).join('')+'</div><button type="button" class="ad-link" data-pc="">Back to the original purple</button>'};
+  draw();document.body.appendChild(o);
+  o.addEventListener('click',function(e){var c=e.target.closest('[data-pc]'),m=e.target.closest('[data-pm]');if(c){VW.col=c.dataset.pc;saveView();applyColour();draw()}if(m){VW.cm=m.dataset.pm;saveView();applyColour();draw()}});
+  setTimeout(function(){document.addEventListener('click',function f(e){if(!o.contains(e.target)&&!btn.contains(e.target)){o.remove();document.removeEventListener('click',f)}})},0)}
+function applyView(){document.body.dataset.z=VW.z;document.body.classList.toggle('nav-off',!VW.nav);document.documentElement.dataset.theme=document.body.dataset.v==='app'?themeNow():'light';applyColour()}
 /* only the part under a heading fades; the rest of the page and the side panel stay still */
 function smoothPart(fn,sel){
   clearTimeout(animT);
@@ -1120,7 +1135,7 @@ function renderApp(){
   if(!pend&&ui.tab==='content'&&renderStudio())return;
   delete document.body.dataset.studio;
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">'+(rankOf()==='vadmin'?'Send for approval':'Publish')+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
-  acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
+  acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-pal" aria-label="Admin colours" title="Admin colours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
   var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security']]];
   var navBadge=function(id){return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
@@ -1129,6 +1144,7 @@ function renderApp(){
     '<button type="button" class="sb-tg" data-act="v-nav" aria-label="'+(VW.nav?'Hide the side panel':'Show the side panel')+'" title="'+(VW.nav?'Hide the side panel':'Show the side panel')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>'+
     '<div class="sb-scroll">'+GRP.map(function(g){var items=g[1].map(function(id){return TABS.filter(function(t){return t[0]===id&&canTab(id)})[0]}).filter(Boolean);if(!items.length)return '';
       return '<div class="sb-g"><p class="sb-l">'+g[0]+'</p>'+items.map(function(t){return '<button type="button" class="sb-i" data-tab="'+t[0]+'" title="'+esc(t[1])+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+esc(t[1])+'</span>'+navBadge(t[0])+'</button>'}).join('')+'</div>'}).join('')+'</div>'+
+    (canTab('content')?'<div class="sb-ideg"><button type="button" class="sb-i sb-ide" data-tab="content" title="IDE: lists, texts and code of the website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>IDE</span></button></div>':'')+
     '<button type="button" class="sb-me" data-tab="profile" title="'+esc(ME.last_login?'Last login '+dtFmt(ME.last_login):'First login')+'" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span><b>'+esc(meName())+'</b><small>'+esc(RANKN[rankOf()])+'</small></span></button></aside>';
   var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
@@ -1143,7 +1159,7 @@ function renderApp(){
     window.scrollTo(0,same?y0:0);
   }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
   app.__tab=ui.tab;
-  enhance(app);lnSync();ideAfter();
+  enhance(app);lnSync();ideAfter();upPvSync();
   var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
     var em=$('#g-e').value.trim(),us=$('#g-u').value.trim(),p=$('#g-p').value,p2=$('#g-p2').value,er=$('#g-err');
     function bad(t){er.textContent=t;er.hidden=false}er.hidden=true;
@@ -1160,7 +1176,7 @@ function ovExtra(rows,pagesOn){
   var A=[];
   if(can('live')){A.push(go('show','Show or hide pages','Turn pages and sections on or off','<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'));
     A.push(go('texts','Edit texts','Main wording and skills count','<path d="M5 6h14M12 6v13M8 19h8"/>'));
-    A.push(go('editor','Open the IDE','Edit lists with a live preview','<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'));
+    A.push('<button type="button" class="ov-act" data-tab="content"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span><b>Open the IDE</b><small>Lists, texts and code with a live preview</small></span></button>');
     A.push(go('publish','Publish','Send your draft to the live site','<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'))}
   var N=[],off=PAGES.filter(function(p){return (draft.settings.pages||{})[p[0]]===false});
   if(dirty())N.push(['warn','You have unpublished changes.','publish','Publish now']);
@@ -1235,7 +1251,7 @@ function treeHtml(){
 }
 function shellHtml(){
   return '<div class="st" id="studio"><header class="st-bar"><button type="button" class="st-back" data-tab="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Admin</button>'+
-    '<b class="st-title">Content editor</b><span class="st-status" id="st-status"></span><span class="st-sp"></span>'+
+    '<b class="st-title">IDE</b><div class="seg st-mode" role="group" aria-label="IDE mode"><button type="button" data-act="st-mode" data-v="lists">Lists and texts</button><button type="button" data-act="st-mode" data-v="code">Code</button></div><span class="st-status" id="st-status"></span><span class="st-sp"></span>'+
     '<button type="button" class="btn btn-solid btn-sm" data-tab="live" data-sub="publish">Publish…</button></header>'+
    '<div class="st-body" id="st-body"><section class="st-left" aria-label="Content"><nav class="st-tree" id="st-tree" aria-label="Lists"></nav><div class="st-edit" id="st-edit"></div></section>'+
    '<div class="st-vs" id="st-vs" role="separator" aria-orientation="vertical" aria-label="Resize panels"></div>'+
@@ -1271,6 +1287,9 @@ function renderStudio(){
   document.body.dataset.studio='1';
   var c=colOf(),sh=$('#studio');
   if(!sh){app.dataset.shell='';app.innerHTML=shellHtml();wireStudio();enhance($('.st-pvbar'))}
+  [].forEach.call(document.querySelectorAll('.st-mode button'),function(b){if(b.dataset.v===(ui.stmode==='code'?'code':'lists'))b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+  if(ui.stmode==='code'){var bd=$('#st-body');if(bd){bd.className='st-body code';bd.innerHTML='<div class="id-wrap">'+ideView(true)+'</div>';ideAfter();var s0=$('#st-status');if(s0){var d0=dirty();s0.textContent=d0?'Unpublished changes':'Everything is published';s0.className='st-status '+(d0?'warn':'ok')}}return true}
+  if(sh&&!$('#st-tree')){sh.remove();app.innerHTML=shellHtml();wireStudio();enhance($('.st-pvbar'));sh=$('#studio')}
   var ed=$('#st-edit'),top=ed?ed.scrollTop:0;
   $('#st-tree').innerHTML=treeHtml();
   ed.innerHTML=msgHtml()+(ui.edit!==null?editorHtml(c):listHtml(c));enhance(ed);ed.scrollTop=ui.edit!==null?0:top;
@@ -1618,6 +1637,7 @@ function onClick(e){
   if(t.dataset.col&&!t.dataset.act){ui.col=t.dataset.col;ui.edit=null;ui.pv=null;renderApp();return}
   var a=t.dataset.act,i=+t.dataset.i,c=COLS.filter(function(x){return x.id===ui.col})[0]||COLS[0];
   if(a==='v-nav'){VW.nav=!VW.nav;saveView();applyView();var tg=document.querySelector('.sb-tg');if(tg){tg.setAttribute('aria-label',VW.nav?'Hide the side panel':'Show the side panel');tg.title=tg.getAttribute('aria-label')}return}
+  if(a==='v-pal'){palPop(t);return}
   if(a==='v-theme'){VW.th=themeNow()==='dark'?'light':'dark';saveView();applyView();return}
   if(a==='v-size'){setTimeout(function(){pop(t,[{v:'s',t:'Small',on:VW.z==='s'},{v:'m',t:'Medium',on:VW.z==='m'},{v:'l',t:'Large',on:VW.z==='l'}],function(v){VW.z=v;saveView();applyView()})},0);return}
   if(a==='logout'){endSession();draft=null;ME=null;LOGIN_MSG='';view();return}
@@ -1691,6 +1711,7 @@ function onClick(e){
   if(a==='f-menu'){e.stopPropagation();fbMenu(t,+t.dataset.id);return}
   if(a==='o-open'){O.open=+t.dataset.id;renderApp();return}
   if(a==='o-close'){O.open=null;renderApp();return}
+  if(a==='o-sort'){O.sort=O.sort==='old'?'new':'old';renderApp();return}
   if(a==='o-st'){O.st=t.dataset.v;renderApp();return}
   if(a==='o-ty'){O.ty=t.dataset.v;O.st='all';O.open=null;renderApp();return}
   if(a==='o-set'){uApi('admin_set_order',{p_id:+t.dataset.id,p_status:t.dataset.s}).then(function(){flash('Order updated.');loadOrders()},function(er){flash(er.message||'Failed.','err');renderApp()});return}
@@ -1853,7 +1874,7 @@ function can(p){return !!(ME&&(ME.is_owner||(ME.perms||[]).indexOf(p)>-1))}
 function vbOf(r){r=r||'vadmin';return VB.replace('class="vb"','class="vb vb-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'"')}
 function rankChip(r){r=r||'vadmin';return '<em class="rk rk-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'">'+(RANKN[r]||r)+'</em>'}
 function ini(s){return esc(String(s||'?').trim().charAt(0).toUpperCase())}
-function avatarHtml(av,name,cls){return av?'<img class="av '+(cls||'')+'" src="'+esc(av)+'" alt="">':'<span class="av '+(cls||'')+'">'+ini(name)+'</span>'}
+function avatarHtml(av,name,cls){return av?'<img class="av '+(cls||'')+'" src="'+esc(av)+'" alt="" referrerpolicy="no-referrer" data-n="'+esc(ini(name))+'">':'<span class="av '+(cls||'')+'">'+ini(name)+'</span>'}
 function meName(){return (PRF.d&&PRF.d.username)||(ME&&ME.username)||(ME&&ME.name)||(ME&&ME.is_owner?'SkillsKnowledge':'Admin')}
 function tm(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 function fail(er,fb){return (er&&er.message&&!/^(noauth|nosupabase)$/.test(er.message)?er.message:fb||'That did not work. Please try again.')}
@@ -1999,14 +2020,14 @@ var LV_ICON={cco:'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['editor','Page editor (IDE)',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
 }
 var LV_NEEDS={show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
   var h='<header class="ad-head"><div><h1>Website control</h1><p class="ad-muted">Every setting for the website is here. Some changes are live in about a minute. Others are saved as a draft until you publish.</p></div></header>';
-  var m={parts:'show',css:'editor',js:'editor',html:'editor',code:'editor'};if(m[LV.sub]){if(LV.sub==='js')IDE.cur='x:js';if(LV.sub==='html')IDE.cur='x:html';if(LV.sub==='css')IDE.cur='x:css';LV.sub=m[LV.sub]}
+  var m={parts:'show',css:'show',js:'show',html:'show',code:'show',editor:'show'};if(m[LV.sub]){if(LV.sub==='js')IDE.cur='x:js';if(LV.sub==='html')IDE.cur='x:html';if(LV.sub==='css')IDE.cur='x:css';LV.sub=m[LV.sub]}
   var G=lvGroups(),ok=G.some(function(g){return g[1].some(function(x){return x[0]===LV.sub})});if(!ok)LV.sub=G.length?G[0][1][0][0]:'show';
   var nav='<nav class="wc-nav" aria-label="Website control">'+G.map(function(g){return '<div class="wc-g"><span class="wc-t">'+g[0]+'</span><div class="wc-b">'+g[1].map(function(x,i){return '<button type="button" class="wc-i" data-act="lv-sub" data-v="'+x[0]+'"'+(LV.sub===x[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+LV_ICON[x[0]]+'</svg><span>'+x[1]+'</span>'+(x[0]==='publish'&&dirty()?'<em>•</em>':'')+'</button>'}).join('')+'</div></div>'}).join('')+'</nav>';
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
@@ -2169,19 +2190,20 @@ function lvShutdown(){
   return '<div class="ad-card"><h3>Full shutdown</h3><p class="ad-muted">Close the whole website for maintenance. Visitors cannot use any page, only a calm maintenance page with the time, a countdown, your reason and your details. Your admin page keeps working. It reaches visitors within about a minute.</p>'+status+
     '<div class="lv-form" style="margin-top:1rem">'+
     f('sd-title','Title','<input id="sd-title" maxlength="80" placeholder="We are improving SkillsKnowledge" value="'+esc(D.title)+'" autocomplete="off">')+
-    f('sd-start','Starts at (leave as it is to start now)','<input id="sd-start" type="datetime-local" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit" value="'+esc(lvLocal(D.start&&D.start>now-864e5?D.start:now))+'">')+
-    f('sd-hours','Lasts for (hours). Leave empty to stay closed until you turn it back on','<input id="sd-hours" type="number" min="0.1" max="720" step="0.1" placeholder="for example 3" value="'+esc(D.end&&D.start?(Math.round((D.end-D.start)/36e5*10)/10):'')+'">')+
+    f('sd-start','Starts at (leave as it is to start now)','<input id="sd-start" type="datetime-local" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit" value="'+esc(lvLocal(live?now:(D.start&&D.start>now?D.start:now)))+'">')+
+    f('sd-hours',(live?'Closed for another (hours), counted from now. Change it and press Update':'Lasts for (hours). Leave empty to stay closed until you turn it back on'),'<input id="sd-hours" type="number" min="0.1" max="720" step="0.1" placeholder="for example 3" value="'+esc(live?(D.end?(Math.max(0.1,Math.round((D.end-now)/36e5*10)/10)):''):(D.end&&D.start?(Math.round((D.end-D.start)/36e5*10)/10):''))+'">')+
     f('sd-reason','Reason (shown under "Why we are doing this")','<textarea id="sd-reason" rows="4" maxlength="2000" placeholder="Why the website is closed">'+esc(D.reason)+'</textarea>')+
     f('sd-desc','Description (shown under "What is happening"). Leave an empty line for a new paragraph','<textarea id="sd-desc" rows="9" maxlength="6000" placeholder="Write the full story here: what you are doing, what visitors should know, what happens to orders and points…">'+esc(D.desc)+'</textarea>')+
     f('sd-contact','Last line (optional)','<input id="sd-contact" maxlength="160" placeholder="Your account, points and orders are safe. Nothing is lost." value="'+esc(D.contact)+'" autocomplete="off">')+
     '</div><div class="ad-btns" style="justify-content:flex-start;gap:.6rem;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" type="button" data-act="lv-sd-prev">Preview the page</button>'+
-    '<button class="btn btn-sm" type="button" data-act="lv-sd-on" style="background:#d93636;color:#fff;border:0">Shut down the website</button>'+
+    '<button class="btn btn-sm" type="button" data-act="lv-sd-on" style="background:#d93636;color:#fff;border:0">'+(live?'Update the shutdown time and texts':'Shut down the website')+'</button>'+
     (D.on?'<button class="btn btn-solid btn-sm" type="button" data-act="lv-sd-off">Turn the website back on</button>':'')+'</div>'+
     '<p class="ad-muted" style="margin-top:.7rem">If the start time is later than now, the website closes by itself at that time. The page you write here is stored on the website, so do not put passwords or private information in it.</p></div>';
 }
 function lvSdRead(){
   var g=function(i){var e=document.getElementById(i);return e?e.value:''},st=g('sd-start')?new Date(g('sd-start')).getTime():Date.now(),h=parseFloat(g('sd-hours'));
-  if(!(st>0))st=Date.now();
+  var cur=lvSd(),n0=Date.now();if(cur.on&&(!cur.start||n0>=cur.start)&&(!cur.end||n0<cur.end))st=n0;   /* already closed: the new length counts from now */
+  if(!(st>0))st=n0;
   return {on:true,start:st,end:(h>0?st+Math.round(h*36e5):0),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),contact:g('sd-contact').trim()};
 }
 /* line numbers beside the code box */
@@ -2194,7 +2216,7 @@ function liveClick(e){
   var t=e.target.closest('[data-act]');if(!t||(t.dataset.act.indexOf('lv-')!==0&&t.dataset.act.indexOf('cco-')!==0))return;var a=t.dataset.act;
   if(a==='lv-refresh'){LV.state='idle';renderApp();return}
   if(a==='lv-sd-prev'){var sp=lvSdRead(),url=(SITE||'https://skillsknowledge.site/')+'index.html#maint-preview='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(sp)))));window.open(url,'_blank','noopener');return}
-  if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();ask('Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.'),'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
+  if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();ask((lvSd().on?'Update the shutdown? The new length counts from now.':'Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.')),lvSd().on?'Update':'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
@@ -2209,6 +2231,7 @@ function liveClick(e){
   if(a==='lv-bars-save'){var bi=document.querySelector('[data-bars=speed]'),bv=Math.min(100,Math.max(0,Math.round(+bi.value||0)));lvSave('bars',{speed:bv,mark:document.querySelector('[data-bars=mark]').value},'Home bars published.');return}
   if(a==='lv-soc-save'){var o={};[].forEach.call(document.querySelectorAll('[data-soc]'),function(i){var v=i.value.trim();if(v&&!/^https?:\/\//i.test(v)){if(/^(javascript|data):/i.test(v)){return}v='https://'+v}o[i.dataset.soc]=v});lvSave('social',o,'Social links published. Visitors see them within about a minute.');return}
   if(a==='lv-ide'){goTab('content');return}
+  if(a==='st-mode'){ui.stmode=t.dataset.v==='code'?'code':'lists';renderApp();return}
   if(a==='lv-csub'){lvRead();LV.csub=t.dataset.v;renderApp();return}
   if(a==='lv-sub'){lvRead();LV.sub=t.dataset.v;if(LV.sub==='colours')LV.bl=lvBlobs();renderApp();return}
   if(a==='lv-hide-add'){var s=document.getElementById('lv-cs').value.trim(),p=document.getElementById('lv-cp').value;if(!s)return;var h=(LV.d.hide||[]).slice();h.push({page:p,sel:s});lvSave('hide',h).then(renderApp);return}
@@ -2427,7 +2450,24 @@ function upFind(id){return upFindIn(upGet(),id)}
 function upSlotState(s,pub){var i=upFindIn(pub,s.id);if(i<0)return 'new';return JSON.stringify(pub.slots[i])===JSON.stringify(s)?'ok':'edit'}
 function upCfgDirty(pub){return JSON.stringify(upGet().cfg)!==JSON.stringify(pub.cfg)}
 function upOrderDirty(pub){var d=upGet(),pi=pub.slots.map(function(x){return x.id}),di=d.slots.map(function(x){return x.id});var a=pi.filter(function(x){return di.indexOf(x)>-1}),b=di.filter(function(x){return pi.indexOf(x)>-1});return a.join()!==b.join()}
-function upMark(){upStore();var b=document.getElementById('up-status');if(b)b.outerHTML=upStatus()}
+/* live preview beside the card editor: the real website page in a frame, fed with the draft */
+var UP_FILE={home:'index.html',graphics:'graphics.html',video:'video.html',code:'code.html'},upPvT=0;
+function upPvSync(force){
+  var on=ui.tab==='uploads'&&LV.state==='ready'&&Object.keys(UP.open).some(function(k){return UP.open[k]});
+  document.body.classList.toggle('up-split',on);var e=document.getElementById('up-pv');
+  if(!on){if(e)e.hidden=true;return}
+  if(!e){e=document.createElement('aside');e.id='up-pv';e.innerHTML='<div class="up-pvm" id="up-pvm"></div><div class="up-pvb"><span>The real website, live</span><button type="button" class="ad-link" data-act="up-pvr">Reload</button></div><iframe id="up-pvf" title="Live preview of the website"></iframe>';document.body.appendChild(e)}
+  e.hidden=false;
+  var d=upGet(),sid=Object.keys(UP.open).filter(function(k){return UP.open[k]})[0],i=upFind(sid),pg=i>-1?d.slots[i].page:'home';
+  var mini=d.slots.filter(function(x){return x.page===pg&&x.on!==false}).map(function(x){return '<i class="'+(x.id===sid?'me':'')+'" style="grid-column:span '+Math.round(upSw(x)/100*12)+';grid-row:span '+(x.h||1)+'" title="'+esc(x.title)+'">'+esc(x.title)+'</i>'}).join('');
+  document.getElementById('up-pvm').innerHTML='<div class="up-mini">'+mini+'</div>';
+  var f=document.getElementById('up-pvf');
+  var send=function(){try{f.contentWindow.postMessage({t:'sk-up-draft',d:upGet()},'*')}catch(x){}};
+  if(f.dataset.pg!==pg||force){f.dataset.pg=pg;f.onload=function(){setTimeout(send,300)};f.src=(window.SK_SITE||SITE||'')+(UP_FILE[pg]||'index.html')+'?up-preview=1'}
+  else{clearTimeout(upPvT);upPvT=setTimeout(send,150)}
+}
+window.addEventListener('message',function(e){if(e.data&&e.data.t==='sk-up-ready'){var f=document.getElementById('up-pvf');if(f&&e.source===f.contentWindow)try{f.contentWindow.postMessage({t:'sk-up-draft',d:upGet()},'*')}catch(x){}}});
+function upMark(){upStore();upPvSync();var b=document.getElementById('up-status');if(b)b.outerHTML=upStatus()}
 function upStatus(){
   var pub=upPub(),d=upGet(),bad=d.slots.filter(function(s){return upSlotState(s,pub)!=='ok'}).map(function(s){return (s.title||'Untitled')+(upSlotState(s,pub)==='new'?' (new)':'')});
   var more=[];if(upCfgDirty(pub))more.push('card settings');if(upOrderDirty(pub))more.push('card order');
@@ -2479,6 +2519,9 @@ function tabUploads(){
   var d=upGet(),c=d.cfg,hs=c.hoverShow,pub=upPub();
   var chk=function(k,t){return '<label class="up-ck"><input type="checkbox" data-upc="hs-'+k+'"'+(hs[k]!==false?' checked':'')+'> '+t+'</label>'};
   var list=d.slots.map(function(s,i){return {s:s,i:i}}).filter(function(x){return UP.pg==='all'||x.s.page===UP.pg});
+  var anyOpen=d.slots.some(function(s){return UP.open[s.id]});
+  if(anyOpen){return '<header class="ad-head"><div><h1>Uploads</h1><p class="ad-muted">Change the card here. The website on the right shows it live, and nothing is published until you press <b>Save and publish</b> inside the card.</p></div><button class="btn btn-ghost btn-sm" type="button" data-act="up-closeall">Close the card editor</button></header>'+
+    '<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+upStatus()+'<div class="up-list">'+d.slots.map(function(s,i){return UP.open[s.id]?upSlot(s,i,d.slots.length,pub):''}).join('')+'</div>'}
   var pv=UP.pg==='all'?'home':UP.pg,mini=d.slots.filter(function(s){return s.page===pv&&s.on!==false}).map(function(s){return '<i style="grid-column:span '+Math.round(upSw(s)/100*12)+';grid-row:span '+(s.h||1)+'" title="'+esc(s.title)+'">'+esc(s.title)+'</i>'}).join('');
   return '<header class="ad-head"><div><h1>Uploads</h1><p class="ad-muted">Make the project cards shown on your website. If a page has at least one shown card here, that page shows your cards instead of the built-in examples. Changes stay a draft until you press <b>Save and publish</b> inside the card.</p></div></header>'+
    '<p class="ad-msg ok" id="lv-note" role="status" hidden></p>'+upStatus()+
@@ -2502,6 +2545,8 @@ function upPublish(pub,msg){return lvSave('uploads',pub,msg||'Published. Visitor
 function upClick(e){
   var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('up-')!==0)return;var a=t.dataset.act,d=upGet(),i=upFind(t.dataset.id);
   if(a==='up-pg'){UP.pg=t.dataset.v;renderApp();return}
+  if(a==='up-closeall'){UP.open={};renderApp();return}
+  if(a==='up-pvr'){var pf=document.getElementById('up-pvf');if(pf){pf.dataset.pg='';upPvSync(true)}return}
   if(a==='up-hd'){var box=t.closest('[data-slot]'),ta=box&&box.querySelector('[data-up=more]');if(!ta||i<0)return;var v=ta.value,pos=ta.selectionStart||0,ls=v.lastIndexOf('\n',pos-1)+1,le=v.indexOf('\n',ls);if(le<0)le=v.length;var line=v.slice(ls,le).replace(/^#{1,6}\s*/,'');ta.value=v.slice(0,ls)+new Array(+t.dataset.l+1).join('#')+' '+line+v.slice(le);d.slots[i].more=ta.value;upMark();ta.focus();return}
   if(a==='up-tg'){UP.open[t.dataset.id]=!UP.open[t.dataset.id];renderApp();return}
   if(a==='up-add'){var s=upNew();d.slots.push(s);UP.open[s.id]=true;upStore();renderApp();return}
@@ -2683,8 +2728,8 @@ function ideExplorer(){
   return '<aside class="id-ex"><input class="id-q" type="search" id="ide-q" placeholder="Search files" value="'+esc(IDE.q)+'" autocomplete="off">'+grp('STYLES (editable live)',IDE_FILES.css,'css')+grp('SCRIPTS (read only)',IDE_FILES.js,'js')+grp('PAGES (read only)',IDE_FILES.html,'html')+
    '<div class="id-g"><span class="id-gt">MY EXTRA CODE</span>'+X.map(function(x){return '<button type="button" class="id-f'+(IDE.cur===x[0]?' on':'')+'" data-act="ide-open" data-n="'+x[0]+'"><i class="id-i id-x">+</i><span>'+x[1]+'</span></button>'}).join('')+'</div></aside>';
 }
-function ideView(){
-  var n=IDE.cur,k=ideKind(n),h='<div class="ad-card ide-intro"><div><h2>Page editor (IDE)</h2><p class="ad-muted">Real code of your website, like VS Code. Style files you change go live in about a minute, nothing to download or upload. Lists and texts are edited in the content editor.</p></div><button class="btn btn-ghost" type="button" data-act="lv-ide">Open content and lists editor</button></div>';
+function ideView(noIntro){
+  var n=IDE.cur,k=ideKind(n),h=noIntro?'':'<div class="ad-card ide-intro"><div><h2>Page editor (IDE)</h2><p class="ad-muted">Real code of your website, like VS Code. Style files you change go live in about a minute, nothing to download or upload. Lists and texts are edited in the content editor.</p></div><button class="btn btn-ghost" type="button" data-act="lv-ide">Open content and lists editor</button></div>';
   var main;
   if(k==='x'){
     var kk=n.slice(2);LV.csub=kk;main='<div class="id-xp">'+(kk==='html'?lvHtml():lvCode(kk))+'</div>';
@@ -2744,3 +2789,10 @@ app.addEventListener('input',function(e){if(e.target.id!=='pc-q')return;var q=e.
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&O.open){O.open=null;renderApp()}if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.classList&&e.target.classList.contains('od-row')){e.preventDefault();O.open=+e.target.dataset.id;renderApp()}});
 /* number fields: no +/- arrows and no mouse-wheel changes (a wheel scroll must never change a price by mistake) */
 document.addEventListener('wheel',function(e){var el=document.activeElement;if(el&&el.type==='number'&&el===e.target)el.blur()},{passive:true});
+
+/* a picture that cannot load is replaced by the person's letter, never by a broken-image mark */
+document.addEventListener('error',function(e){var i=e.target;if(i&&i.tagName==='IMG'&&i.classList.contains('av')){var sp=document.createElement('span');sp.className=i.className;sp.textContent=i.getAttribute('data-n')||'?';i.replaceWith(sp)}},true);
+
+/* scrolling room: none when the page is short; when it is long the last item may reach the middle of the screen */
+function fitScroll(){var m=document.querySelector('.ad-main');if(!m)return;m.classList.remove('pad-end');var de=document.documentElement;if(de.scrollHeight>de.clientHeight+4)m.classList.add('pad-end')}
+(function(){var t;var go=function(){clearTimeout(t);t=setTimeout(fitScroll,120)};window.addEventListener('resize',go);new MutationObserver(go).observe(document.getElementById('app')||document.body,{childList:true,subtree:true})})();
