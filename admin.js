@@ -559,11 +559,14 @@ function cmpDate(k,dir){return function(a,b){var x=new Date(a[k]||0).getTime(),y
 function loadUsers(){
   U.state='loading';renderApp();
   var done=false,timer=setTimeout(function(){if(done)return;done=true;U.state='error';U.err='The server did not answer. Run supabase-owner.sql, then refresh this page (Ctrl+Shift+R).';renderApp()},12000);
-  uApi('admin_list_users').then(function(r){if(done)return;done=true;clearTimeout(timer);U.list=r||[];U.state='ready';renderApp()},function(e){
+  uApi('admin_list_users').then(function(r){return uMeta(r)}).then(function(r){if(done)return;done=true;clearTimeout(timer);U.list=r||[];U.state='ready';renderApp()},function(e){
     if(done)return;done=true;clearTimeout(timer);
     U.state=e.message==='noauth'?'noauth':(e.status===404?'nosql':(e.status===401||e.status===403||/not allowed/i.test(e.message)?'notadmin':'error'));U.err=(e.message||'')+(e.status?' ('+e.status+')':'');renderApp()});
 }
-function loadUsersQuiet(){return uApi('admin_list_users').then(function(r){U.list=r||[];U.state='ready';renderApp()})}
+function uMeta(r){return uApi('admin_users_meta').then(function(m){var by={};(m||[]).forEach(function(x){by[x.id]=x});(r||[]).forEach(function(x){var y=by[x.id];if(y){x.photo=y.photo||'';x.provider=y.provider||x.provider}});return r},function(){return r})}
+function provOf(p){p=String(p||'').toLowerCase();return p==='google'?['Google','g']:(p==='azure'||p==='microsoft')?['Microsoft','m']:['Skaiya','s']}
+function provTag(p){var v=provOf(p);return '<span class="pv pv-'+v[1]+'" title="Signed in with '+v[0]+'">'+v[0]+'</span>'}
+function loadUsersQuiet(){return uApi('admin_list_users').then(function(r){return uMeta(r)}).then(function(r){U.list=r||[];U.state='ready';renderApp()})}
 setInterval(function(){if((ui.tab==='users'||ui.tab==='admins')&&U.state==='ready'&&!document.hidden&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))loadUsersQuiet().catch(function(){})},30000);
 function uWhen(d){try{return d?new Date(d).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'Never'}catch(e){return ''}}
 function uAgo(d){
@@ -588,7 +591,7 @@ function uRows(){
   if(!L.length)return '<tr><td colspan="6" class="ad-muted">No users match.</td></tr>';
   return L.map(function(x){
     var n=nameOf(x),open=U.open===x.id,fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage');
-    return '<tr><td><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></td><td>'+esc(x.email)+'</td><td>'+esc(uWhen(x.created_at))+'</td>'+
+    return '<tr><td><div class="u-who">'+avatarHtml(x.photo,n)+'<div><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></div></div></td><td class="u-mail">'+provTag(x.provider)+'<span>'+esc(x.email)+'</span></td><td>'+esc(uWhen(x.created_at))+'</td>'+
       '<td class="u-st">'+uStatus(x)+'</td>'+
       '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+(can('umanage')?'':' disabled')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
       '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
@@ -623,7 +626,7 @@ function tabUsers(){
 function uAct(p,ok){return p.then(function(){flash(ok);return loadUsersQuiet()},function(e){flash(e.message||'Something went wrong.','err');renderApp()})}
 
 /* ---------------- analysis + orders (need the extra part of supabase-admin.sql) ---------------- */
-var A={days:30,state:'idle',d:null,err:''},O={state:'idle',list:[],err:'',sort:'new',st:'all'},PT={state:'idle',d:null,err:'',view:'codes'},NT={state:'idle',list:[],err:'',auto:undefined,draft:false};
+var A={days:30,state:'idle',d:null,err:''},O={state:'idle',list:[],err:'',sort:'new',st:'all',ty:'common',open:null},PT={state:'idle',d:null,err:'',view:'codes'},NT={state:'idle',list:[],err:'',auto:undefined,draft:false};
 function pct(c,p){if(!p)return c?'<span class="an-up">&#9650; new</span>':'<span class="an-flat">-</span>';var v=Math.round((c-p)/p*100);return '<span class="'+(v>=0?'an-up':'an-down')+'">'+(v>=0?'&#9650; ':'&#9660; ')+Math.abs(v)+'%</span>'}
 function dur(s){s=Math.round(s||0);var m=Math.floor(s/60);return m+'M '+('0'+(s%60)).slice(-2)+'S'}
 function loadAnalysis(){A.state='loading';renderApp();A.v=null;uApi('admin_visits',{p_days:A.days}).then(function(v){A.v=v;if(A.state==='ready')renderApp()},function(){A.v=false;if(A.state==='ready')renderApp()});uApi('admin_analytics',{p_days:A.days}).then(function(r){A.d=r;A.state='ready';renderApp()},function(e){A.state=(e.status===404?'nosql':'error');A.err=e.message||'';renderApp()})}
@@ -950,19 +953,50 @@ function tabOrders(){
   if(O.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(O.state==='error'&&O.err==='noauth')return connectCard(h);
   if(O.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(O.state==='nosql'?'Orders are not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(O.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load orders. '+esc(O.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="o-refresh">Try again</button></div></div>';
-    var OL=O.list.filter(function(o){return (O.st==='all'||o.status===O.st)&&(!O.ty||O.ty==='all'||(O.ty==='cco')===(o.item==='CCO'))}).slice().sort(O.sort==='old'?cmpDate('created_at','old'):O.sort==='hi'?function(a,b){return b.amount-a.amount}:O.sort==='lo'?function(a,b){return a.amount-b.amount}:cmpDate('created_at','new'));
+    var isC=function(o){return o.item==='CCO'},ty=O.ty==='cco'?'cco':'common';
+    var nC=O.list.filter(isC).length,nP=O.list.length-nC;
+    var OL=O.list.filter(function(o){return (ty==='cco')===isC(o)&&(O.st==='all'||o.status===O.st)}).slice().sort(cmpDate('created_at','new'));
   O.shown=OL.map(function(o){return o.id});
-  var rows=OL.map(function(o){return '<tr><td>#'+o.id+((O.extra&&O.extra[o.id]&&O.extra[o.id].order_key)?'<span class="od-key" title="Order Key">'+esc(O.extra[o.id].order_key)+'</span>':'')+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+(o.phone?' · '+esc(o.phone):'')+'</span></td><td>'+esc(o.item==='CCO'?'CCO (custom order)':o.item)+'<span>'+esc(o.plan)+'</span>'+ccoBrief(o)+'</td><td>PKR '+Number(o.amount).toLocaleString('en-US')+(o.points_used?'<span>'+o.points_used+' points used (PKR '+Number(o.discount).toLocaleString('en-US')+' off)</span>':'')+'</td><td>'+esc(o.method)+(o.reference?'<span>'+esc(o.reference)+'</span>':'')+'</td><td><em class="chip'+(o.status==='paid'?' ok':o.status==='cancelled'?' danger':'')+'">'+esc(o.status)+'</em></td><td>'+trkCell(o)+'</td><td class="u-act">'+(o.status!=='paid'?'<button class="ad-link" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button> ':'')+(o.status!=='cancelled'?'<button class="ad-link u-danger" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel</button> ':'')+'<button class="ad-link u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></td></tr>'}).join('')||'<tr><td colspan="8" class="ad-muted">No orders yet.</td></tr>';
-  return h+ordersPanel(true)+
-    '<div class="ad-card"><div class="u-bar fb-sortbar">'+sortSel('o-ty',O.ty||'all',[['all','All orders'],['proj','Project orders'],['cco','CCO orders']],'Filter by type')+sortSel('o-st',O.st,[['all','Any status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Filter orders')+sortSel('o-sort',O.sort,[['new','Newest first'],['old','Oldest first'],['hi','Highest amount'],['lo','Lowest amount']],'Sort orders')+'<button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Payment</th><th>Status</th><th>Tracking steps</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="od-bar"><button class="btn btn-ghost btn-sm" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'</div>';
+  var chipC=function(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'?' danger':'')+'">'+esc(st)+'</em>'};
+  var rows=OL.map(function(o){var x=O.extra&&O.extra[o.id];return '<tr class="od-row'+(O.open===o.id?' on':'')+'" tabindex="0" data-act="o-open" data-id="'+o.id+'"><td><b>#'+o.id+'</b>'+(x&&x.order_key?'<span class="od-key" title="Order Key">'+esc(x.order_key)+'</span>':'')+'</td><td><b>'+esc(o.name)+'</b><span>'+esc(o.email)+'</span></td><td>'+esc(isC(o)?(x&&x.title?x.title:'Custom order'):o.item)+'<span>'+esc(o.plan)+'</span></td><td>PKR '+Number(o.amount).toLocaleString('en-US')+'</td><td>'+chipC(o.status)+'</td><td class="od-when">'+esc(uAgo(o.created_at))+'</td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">No orders here yet.</td></tr>';
+  var stSeg='<div class="seg seg-sub od-st" role="group" aria-label="Status">'+[['all','All'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']].map(function(x){return '<button type="button" data-act="o-st" data-v="'+x[0]+'"'+(O.st===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>';
+  return h+ordersPanel(true)+ordSplit()+
+    '<div class="ad-card"><div class="od-bar"><div class="seg od-ty" role="group" aria-label="Order kind"><button type="button" data-act="o-ty" data-v="common"'+(ty==='common'?' aria-current="true"':'')+'>Common Orders'+cnt(true,nP)+'</button><button type="button" data-act="o-ty" data-v="cco"'+(ty==='cco'?' aria-current="true"':'')+'>Create Custom Order (CCO)'+cnt(true,nC)+'</button></div>'+stSeg+'<button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>'+
+    '<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Status</th><th>Placed</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="ad-btns" style="justify-content:flex-end"><button class="ad-link u-danger" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'<p class="ad-muted od-hint">Click an order to open all its details.</p></div>'+ordSide();
 }
+/* three small circles: share of CCO, CCO pending, common pending/done */
+function ordSplit(){
+  var L=O.list,C=L.filter(function(o){return o.item==='CCO'}),P=L.filter(function(o){return o.item!=='CCO'});
+  var cn=function(a,s){return a.filter(function(o){return s==='pending'?(o.status!=='paid'&&o.status!=='cancelled'):o.status===s}).length};
+  var sm=function(t,body,note){return '<div class="ad-card dn-sm"><h3 class="an-sub">'+t+'</h3>'+body+(note?'<p class="an-note">'+note+'</p>':'')+'</div>'};
+  return '<div class="ad-cols3">'+
+   sm('Custom orders vs common orders',dn([{l:'Create Custom Order',v:C.length,c:CL.acc2},{l:'Common orders',v:P.length,c:CL.acc}],(L.length?Math.round(C.length/L.length*100):0)+'%','are CCO'))+
+   sm('CCO orders in detail',dn([{l:'Pending',v:cn(C,'pending'),c:CL.warn},{l:'Done (paid)',v:cn(C,'paid'),c:CL.ok},{l:'Cancelled',v:cn(C,'cancelled'),c:CL.bad}],num(cn(C,'pending')),'pending'),'Waiting: '+num(cn(C,'pending'))+' of '+num(C.length))+
+   sm('Common orders: left and done',dn([{l:'Left (pending)',v:cn(P,'pending'),c:CL.warn},{l:'Done (paid)',v:cn(P,'paid'),c:CL.ok},{l:'Cancelled',v:cn(P,'cancelled'),c:CL.bad}],num(cn(P,'pending')),'left'),'Done: '+num(cn(P,'paid'))+' of '+num(P.length))+'</div>';
+}
+/* the side panel with every detail of one order */
+function ordSide(){
+  var o=O.open&&O.list.filter(function(r){return r.id===O.open})[0];if(!o)return '';
+  var x=(O.extra&&O.extra[o.id])||null,m=function(l,v){return v?'<div class="op-f"><span>'+l+'</span><b>'+v+'</b></div>':''},isC=o.item==='CCO';
+  var files=x&&x.files||[],img=/\.(png|jpe?g|gif|webp|avif|svg)$/i,pics=files.filter(function(f){return img.test(f.name||'')}),oth=files.filter(function(f){return !img.test(f.name||'')});
+  var mb=function(f){return Math.max(0.1,Math.round((+f.size||0)/104857.6)/10)+' MB'};
+  return '<div class="op-back" data-act="o-close"></div><aside class="op" role="dialog" aria-label="Order details"><header class="op-h"><div><h2>Order #'+o.id+'</h2><p>'+esc(uAgo(o.created_at))+'</p></div>'+chipText(o.status)+'<button class="op-x" type="button" data-act="o-close" aria-label="Close">&times;</button></header><div class="op-b">'+
+   '<section><h4>Customer</h4><div class="op-g">'+m('Name',esc(o.name))+m('Email',esc(o.email))+m('Phone',esc(o.phone))+'</div></section>'+
+   '<section><h4>Payment</h4><div class="op-g">'+m('Total','PKR '+Number(o.amount).toLocaleString('en-US'))+m('Method',esc(o.method))+m('Reference',esc(o.reference))+(o.points_used?m('Points used',o.points_used+' (PKR '+Number(o.discount).toLocaleString('en-US')+' off)'):'')+'</div></section>'+
+   '<section><h4>Order</h4><div class="op-g">'+m('Kind',isC?'Create Custom Order':'Common order')+m('Item',esc(o.plan))+m('Order Key',x&&x.order_key?'<code>'+esc(x.order_key)+'</code>':'')+m('Note',esc(o.note))+(x&&x.cancel_reason?m('Cancelled by customer',esc(x.cancel_reason)):'')+(x&&x.rating?m('Customer rating',(window.SKRATE?SKRATE.html(x.rating,15)+' ':'')+x.rating):'')+(x&&x.rating_comment?m('Rating comment',esc(x.rating_comment)):'')+'</div></section>'+
+   (isC&&x?'<section><h4>Custom order brief</h4><p class="op-t">'+esc(x.title||'')+'</p><p class="op-d">'+esc(x.description||'')+'</p>'+
+     '<h4>Uploaded files'+(files.length?' ('+files.length+')':'')+'</h4>'+(files.length?(pics.length?'<div class="op-pics">'+pics.map(function(f){return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(f.name)+'"><img src="'+esc(f.url)+'" alt="'+esc(f.name)+'" loading="lazy"></a>'}).join('')+'</div>':'')+(oth.length?'<ul class="op-files">'+oth.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(f.name)+'</b><span>'+mb(f)+'</span></a></li>'}).join('')+'</ul>':''):'<p class="ad-muted">No files were uploaded.</p>')+'</section>':'')+
+   '<section><h4>Tracking steps</h4>'+trkCell(o)+'</section></div>'+
+   '<footer class="op-f2">'+(o.status!=='paid'?'<button class="btn btn-solid btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button>':'')+(o.status!=='cancelled'?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel order</button>':'')+'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></footer></aside>';
+}
+function chipText(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'?' danger':'')+'">'+esc(st)+'</em>'}
 /* ---------------- feedback: comments, complaints and appeals ---------------- */
 var F={state:'idle',list:[],ap:[],err:'',kind:'all',reply:null,av:'open',sort:'new'};
 function fbSort(L){return L.slice().sort(F.sort==='old'?cmpDate('created_at','old'):F.sort==='high'?function(a,b){return (b.rating||0)-(a.rating||0)||cmpDate('created_at','new')(a,b)}:F.sort==='low'?function(a,b){return (a.rating||9)-(b.rating||9)||cmpDate('created_at','new')(a,b)}:cmpDate('created_at','new'))}
-function starsHtml(n){var o='';for(var i=1;i<=5;i++)o+='<svg viewBox="0 0 24 24" class="'+(i<=n?'on':'')+'" aria-hidden="true"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z"/></svg>';return '<span class="fb-stars" role="img" aria-label="'+n+' out of 5">'+o+'</span>'}
+function starsHtml(n){return window.SKRATE?SKRATE.html(n,16):String(n)}
 function loadFeedback(quiet){
   if(!quiet){F.state='loading';renderApp()}
-  Promise.all([uApi('admin_list_feedback'),uApi('admin_list_appeals').catch(function(){return []})]).then(function(r){F.list=r[0]||[];F.ap=r[1]||[];F.state='ready';renderApp()},
+  Promise.all([uApi('admin_list_feedback'),uApi('admin_list_appeals').catch(function(){return []}),uApi('admin_feedback_x').catch(function(){return []})]).then(function(r){F.list=r[0]||[];var fx={};(r[2]||[]).forEach(function(z){fx[z.id]=z.rating_x});F.list.forEach(function(f){if(fx[f.id]!=null)f.rating=+fx[f.id]});F.ap=r[1]||[];F.state='ready';renderApp()},
     function(e){F.state=(e.status===404?'nosql':(e.message==='noauth'?'noauth':'error'));F.err=e.message||'';renderApp()});
 }
 function fsize(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(n>=10485760?0:1)+' MB':Math.max(1,Math.round(n/1024))+' KB'}
@@ -1611,7 +1645,7 @@ function onClick(e){
   if(a==='o-del'||a==='o-delall'){
     var oids=a==='o-del'?[+t.dataset.id]:(O.shown||[]).slice();if(!oids.length)return;
     ask(a==='o-del'?'Delete order #'+oids[0]+' for good? This cannot be undone.':'Delete all '+oids.length+' orders shown in this list for good? This cannot be undone.','Delete',true).then(function(ok){if(!ok)return;
-      uApi('admin_delete_orders',{p_ids:oids}).then(function(){O.list=O.list.filter(function(o){return oids.indexOf(o.id)<0});flash(oids.length>1?'Orders deleted.':'Order deleted.');renderApp()},function(er){flash(er.status===404?'Run the updated supabase-admin-access.sql in Supabase first.':fail(er),'err');renderApp()})});
+      uApi('admin_delete_orders',{p_ids:oids}).then(function(){O.list=O.list.filter(function(o){return oids.indexOf(o.id)<0});O.open=null;flash(oids.length>1?'Orders deleted.':'Order deleted.');renderApp()},function(er){flash(er.status===404?'Run the updated supabase-admin-access.sql in Supabase first.':fail(er),'err');renderApp()})});
     return}
   if(a==='pc-hide'||a==='pc-hide-all'){
     var cids=a==='pc-hide'?[+t.dataset.id]:((PT.d&&PT.d.codes)||[]).filter(function(c){return String(c.owner_id)===t.dataset.k&&(PT.hid||[]).indexOf(c.id)<0}).map(function(c){return c.id});if(!cids.length)return;
@@ -1655,6 +1689,10 @@ function onClick(e){
   if(a==='f-mail'){var tx=$('#f-text');t.href=t.href.split('&body=')[0]+'&body='+encodeURIComponent(tx?tx.value:'');return}
   if(a==='f-file'){openFile(t.dataset.path,t.dataset.name);return}
   if(a==='f-menu'){e.stopPropagation();fbMenu(t,+t.dataset.id);return}
+  if(a==='o-open'){O.open=+t.dataset.id;renderApp();return}
+  if(a==='o-close'){O.open=null;renderApp();return}
+  if(a==='o-st'){O.st=t.dataset.v;renderApp();return}
+  if(a==='o-ty'){O.ty=t.dataset.v;O.st='all';O.open=null;renderApp();return}
   if(a==='o-set'){uApi('admin_set_order',{p_id:+t.dataset.id,p_status:t.dataset.s}).then(function(){flash('Order updated.');loadOrders()},function(er){flash(er.message||'Failed.','err');renderApp()});return}
   if(a==='u-open'){U.open=U.open===t.dataset.id?null:t.dataset.id;renderApp();return}
   if(a==='u-block'){var f=t.dataset.flag==='1',id=t.dataset.id;
@@ -2002,14 +2040,14 @@ var CCO_DEF={graphics:{cats:[{id:'logo',n:'Logo / identity',p:4000},{id:'poster'
 function ccoWork(){if(!LV.cco){var c=LV.d.cco,w=JSON.parse(JSON.stringify(c&&c.skills?c.skills:CCO_DEF));LV.cco={base:(c&&c.base)||'',skills:w}}return LV.cco}
 function ccoRead(){
   if(!LV.cco)return;var b=document.getElementById('cco-base');if(b)LV.cco.base=b.value.trim();
-  [].forEach.call(document.querySelectorAll('[data-cg]'),function(i){var g=i.dataset.cg.split('.'),arr=LV.cco.skills[g[0]][g[1]];var r=arr[+i.dataset.ci];if(!r)return;if(i.dataset.cf==='n')r.n=i.value;else r.p=Math.max(0,Math.round(+i.value||0))});
+  [].forEach.call(document.querySelectorAll('[data-cg]'),function(i){var g=i.dataset.cg.split('.'),arr=LV.cco.skills[g[0]][g[1]];var r=arr[+i.dataset.ci];if(!r)return;if(i.dataset.cf==='n')r.n=i.value;else if(i.dataset.cf==='pmin')r.pmin=Math.max(0,Math.round(+i.value||0));else r.p=Math.max(0,Math.round(+i.value||0));if(r.pmin>r.p)r.pmin=r.p});
 }
 function lvCco(){
   var W=ccoWork();
-  var h='<div class="ad-card"><h2>CCO settings</h2><p class="ad-muted">These are the choices and prices people see on the "Create Custom Order" form of each skill. The price a customer pays is always taken from here on the server. A category with price 0 is hidden.</p>'+
+  var h='<div class="ad-card"><h2>CCO settings</h2><p class="ad-muted">These are the choices and prices people see on the "Create Custom Order" form of each skill. Set a range for each choice: customers see "from - to" and the checkout charges the top of the range for now. The price is always taken from here on the server. A category with the top price 0 is hidden.</p>'+
    '<div class="up-g2"><label>File storage address (R2 public address, starts with https://)<input id="cco-base" value="'+esc(W.base)+'" placeholder="https://pub-xxxx.r2.dev" autocomplete="off" spellcheck="false"></label></div></div>';
   CCO_G.forEach(function(g){var k=g[0]+'.'+g[1],arr=W.skills[g[0]][g[1]]||(W.skills[g[0]][g[1]]=[]);
-    h+='<div class="ad-card"><h3>'+g[2]+'</h3>'+arr.map(function(r,i){return '<div class="up-g2" style="grid-template-columns:2fr 1fr auto;align-items:end"><label>Name<input data-cg="'+k+'" data-ci="'+i+'" data-cf="n" value="'+esc(r.n)+'" maxlength="40"></label><label>Price (PKR)<input type="number" min="0" data-cg="'+k+'" data-ci="'+i+'" data-cf="p" value="'+(+r.p||0)+'"></label><button type="button" class="ad-link" data-act="cco-del" data-g="'+k+'" data-i="'+i+'">Remove</button></div>'}).join('')+
+    h+='<div class="ad-card"><h3>'+g[2]+'</h3>'+arr.map(function(r,i){return '<div class="up-g2" style="grid-template-columns:2fr 1fr 1fr auto;align-items:end"><label>Name<input data-cg="'+k+'" data-ci="'+i+'" data-cf="n" value="'+esc(r.n)+'" maxlength="40"></label><label>Range from (PKR)<input type="number" min="0" data-cg="'+k+'" data-ci="'+i+'" data-cf="pmin" value="'+(+r.pmin||0)+'"></label><label>Range to (PKR), charged at checkout<input type="number" min="0" data-cg="'+k+'" data-ci="'+i+'" data-cf="p" value="'+(+r.p||0)+'"></label><button type="button" class="ad-link" data-act="cco-del" data-g="'+k+'" data-i="'+i+'">Remove</button></div>'}).join('')+
      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost" type="button" data-act="cco-add" data-g="'+k+'">Add a category</button></div></div>'});
   h+='<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid" type="button" data-act="cco-save">Save and publish</button></div>';
   return h;
@@ -2701,3 +2739,8 @@ view();
 document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.dataset&&d.dataset.k&&/^(p|c)/.test(d.dataset.k)&&d.closest('#pc-list')){(PT.open||(PT.open={}))[d.dataset.k]=d.open}},true);
 app.addEventListener('input',function(e){if(e.target.id!=='pc-q')return;var q=e.target.value.trim().toLowerCase();[].forEach.call(document.querySelectorAll('#pc-list>.pc-person'),function(d){d.hidden=!!q&&d.dataset.s.indexOf(q)<0})});
 })();
+
+/* orders side panel: Escape closes it */
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&O.open){O.open=null;renderApp()}if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.classList&&e.target.classList.contains('od-row')){e.preventDefault();O.open=+e.target.dataset.id;renderApp()}});
+/* number fields: no +/- arrows and no mouse-wheel changes (a wheel scroll must never change a price by mistake) */
+document.addEventListener('wheel',function(e){var el=document.activeElement;if(el&&el.type==='number'&&el===e.target)el.blur()},{passive:true});
