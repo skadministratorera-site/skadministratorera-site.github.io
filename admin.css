@@ -1112,3 +1112,8 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .sk-dd button:hover,.sk-dd button.hv{background:var(--soft)}
 .sk-dd button.on{background:var(--acc);color:var(--on-acc,#fff)}
 .sk-dd button.on::after{content:"";width:9px;height:5px;border-left:2.2px solid currentColor;border-bottom:2.2px solid currentColor;transform:rotate(-45deg)}
+
+.dl-box{display:grid;gap:.5rem;padding:.8rem 1rem;border:1px dashed var(--line);border-radius:14px}
+.dl-l{display:grid;gap:.3rem;margin:0;padding:0;list-style:none}.dl-l li{display:flex;align-items:center;gap:.6rem;font:600 .84rem var(--f-body)}.dl-l li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dl-l small{color:var(--muted)}
+.dl-add{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.dl-st{font:600 .8rem var(--f-body);color:var(--muted)}
+.up-dl{display:grid;gap:.4rem}

@@ -990,6 +990,7 @@ function ordSide(){
    '<section><h4>Order</h4><div class="op-g">'+m('Kind',isC?'Create Custom Order':'Common order')+m('Item',esc(o.plan))+m('Order Key',x&&x.order_key?'<code>'+esc(x.order_key)+'</code>':'')+m('Note',esc(o.note))+(x&&x.cancel_reason?m('Cancelled by customer',esc(x.cancel_reason)):'')+(x&&x.rating?m('Customer rating',(window.SKRATE?SKRATE.html(x.rating,15)+' ':'')+x.rating):'')+(x&&x.rating_comment?m('Rating comment',esc(x.rating_comment)):'')+'</div></section>'+
    (isC&&x?'<section><h4>Custom order brief</h4><p class="op-t">'+esc(x.title||'')+'</p><p class="op-d">'+esc(x.description||'')+'</p>'+
      '<h4>Uploaded files'+(files.length?' ('+files.length+')':'')+'</h4>'+(files.length?(pics.length?'<div class="op-pics">'+pics.map(function(f){return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(f.name)+'"><img src="'+esc(f.url)+'" alt="'+esc(f.name)+'" loading="lazy"></a>'}).join('')+'</div>':'')+(oth.length?'<ul class="op-files">'+oth.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(f.name)+'</b><span>'+mb(f)+'</span></a></li>'}).join('')+'</ul>':''):'<p class="ad-muted">No files were uploaded.</p>')+'</section>':'')+
+   '<section><h4>Files for the customer</h4>'+(isC?'<p class="op-d">Upload the finished files here. Then press <b>Send download link</b>.</p>':'<p class="op-d">Projects bought: <span class="dl-items" data-oi="'+o.id+'">…</span>. Their files are packed into a zip automatically. You can add extra files here too.</p>')+dlBox('order',String(o.id))+(o.status==='paid'?'<div class="ad-btns" style="justify-content:flex-start;margin-top:.6rem"><button class="btn btn-solid btn-sm" type="button" data-act="o-sendfiles" data-id="'+o.id+'">Send download link</button></div>':'<p class="op-d">Mark the order paid first, then you can send the download link.</p>')+'</section>'+
    '<section><h4>Tracking steps</h4>'+trkCell(o)+'</section></div>'+
    '<footer class="op-f2">'+(o.status!=='paid'?'<button class="btn btn-solid btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button>':'')+(o.status!=='cancelled'?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel order</button>':'')+'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></footer></aside>';
 }
@@ -1161,7 +1162,7 @@ function renderApp(){
     window.scrollTo(0,same?y0:0);
   }else{app.innerHTML='<div class="ad-shell">'+nav+'<div class="ad-main">'+main+'</div></div>';app.dataset.shell='1';app.__navkey=nav.replace(/ aria-current="true"/g,'')}
   app.__tab=ui.tab;
-  enhance(app);lnSync();ideAfter();upPvSync();
+  enhance(app);lnSync();ideAfter();upPvSync();dlScan();
   var gf=$('#gate-form');if(gf)gf.addEventListener('submit',function(e){e.preventDefault();
     var em=$('#g-e').value.trim(),us=$('#g-u').value.trim(),p=$('#g-p').value,p2=$('#g-p2').value,er=$('#g-err');
     function bad(t){er.textContent=t;er.hidden=false}er.hidden=true;
@@ -1660,6 +1661,7 @@ function onClick(e){
   if(a==='al-clear'){var hf=$('input[name="appLogo"]');if(hf)hf.value='';var im=$('#al-img'),nn=$('#al-none');if(im){im.hidden=true;im.removeAttribute('src')}if(nn)nn.hidden=false;return}
   if(a==='a-refresh'){loadAnalysis();return}
   if(a==='o-refresh'){loadOrders();return}
+  if(a==='o-sendfiles'){ask('Send the download link to the customer? They get a message and the tracking shows "Files sent".','Send').then(function(ok){if(!ok)return;uApi('admin_order_send_files',{p_order:+t.dataset.id}).then(function(){flash('Download link sent.');loadOrders()},function(er){flash(er.status===404?'Run supabase-update98.sql in Supabase first.':fail(er),'err');renderApp()})});return}
   if(a==='trk-add'||a==='trk-custom'||a==='trk-del'){
     var lab=t.dataset.l;if(a==='trk-custom'){lab=(window.prompt('Write the new step shown to the customer (for example: Waiting for your files):')||'').trim();if(!lab)return}
     var pr=a==='trk-del'?uApi('admin_order_step_del',{p_id:+t.dataset.sid}):uApi('admin_order_step_add',{p_order:+t.dataset.id,p_label:lab.slice(0,60)});
@@ -2511,6 +2513,52 @@ function upPvSync(force){
   });
   window.addEventListener('resize',close);window.addEventListener('scroll',function(e){if(dd&&!dd.contains(e.target))close()},true);
 })();
+
+/* ---------------- files customers receive (stored in Cloudflare R2 through the sk-download function) ---------------- */
+var DL={pc:null};
+function dlBox(scope,ref){return '<div class="dl-box" data-dl="'+esc(scope)+'|'+esc(ref)+'"><p class="ad-muted">Loading…</p></div>'}
+function dlPost(body){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
+  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/sk-download',{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})})})}
+function dlDraw(box,list,st){
+  var sc=box.dataset.dl.split('|');
+  box.innerHTML=(list.length?'<ul class="dl-l">'+list.map(function(f){return '<li><span>'+esc(f.name)+'</span><small>'+fsize(f.size)+'</small><button type="button" class="ad-link" data-dl-del="'+f.id+'">Remove</button></li>'}).join('')+'</ul>':'<p class="ad-muted">No files yet.</p>')+
+    '<div class="dl-add"><label class="btn btn-ghost btn-sm">Add files<input type="file" multiple hidden data-dl-file></label><span class="dl-st" role="status">'+esc(st||'')+'</span></div>';
+}
+function dlLoad(box){
+  var sc=box.dataset.dl.split('|');
+  return uApi('admin_files_list',{p_scope:sc[0],p_ref:sc[1]}).then(function(l){dlDraw(box,l||[])},function(er){box.innerHTML='<p class="ad-muted">'+esc(er.status===404?'Run supabase-update98.sql in Supabase first.':(er.message||'Could not load.'))+'</p>'});
+}
+function dlItems(el){
+  var id=+el.dataset.oi;
+  uApi('admin_order_items',{p_order:id}).then(function(ids){
+    var sl=(upPub().slots||[]),nm=function(i){var s=sl.filter(function(x){return x.id===i})[0];return s?s.title:i};
+    el.textContent=(ids&&ids.length)?ids.map(nm).join(', '):'not recorded for this order';
+  },function(){el.textContent='unknown'});
+}
+function dlScan(){
+  [].forEach.call(document.querySelectorAll('.dl-box:not([data-ok])'),function(b){b.dataset.ok='1';dlLoad(b)});
+  [].forEach.call(document.querySelectorAll('.dl-items:not([data-ok])'),function(b){b.dataset.ok='1';dlItems(b)});
+}
+function dlPut(url,file,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open('PUT',url);x.upload.onprogress=function(e){if(e.lengthComputable)onp(Math.round(e.loaded/e.total*100))};x.onload=function(){x.status<300?res():rej(new Error('Upload failed ('+x.status+'). Check the R2 CORS setting.'))};x.onerror=function(){rej(new Error('Upload blocked. Add this admin address to the R2 bucket CORS list.'))};x.send(file)})}
+document.addEventListener('change',function(e){
+  var inp=e.target;if(!inp.matches||!inp.matches('input[data-dl-file]'))return;
+  var box=inp.closest('.dl-box'),sc=box.dataset.dl.split('|'),files=[].slice.call(inp.files||[]);inp.value='';if(!files.length)return;
+  var st=box.querySelector('.dl-st'),say=function(t){if(st)st.textContent=t},i=0;
+  function next(){
+    if(i>=files.length){dlLoad(box);return}
+    var f=files[i++];say('Uploading '+i+' of '+files.length+' ('+f.name+')…');
+    dlPost({a:'put',scope:sc[0],ref:sc[1],name:f.name,size:f.size}).then(function(r){
+      return dlPut(r.put_url,f,function(p){say('Uploading '+i+' of '+files.length+': '+p+'%')}).then(function(){return uApi('admin_file_add',{p_scope:sc[0],p_ref:sc[1],p_path:r.path,p_name:f.name,p_size:f.size})})
+    }).then(next,function(er){say(er.message||'Upload failed.');flash(er.message||'Upload failed.','err')});
+  }
+  next();
+});
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-dl-del]');if(!b)return;
+  var box=b.closest('.dl-box');
+  ask('Remove this file? Customers will no longer get it.','Remove',true).then(function(ok){if(!ok)return;
+    uApi('admin_file_del',{p_id:+b.dataset.dlDel}).then(function(p){return p?dlPost({a:'del',path:p}).catch(function(){}):null}).then(function(){dlLoad(box)},function(er){flash(er.message||'Could not remove.','err')})});
+});
 /* drag handles: the line between map and live site (height), the left edge of the panel (width); sizes are remembered */
 (function(){
   var K='sk_up_pv',S={};try{S=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(x){}
@@ -2573,6 +2621,7 @@ function upSlot(s,i,n,pub){
      '<div class="up-g2"><label>Hover effect<span>'+upSel('hoverMode',[['','Same as all cards'],['pop','Netflix pop'],['none','Stay in place (no effect)']],s.hoverMode||'')+'</span></label><label>Hover size (1 to 1.6)<input type="number" step="0.02" min="1" max="1.6" data-up="hoverScale" value="'+esc(s.hoverScale)+'" placeholder="same as all"></label></div>'+
      '<div class="up-g2"><label>Buy button<span>'+upSel('buyOn',[[0,'Off'],[1,'On']],s.buyOn?1:0)+'</span></label><label>Buy button text<input type="text" data-up="buyText" value="'+esc(s.buyText)+'" maxlength="20"></label></div>'+
      '<label>Price in PKR (the checkout charges this amount)<input type="number" min="0" step="1" data-up="price" value="'+esc(s.price)+'"></label>'+
+     '<div class="up-dl"><span class="up-lb">Files the customer receives after buying (private. They are packed into a zip automatically when you mark the order Delivered)</span>'+dlBox('project',s.id)+'</div>'+
      '<div class="up-g2"><label>View button<span>'+upSel('viewOn',[[1,'On'],[0,'Off']],s.viewOn===false?0:1)+'</span></label><label>View button text<input type="text" data-up="viewText" value="'+esc(s.viewText)+'" maxlength="20"></label></div>'+
      '<div class="up-wmbox"><label>Watermark for this card<span>'+upSel('wmmode',[['','Same as all cards'],['custom','Custom for this card']],w?'custom':'')+'</span></label>'+(w?upWmFields(w,s.id):'')+'</div>'+
      '<div class="up-foot"><button class="btn btn-solid" type="button" data-act="up-savecard" data-id="'+s.id+'">Save and publish this card</button>'+(st==='edit'?'<button class="btn btn-ghost" type="button" data-act="up-discard" data-id="'+s.id+'">Throw away my changes</button>':'')+'<span class="up-sp"></span><button class="btn btn-ghost" type="button" data-act="up-dup" data-id="'+s.id+'">Duplicate</button><button class="btn btn-danger" type="button" data-act="up-del" data-id="'+s.id+'">Delete</button></div></div>';
