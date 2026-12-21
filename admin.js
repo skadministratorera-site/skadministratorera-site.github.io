@@ -841,9 +841,14 @@ function dnMini(a,t){var p=t?Math.round(a/t*100):0;return '<span class="rg gl-rg
 /* tracking steps: the customer only sees a step after you press it here */
 var TRK_DEF=['Received','In processing','Almost done','Delivered'];
 function trkCell(o){
-  var mine=(O.steps||[]).filter(function(s){return s.order_id===o.id}),have=mine.map(function(s){return s.label});
-  return '<div class="trk">'+mine.map(function(s){return '<em class="chip ok">'+esc(s.label)+' <button type="button" class="ad-link" data-act="trk-del" data-sid="'+s.id+'" aria-label="Remove step" title="Remove">&times;</button></em>'}).join(' ')+
-   '<div>'+TRK_DEF.filter(function(l){return have.indexOf(l)<0}).map(function(l){return '<button class="ad-link" type="button" data-act="trk-add" data-id="'+o.id+'" data-l="'+esc(l)+'">+ '+esc(l)+'</button>'}).join(' ')+' <button class="ad-link" type="button" data-act="trk-custom" data-id="'+o.id+'">+ Own step</button></div></div>';
+  var mine=(O.steps||[]).filter(function(s){return s.order_id===o.id}),have=mine.map(function(s){return s.label}),isC=o.item==='CCO',lc=have.map(function(l){return String(l).toLowerCase()});
+  var std=TRK_DEF.map(function(l){return l.toLowerCase()}),done=0;lc.forEach(function(l){var k=std.indexOf(l)+1;if(k>done)done=k});
+  var auto=!isC&&lc.indexOf('delivered')>-1;
+  var chips=mine.map(function(s){var k=std.indexOf(String(s.label).toLowerCase())+1,canDel=!isC||k===0||k===done;
+    return '<em class="chip ok">'+esc(s.label)+(canDel?' <button type="button" class="ad-link" data-act="trk-del" data-sid="'+s.id+'" aria-label="Remove step" title="Remove">&times;</button>':'')+'</em>'}).join(' ');
+  var next=isC?TRK_DEF.filter(function(l,n){return n===done}):TRK_DEF.filter(function(l){return have.indexOf(l)<0});
+  return '<div class="trk">'+chips+
+   (auto?'<p class="op-d">Delivered automatically after the payment was checked. No steps to set.</p>':'<div>'+next.map(function(l){return '<button class="ad-link" type="button" data-act="trk-add" data-id="'+o.id+'" data-l="'+esc(l)+'">+ '+esc(l)+'</button>'}).join(' ')+' <button class="ad-link" type="button" data-act="trk-custom" data-id="'+o.id+'">+ Own step</button></div>'+(isC?'<p class="op-d">Steps go in this order: '+TRK_DEF.map(esc).join(' &gt; ')+'. Your own steps can be added at any time.</p>':''))+'</div>';
 }
 function loadOrders(){O.state='loading';renderApp();uApi('admin_orders_extra').then(function(x){O.extra={};(x||[]).forEach(function(r){O.extra[r.order_id]=r})},function(){O.extra={}}).then(function(){return uApi('admin_order_steps_all')}).then(function(s){O.steps=s||[]},function(){O.steps=[]}).then(function(){return uApi('admin_list_orders')}).then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
 
@@ -952,11 +957,13 @@ function tabOrders(){
     if(LV.state!=='ready')return '<div class="ad-head"><h1>CCO settings</h1></div>'+stateCard('',LV.state,LV.err,'CCO settings','lv-refresh');
     return '<div class="ad-head"><h1>CCO settings</h1><p class="ad-muted">Prices, categories and the file storage address for Create Custom Order.</p></div><p id="lv-note" class="ad-msg" hidden></p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="cco-back">&larr; Back to orders</button></div>'+lvCco();
   }
-  var h='<div class="ad-head"><h1>Orders</h1><p class="ad-muted">Orders placed from the Buy now page. Mark them paid once you have checked the payment.</p></div>';
+  var h='<div class="ad-head"><h1>Orders</h1><p class="ad-muted">Orders placed from the Buy now page. Mark them paid once you have checked the payment.</p>'+(O.state==='ready'&&!O.open?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-hist">Order history</button>':'')+'</div>';
   if(O.state==='idle'){loadOrders();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
   if(O.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(O.state==='error'&&O.err==='noauth')return connectCard(h);
   if(O.state!=='ready')return h+'<div class="ad-card"><p class="ad-msg warn">'+(O.state==='nosql'?'Orders are not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(O.err==='noauth'?'Log in on the website with your admin Google account first, then try again.':'Could not load orders. '+esc(O.err)))+'</p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="o-refresh">Try again</button></div></div>';
+    if(O.open&&O.list.some(function(r){return r.id===O.open}))return ordSide();
+    if(O.hist)return h+ordHist();
     var isC=function(o){return o.item==='CCO'},ty=O.ty==='cco'?'cco':'common';
     var nC=O.list.filter(isC).length,nP=O.list.length-nC;
     var OL=O.list.filter(function(o){return (ty==='cco')===isC(o)&&(O.st==='all'||o.status===O.st)}).slice().sort(cmpDate('created_at',O.sort==='old'?'old':'new'));
@@ -966,7 +973,7 @@ function tabOrders(){
   var stSeg='<div class="seg seg-sub od-st" role="group" aria-label="Status">'+[['all','All'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']].map(function(x){return '<button type="button" data-act="o-st" data-v="'+x[0]+'"'+(O.st===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>';
   return h+ordersPanel(true)+ordSplit()+
     '<div class="ad-card"><div class="od-top"><div class="seg od-ty" role="group" aria-label="Order kind"><button type="button" data-act="o-ty" data-v="common"'+(ty==='common'?' aria-current="true"':'')+'>Common Orders'+cnt(true,nP)+'</button><button type="button" data-act="o-ty" data-v="cco"'+(ty==='cco'?' aria-current="true"':'')+'>Create Custom Order (CCO)'+cnt(true,nC)+'</button></div><div class="od-bar2">'+stSeg+'<button class="od-sort'+(O.sort==='old'?' old':'')+'" type="button" data-act="o-sort" aria-label="Sort" data-tip="'+(O.sort==='old'?'Oldest first':'Newest first')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v13M2.5 14.5L5 18l2.5-3.5"/><path d="M11 6h10M11 11h7.5M11 16h5M11 21h2.5"/></svg></button><button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>'+
-    '<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Status</th><th>Placed</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="ad-btns" style="justify-content:flex-end"><button class="ad-link u-danger" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'<p class="ad-muted od-hint">Click an order to open all its details.</p></div>'+ordSide();
+    '<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Amount</th><th>Status</th><th>Placed</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="ad-btns" style="justify-content:flex-end"><button class="ad-link u-danger" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'<p class="ad-muted od-hint">Click an order to open all its details.</p></div>';
 }
 /* three small circles: share of CCO, CCO pending, common pending/done */
 function ordSplit(){
@@ -979,12 +986,24 @@ function ordSplit(){
    sm('Common orders: left and done',dn([{l:'Left (pending)',v:cn(P,'pending'),c:CL.warn},{l:'Done (paid)',v:cn(P,'paid'),c:CL.ok},{l:'Cancelled',v:cn(P,'cancelled'),c:CL.bad}],num(cn(P,'pending')),'left'),'Done: '+num(cn(P,'paid'))+' of '+num(P.length))+'</div>';
 }
 /* the side panel with every detail of one order */
+function ordHist(){
+  var b='<div class="ad-card"><div class="od-top"><button class="btn btn-ghost btn-sm" type="button" data-act="o-hist-x">&larr; Orders</button></div><p class="ad-muted">Every order ever placed is kept here with the customer details, even after it is deleted or hidden from the customer. It cannot be edited or deleted.</p>';
+  if(!O.hl){uApi('admin_order_history').then(function(r){O.hl=r||[];renderApp()},function(e){O.hl=[];O.hlErr=e.status===404?'Run the V2 update 1 SQL first.':(e.message||'Failed');renderApp()});return b+'<p class="ad-muted">Loading…</p></div>'}
+  var rows=O.hl.map(function(x){return '<tr><td><b>'+esc(x.order_key||('#'+x.order_id))+'</b></td><td><b>'+esc(x.name||'')+'</b><span>'+esc(x.email||'')+'</span></td><td>'+esc(x.item||'')+'<span>'+esc(x.plan||'')+'</span></td><td>'+esc(x.amount||'')+'</td><td>'+chipC2(x.status)+(x.deleted_at?' <em class="chip danger">deleted</em>':'')+'</td><td>'+(x.rating&&window.SKRATE?SKRATE.html(x.rating,13):'')+'</td><td class="od-when">'+esc(uAgo(x.created_at))+'</td></tr>'}).join('')||'<tr><td colspan="7" class="ad-muted">'+esc(O.hlErr||'Nothing yet.')+'</td></tr>';
+  return b+'<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Code</th><th>Customer</th><th>Item</th><th>Amount</th><th>Status</th><th>Rating</th><th>Placed</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+function chipC2(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'?' danger':'')+'">'+esc(st||'')+'</em>'}
+function ordPick(cur){
+  var L=O.list.slice().sort(cmpDate('created_at','new')),k=O.pk||'all',isC=function(o){return o.item==='CCO'};
+  var f=L.filter(function(o){return k==='all'||(k==='cco')===isC(o)||o.id===cur.id});
+  return '<div class="opg-pk">'+sortSel('o-pk',k,[['all','All orders'],['common','Common orders'],['cco','CCO orders']],'Kind')+sortSel('o-pick',String(cur.id),f.map(function(o){return [String(o.id),(isC(o)?'CCO':'Common')+' #'+o.id+' · '+esc(o.name||'')+' · '+esc(String(o.plan||'').slice(0,28))]}),'Pick an order')+'</div>';
+}
 function ordSide(){
   var o=O.open&&O.list.filter(function(r){return r.id===O.open})[0];if(!o)return '';
   var x=(O.extra&&O.extra[o.id])||null,m=function(l,v){return v?'<div class="op-f"><span>'+l+'</span><b>'+v+'</b></div>':''},isC=o.item==='CCO';
   var files=x&&x.files||[],img=/\.(png|jpe?g|gif|webp|avif|svg)$/i,pics=files.filter(function(f){return img.test(f.name||'')}),oth=files.filter(function(f){return !img.test(f.name||'')});
   var mb=function(f){return Math.max(0.1,Math.round((+f.size||0)/104857.6)/10)+' MB'};
-  return '<div class="op-back" data-act="o-close"></div><aside class="op" role="dialog" aria-label="Order details"><header class="op-h"><div><h2>Order #'+o.id+'</h2><p>'+esc(uAgo(o.created_at))+'</p></div>'+chipText(o.status)+'<button class="op-x" type="button" data-act="o-close" aria-label="Close">&times;</button></header><div class="op-b">'+
+  return '<div class="opg"><div class="opg-h"><button class="btn btn-ghost btn-sm" type="button" data-act="o-close">&larr; All orders</button><div class="opg-t"><h2>Order #'+o.id+'</h2><p>'+esc(uAgo(o.created_at))+'</p></div>'+chipText(o.status)+ordPick(o)+'</div><div class="op-b">'+
    '<section><h4>Customer</h4><div class="op-g">'+m('Name',esc(o.name))+m('Email',esc(o.email))+m('Phone',esc(o.phone))+'</div></section>'+
    '<section><h4>Payment</h4><div class="op-g">'+m('Total','PKR '+Number(o.amount).toLocaleString('en-US'))+m('Method',esc(o.method))+m('Reference',esc(o.reference))+(o.points_used?m('Points used',o.points_used+' (PKR '+Number(o.discount).toLocaleString('en-US')+' off)'):'')+'</div></section>'+
    '<section><h4>Order</h4><div class="op-g">'+m('Kind',isC?'Create Custom Order':'Common order')+m('Item',esc(o.plan))+m('Order Key',x&&x.order_key?'<code>'+esc(x.order_key)+'</code>':'')+m('Note',esc(o.note))+(x&&x.cancel_reason?m('Cancelled by customer',esc(x.cancel_reason)):'')+(x&&x.rating?m('Customer rating',(window.SKRATE?SKRATE.html(x.rating,15)+' ':'')+x.rating):'')+(x&&x.rating_comment?m('Rating comment',esc(x.rating_comment)):'')+'</div></section>'+
@@ -992,13 +1011,13 @@ function ordSide(){
      '<h4>Uploaded files'+(files.length?' ('+files.length+')':'')+'</h4>'+(files.length?(pics.length?'<div class="op-pics">'+pics.map(function(f){return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(f.name)+'"><img src="'+esc(f.url)+'" alt="'+esc(f.name)+'" loading="lazy"></a>'}).join('')+'</div>':'')+(oth.length?'<ul class="op-files">'+oth.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(f.name)+'</b><span>'+mb(f)+'</span></a></li>'}).join('')+'</ul>':''):'<p class="ad-muted">No files were uploaded.</p>')+'</section>':'')+
    '<section><h4>Files for the customer</h4>'+(isC?'<p class="op-d">Upload the finished files here. Then press <b>Send download link</b>.</p>':'<p class="op-d">Projects bought: <span class="dl-items" data-oi="'+o.id+'">…</span>. Their files are packed into a zip automatically. You can add extra files here too.</p>')+dlBox('order',String(o.id),'Orders/order-'+((x&&x.order_key)||o.id))+(o.status==='paid'?'<div class="ad-btns" style="justify-content:flex-start;margin-top:.6rem"><button class="btn btn-solid btn-sm" type="button" data-act="o-sendfiles" data-id="'+o.id+'">Send download link</button></div>':'<p class="op-d">Mark the order paid first, then you can send the download link.</p>')+'</section>'+
    '<section><h4>Tracking steps</h4>'+trkCell(o)+'</section></div>'+
-   '<footer class="op-f2">'+(o.status!=='paid'?'<button class="btn btn-solid btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button>':'')+(o.status!=='cancelled'?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel order</button>':'')+'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></footer></aside>';
+   '<footer class="op-f2">'+(o.status!=='paid'?'<button class="btn btn-solid btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button>':'')+(o.status!=='cancelled'?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel order</button>':'')+'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></footer></div>';
 }
 function chipText(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'?' danger':'')+'">'+esc(st)+'</em>'}
 /* ---------------- feedback: comments, complaints and appeals ---------------- */
 var F={state:'idle',list:[],ap:[],err:'',kind:'all',reply:null,av:'open',sort:'new'};
 function fbSort(L){return L.slice().sort(F.sort==='old'?cmpDate('created_at','old'):F.sort==='high'?function(a,b){return (b.rating||0)-(a.rating||0)||cmpDate('created_at','new')(a,b)}:F.sort==='low'?function(a,b){return (a.rating||9)-(b.rating||9)||cmpDate('created_at','new')(a,b)}:cmpDate('created_at','new'))}
-function starsHtml(n){return window.SKRATE?SKRATE.html(n,16):String(n)}
+function starsHtml(n){n=+n;if(!(n>=0))n=0;if(window.SKRATE)return SKRATE.html(n,16);var f=Math.round(n),o='';for(var i=0;i<5;i++)o+=i<f?'★':'☆';return '<span class="rt-fb" title="'+n+' / 5">'+o+'</span>'}
 function loadFeedback(quiet){
   if(!quiet){F.state='loading';renderApp()}
   Promise.all([uApi('admin_list_feedback'),uApi('admin_list_appeals').catch(function(){return []}),uApi('admin_feedback_x').catch(function(){return []})]).then(function(r){F.list=r[0]||[];var fx={};(r[2]||[]).forEach(function(z){fx[z.id]=z.rating_x});F.list.forEach(function(f){if(fx[f.id]!=null)f.rating=+fx[f.id]});F.ap=r[1]||[];F.state='ready';renderApp()},
@@ -1715,6 +1734,8 @@ function onClick(e){
   if(a==='f-menu'){e.stopPropagation();fbMenu(t,+t.dataset.id);return}
   if(a==='o-open'){O.open=+t.dataset.id;renderApp();return}
   if(a==='o-close'){O.open=null;renderApp();return}
+  if(a==='o-hist'){O.hist=true;O.hl=null;renderApp();return}
+  if(a==='o-hist-x'){O.hist=false;renderApp();return}
   if(a==='o-sort'){O.sort=O.sort==='old'?'new':'old';renderApp();return}
   if(a==='o-st'){O.st=t.dataset.v;renderApp();return}
   if(a==='o-ty'){O.ty=t.dataset.v;O.st='all';O.open=null;renderApp();return}
@@ -1850,6 +1871,8 @@ app.addEventListener('change',function(e){
   if(t.id==='u-sort'){U.sort=t.value;renderApp();return}
   if(t.id==='f-sort'){F.sort=t.value;renderApp();return}
   if(t.id==='o-ty'){O.ty=t.value;renderApp();return}
+  if(t.id==='o-pk'){O.pk=t.value;var cc=O.list.filter(function(o){return t.value==='all'||(t.value==='cco')===(o.item==='CCO')})[0];if(cc)O.open=cc.id;renderApp();return}
+  if(t.id==='o-pick'){O.open=+t.value;renderApp();return}
   if(t.id==='o-st'){O.st=t.value;renderApp();return}
   if(t.id==='o-sort'){O.sort=t.value;renderApp();return}
   var s=t.closest&&t.closest('.u-role');if(s){uAct(uApi('admin_set_role',{uid:s.dataset.id,new_role:s.value}),'Access updated.');return}

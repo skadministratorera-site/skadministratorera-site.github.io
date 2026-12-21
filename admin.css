@@ -1118,3 +1118,10 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .dl-add{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.dl-st{font:600 .8rem var(--f-body);color:var(--muted)}
 .up-dl{display:grid;gap:.4rem}
 .dl-ex{font-style:normal;font:700 .68rem var(--f-body);padding:.1rem .45rem;border-radius:99px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);margin-left:.3rem}
+/* order page (replaces the side panel) */
+.opg{display:grid;gap:1rem}.opg-h{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1rem;padding:1rem 1.2rem;border-radius:18px;background:var(--card)}
+.opg-t{margin-right:auto}.opg-t h2{margin:0;font-size:1.25rem}.opg-t p{margin:.1rem 0 0;opacity:.65;font-size:.82rem}
+.opg-pk{display:flex;gap:.5rem;flex-wrap:wrap;margin-left:auto}
+.opg .op-b{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start;overflow:visible}
+.opg .op-b>section{padding:1rem 1.2rem;border-radius:18px;background:var(--card)}
+.opg .op-f2{border:0;padding:0;background:none}
