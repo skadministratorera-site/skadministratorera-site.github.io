@@ -2012,8 +2012,8 @@ var LV_COL=[['#ff4fa3','Pink'],['#9b5cff','Purple'],['#ffe62e','Yellow'],['#ff4b
 var LV_BLOBS=[{c:'#ff4fa3',x:34,y:170,s:420,b:30},{c:'#9b5cff',x:62,y:150,s:460,b:28},{c:'#1fb6ff',x:48,y:330,s:400,b:30},{c:'#2fe08a',x:72,y:380,s:380,b:26},{c:'#ffe62e',x:27,y:400,s:360,b:38},{c:'#ff4b4b',x:56,y:520,s:380,b:20}];
 function lvLoad(){LV.state='loading';uApi('site_live_get').then(function(d){LV.d=d||{};LV.state='ready';renderApp()},function(e){LV.state='error';LV.err=fail(e,'Could not load. Run supabase-admin-access.sql again in the Supabase SQL Editor.');renderApp()})}
 function lvSave(key,val,note){
-  LV.d[key]=val;
-  return uApi('admin_live_set',{p_key:key,p_value:val}).then(function(){lvNote(note||'Saved. Visitors get it within about a minute, when they open or reload a page.')},function(e){lvNote(fail(e,'Could not save.'),true)});
+  var old=LV.d[key];LV.d[key]=val;
+  return uApi('admin_live_set',{p_key:key,p_value:val}).then(function(){var t=note||'Saved. Visitors get it within about a minute, when they open or reload a page.';if(document.getElementById('lv-note'))lvNote(t);else flash(t)},function(e){LV.d[key]=old;var t=fail(e,'Could not save. Nothing was changed.');if(document.getElementById('lv-note'))lvNote(t,true);else flash(t,'err')});
 }
 function lvNote(t,bad){var n=document.getElementById('lv-note');if(!n)return;n.textContent=t;n.className='ad-msg '+(bad?'err':'ok');n.hidden=false;clearTimeout(lvNote.t);lvNote.t=setTimeout(function(){n.hidden=true},bad?6000:3500)}
 function lvHidden(page,sel){return (LV.d.hide||[]).some(function(h){return h.sel===sel&&(h.page||'*')===page&&!h.show})}
@@ -2195,7 +2195,8 @@ function lvShutdown(){
     '<div class="lv-form" style="margin-top:1rem">'+
     f('sd-title','Title','<input id="sd-title" maxlength="80" placeholder="We are improving SkillsKnowledge" value="'+esc(D.title)+'" autocomplete="off">')+
     f('sd-start','Starts at (leave as it is to start now)','<input id="sd-start" type="datetime-local" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit" value="'+esc(lvLocal(live?now:(D.start&&D.start>now?D.start:now)))+'">')+
-    f('sd-hours',(live?'Closed for another (hours), counted from now. Change it and press Update':'Lasts for (hours). Leave empty to stay closed until you turn it back on'),'<input id="sd-hours" type="number" min="0.1" max="720" step="0.1" placeholder="for example 3" value="'+esc(live?(D.end?(Math.max(0.1,Math.round((D.end-now)/36e5*10)/10)):''):(D.end&&D.start?(Math.round((D.end-D.start)/36e5*10)/10):''))+'">')+
+    f('sd-end','Opens again at (pick an exact date and time). Use this OR the hours below, the one you changed last counts','<input id="sd-end" type="datetime-local" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit" value="'+esc(D.end&&D.end>now?lvLocal(D.end):'')+'">')+
+    f('sd-hours',(live?'Closed for another (hours), counted from now. Change it and press Update':'Lasts for (hours). Leave empty to stay closed until you turn it back on'),'<input id="sd-hours" type="number" min="0.01" max="720" step="any" placeholder="for example 1.5" value="'+esc(live?(D.end?(Math.max(0.1,Math.round((D.end-now)/36e5*10)/10)):''):(D.end&&D.start?(Math.round((D.end-D.start)/36e5*10)/10):''))+'">')+
     f('sd-reason','Reason (shown under "Why we are doing this")','<textarea id="sd-reason" rows="4" maxlength="2000" placeholder="Why the website is closed">'+esc(D.reason)+'</textarea>')+
     f('sd-desc','Description (shown under "What is happening"). Leave an empty line for a new paragraph','<textarea id="sd-desc" rows="9" maxlength="6000" placeholder="Write the full story here: what you are doing, what visitors should know, what happens to orders and points…">'+esc(D.desc)+'</textarea>')+
     f('sd-contact','Last line (optional)','<input id="sd-contact" maxlength="160" placeholder="Your account, points and orders are safe. Nothing is lost." value="'+esc(D.contact)+'" autocomplete="off">')+
@@ -2208,19 +2209,21 @@ function lvSdRead(){
   var g=function(i){var e=document.getElementById(i);return e?e.value:''},st=g('sd-start')?new Date(g('sd-start')).getTime():Date.now(),h=parseFloat(g('sd-hours'));
   var cur=lvSd(),n0=Date.now();if(cur.on&&(!cur.start||n0>=cur.start)&&(!cur.end||n0<cur.end))st=n0;   /* already closed: the new length counts from now */
   if(!(st>0))st=n0;
-  return {on:true,start:st,end:(h>0?st+Math.round(h*36e5):0),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),contact:g('sd-contact').trim()};
+  var eStr=g('sd-end'),eMs=eStr?new Date(eStr).getTime():0,useEnd=eMs>0&&(LV.sdLast==='end'||!(h>0));
+  return {on:true,start:st,bad:useEnd&&!(eMs>st),end:(useEnd?(eMs>st?eMs:0):(h>0?st+Math.round(h*36e5):0)),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),contact:g('sd-contact').trim()};
 }
 /* line numbers beside the code box */
 function lnSync(){var ta=document.getElementById('lv-ta'),ln=document.getElementById('lv-ln');if(!ta||!ln)return;var n=ta.value.split('\n').length;if(ln.__n!==n){ln.__n=n;for(var s='',i=1;i<=n;i++)s+=i+'\n';ln.textContent=s}ln.scrollTop=ta.scrollTop}
 document.addEventListener('input',function(e){if(e.target&&e.target.id==='lv-ta')lnSync()});
+document.addEventListener('input',function(e){var i=e.target&&e.target.id;if(i==='sd-end')LV.sdLast='end';else if(i==='sd-hours')LV.sdLast='hours'});
 document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='lv-ta')lnSync()},true);
 function lvRead(){var ta=document.getElementById('lv-ta');if(ta&&(LV.sub==='code'||LV.sub==='editor')&&(LV.csub==='css'||LV.csub==='js'))LV.draft[LV.csub+':'+(LV.csub==='css'?LV.cpage:LV.jpage)]=ta.value}
 function lvPrev(){var p=document.getElementById('lv-prev');if(p)p.style.background=lvGrad(LV.bl)+',#fff'}
 function liveClick(e){
   var t=e.target.closest('[data-act]');if(!t||(t.dataset.act.indexOf('lv-')!==0&&t.dataset.act.indexOf('cco-')!==0))return;var a=t.dataset.act;
   if(a==='lv-refresh'){LV.state='idle';renderApp();return}
-  if(a==='lv-sd-prev'){var sp=lvSdRead(),url=(SITE||'https://skillsknowledge.site/')+'index.html#maint-preview='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(sp)))));window.open(url,'_blank','noopener');return}
-  if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();ask((lvSd().on?'Update the shutdown? The new length counts from now.':'Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.')),lvSd().on?'Update':'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
+  if(a==='lv-sd-prev'){var sp=lvSdRead();delete sp.bad;var url=(SITE||'https://skillsknowledge.site/')+'index.html#maint-preview='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(sp)))));window.open(url,'_blank','noopener');return}
+  if(a==='lv-sd-on'){if(!ME||!ME.is_owner)return;var sd=lvSdRead();if(sd.bad){flash('The "Opens again at" time must be after the start time.','err');renderApp();return}delete sd.bad;ask((lvSd().on?'Update the shutdown? The new length counts from now.':'Shut the whole website down? Visitors will only see the maintenance page'+(sd.start>Date.now()+6e4?' from the start time you chose.':' right away.')),lvSd().on?'Update':'Shut down',true).then(function(ok){if(ok)lvSave('shutdown',sd,'The website is shut down. Visitors see the maintenance page within about a minute.').then(renderApp)});return}
   if(a==='lv-sd-off'){if(!ME||!ME.is_owner)return;var cur=lvSd();cur.on=false;lvSave('shutdown',cur,'The website is back on. Visitors get it within about a minute.').then(renderApp);return}
   if(a==='lv-intro-del'){var u=lvIntroSet().url;lvSave('intro',Object.assign(lvIntroSet(),{url:'',name:''}),'Removed. The website now uses the file named intro in its folder, if there is one.').then(function(){lvIntroDrop(u);renderApp()});return}
   if(a==='lv-stcols'){var n=+t.dataset.n,g=document.getElementById('st-grid');try{localStorage.setItem('sk_adm_stcols',n)}catch(e){}if(g)g.className='st-grid c'+n;[].forEach.call(t.parentNode.children,function(b){b.toggleAttribute('aria-current',b===t)});return}
