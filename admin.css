@@ -1117,3 +1117,4 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .dl-l{display:grid;gap:.3rem;margin:0;padding:0;list-style:none}.dl-l li{display:flex;align-items:center;gap:.6rem;font:600 .84rem var(--f-body)}.dl-l li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dl-l small{color:var(--muted)}
 .dl-add{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.dl-st{font:600 .8rem var(--f-body);color:var(--muted)}
 .up-dl{display:grid;gap:.4rem}
+.dl-ex{font-style:normal;font:700 .68rem var(--f-body);padding:.1rem .45rem;border-radius:99px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);margin-left:.3rem}

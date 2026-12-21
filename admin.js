@@ -990,7 +990,7 @@ function ordSide(){
    '<section><h4>Order</h4><div class="op-g">'+m('Kind',isC?'Create Custom Order':'Common order')+m('Item',esc(o.plan))+m('Order Key',x&&x.order_key?'<code>'+esc(x.order_key)+'</code>':'')+m('Note',esc(o.note))+(x&&x.cancel_reason?m('Cancelled by customer',esc(x.cancel_reason)):'')+(x&&x.rating?m('Customer rating',(window.SKRATE?SKRATE.html(x.rating,15)+' ':'')+x.rating):'')+(x&&x.rating_comment?m('Rating comment',esc(x.rating_comment)):'')+'</div></section>'+
    (isC&&x?'<section><h4>Custom order brief</h4><p class="op-t">'+esc(x.title||'')+'</p><p class="op-d">'+esc(x.description||'')+'</p>'+
      '<h4>Uploaded files'+(files.length?' ('+files.length+')':'')+'</h4>'+(files.length?(pics.length?'<div class="op-pics">'+pics.map(function(f){return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(f.name)+'"><img src="'+esc(f.url)+'" alt="'+esc(f.name)+'" loading="lazy"></a>'}).join('')+'</div>':'')+(oth.length?'<ul class="op-files">'+oth.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(f.name)+'</b><span>'+mb(f)+'</span></a></li>'}).join('')+'</ul>':''):'<p class="ad-muted">No files were uploaded.</p>')+'</section>':'')+
-   '<section><h4>Files for the customer</h4>'+(isC?'<p class="op-d">Upload the finished files here. Then press <b>Send download link</b>.</p>':'<p class="op-d">Projects bought: <span class="dl-items" data-oi="'+o.id+'">…</span>. Their files are packed into a zip automatically. You can add extra files here too.</p>')+dlBox('order',String(o.id))+(o.status==='paid'?'<div class="ad-btns" style="justify-content:flex-start;margin-top:.6rem"><button class="btn btn-solid btn-sm" type="button" data-act="o-sendfiles" data-id="'+o.id+'">Send download link</button></div>':'<p class="op-d">Mark the order paid first, then you can send the download link.</p>')+'</section>'+
+   '<section><h4>Files for the customer</h4>'+(isC?'<p class="op-d">Upload the finished files here. Then press <b>Send download link</b>.</p>':'<p class="op-d">Projects bought: <span class="dl-items" data-oi="'+o.id+'">…</span>. Their files are packed into a zip automatically. You can add extra files here too.</p>')+dlBox('order',String(o.id),'Orders/order-'+((x&&x.order_key)||o.id))+(o.status==='paid'?'<div class="ad-btns" style="justify-content:flex-start;margin-top:.6rem"><button class="btn btn-solid btn-sm" type="button" data-act="o-sendfiles" data-id="'+o.id+'">Send download link</button></div>':'<p class="op-d">Mark the order paid first, then you can send the download link.</p>')+'</section>'+
    '<section><h4>Tracking steps</h4>'+trkCell(o)+'</section></div>'+
    '<footer class="op-f2">'+(o.status!=='paid'?'<button class="btn btn-solid btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button>':'')+(o.status!=='cancelled'?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel order</button>':'')+'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></footer></aside>';
 }
@@ -2450,7 +2450,7 @@ function upStore(){try{if(UP.draft)localStorage.setItem('sk_up_draft',JSON.strin
 function upGet(){if(!UP.draft){var l=upLs();UP.draft=upNorm(l&&l.slots?l:LV.d&&LV.d.uploads)}return UP.draft}
 function upId(){var s='u',c='abcdefghijklmnopqrstuvwxyz0123456789';for(var i=0;i<5;i++)s+=c.charAt(Math.floor(Math.random()*c.length));return s}
 function upSw(s){return +s.sw||Math.min(100,Math.max(25,(+s.w||1)*25))}
-function upNew(o){return Object.assign({id:upId(),page:UP.pg==='all'?'home':UP.pg,on:true,title:'New project',text:'',more:'',tags:'',label:'',labelDot:'',year:'',img:'',bg:'',sw:33,h:2,hoverMode:'',hoverScale:'',buyOn:false,buyText:'Buy',price:0,viewOn:true,viewText:'View'},o||{})}
+function upNew(o){return Object.assign({id:upId(),page:UP.pg==='all'?'home':UP.pg,on:true,title:'New project',text:'',more:'',tags:'',label:'',labelDot:'',year:'',img:'',bg:'',sw:33,h:2,hoverMode:'',hoverScale:'',buyOn:false,buyText:'Buy',price:0,viewOn:true,viewText:'View',deliver:''},o||{})}
 function upSel(id,opts,val){return '<select data-up="'+id+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select>'}
 function upFindIn(d,id){for(var i=0;i<d.slots.length;i++)if(d.slots[i].id===id)return i;return -1}
 function upFind(id){return upFindIn(upGet(),id)}
@@ -2519,12 +2519,13 @@ function upPvSync(force){
 
 /* ---------------- files customers receive (stored in Cloudflare R2 through the sk-download function) ---------------- */
 var DL={pc:null};
-function dlBox(scope,ref){return '<div class="dl-box" data-dl="'+esc(scope)+'|'+esc(ref)+'"><p class="ad-muted">Loading…</p></div>'}
+function dlBox(scope,ref,folder){return '<div class="dl-box" data-dl="'+esc(scope)+'|'+esc(ref)+'" data-fold="'+esc(folder||'')+'"><p class="ad-muted">Loading…</p></div>'}
+function upFolder(s){var pg=(PAGES.filter(function(x){return x[0]===s.page})[0]||[s.page,s.page==='home'?'Home':String(s.page||'')])[1].replace(/\s*page$/i,''),tg=String(s.tags||'').split(',')[0].trim()||'General';return pg+'-'+tg+'/'+(String(s.title||'Project').trim()||'Project')}
 function dlPost(body){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
   return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/sk-download',{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})})})}
 function dlDraw(box,list,st){
   var sc=box.dataset.dl.split('|');
-  box.innerHTML=(list.length?'<ul class="dl-l">'+list.map(function(f){return '<li><span>'+esc(f.name)+'</span><small>'+fsize(f.size)+'</small><button type="button" class="ad-link" data-dl-del="'+f.id+'">Remove</button></li>'}).join('')+'</ul>':'<p class="ad-muted">No files yet.</p>')+
+  box.innerHTML=(list.length?'<ul class="dl-l">'+list.map(function(f){return '<li><span>'+esc(f.name)+(f.kind==='exact'?' <em class="dl-ex">original</em>':'')+'</span><small>'+fsize(f.size)+'</small><button type="button" class="ad-link" data-dl-del="'+f.id+'">Remove</button></li>'}).join('')+'</ul>':'<p class="ad-muted">No files yet.</p>')+
     '<div class="dl-add"><label class="btn btn-ghost btn-sm">Add files<input type="file" multiple hidden data-dl-file></label><span class="dl-st" role="status">'+esc(st||'')+'</span></div>';
 }
 function dlLoad(box){
@@ -2543,6 +2544,14 @@ function dlScan(){
   [].forEach.call(document.querySelectorAll('.dl-items:not([data-ok])'),function(b){b.dataset.ok='1';dlItems(b)});
 }
 function dlPut(url,file,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open('PUT',url);x.upload.onprogress=function(e){if(e.lengthComputable)onp(Math.round(e.loaded/e.total*100))};x.onload=function(){x.status<300?res():rej(new Error('Upload failed ('+x.status+'). Check the R2 CORS setting.'))};x.onerror=function(){rej(new Error('Upload blocked. Add this admin address to the R2 bucket CORS list.'))};x.send(file)})}
+/* "Exact" delivery: the untouched picture (no crop, no watermark) goes to R2 so the customer gets it in full quality */
+function dlStoreOriginal(s,file){
+  lvNote('Storing the original picture in Cloudflare… keep this page open.');
+  uApi('admin_exact_clear',{p_ref:s.id}).then(function(old){return Promise.all((old||[]).map(function(p){return dlPost({a:'del',path:p}).catch(function(){})}))}).then(function(){
+    return dlPost({a:'put',scope:'project',ref:s.id,name:file.name,size:file.size,folder:upFolder(s)})
+  }).then(function(r){return dlPut(r.put_url,file,function(p){lvNote('Storing the original: '+p+'%')}).then(function(){return uApi('admin_file_add',{p_scope:'project',p_ref:s.id,p_path:r.path,p_name:file.name,p_size:file.size,p_kind:'exact'})})})
+  .then(function(){lvNote('Original stored. Customers get this exact file.');[].forEach.call(document.querySelectorAll('.dl-box[data-dl="project|'+s.id+'"]'),function(b){dlLoad(b)})},function(er){lvNote((er&&er.message)||'Could not store the original.',true)});
+}
 document.addEventListener('change',function(e){
   var inp=e.target;if(!inp.matches||!inp.matches('input[data-dl-file]'))return;
   var box=inp.closest('.dl-box'),sc=box.dataset.dl.split('|'),files=[].slice.call(inp.files||[]);inp.value='';if(!files.length)return;
@@ -2550,7 +2559,7 @@ document.addEventListener('change',function(e){
   function next(){
     if(i>=files.length){dlLoad(box);return}
     var f=files[i++];say('Uploading '+i+' of '+files.length+' ('+f.name+')…');
-    dlPost({a:'put',scope:sc[0],ref:sc[1],name:f.name,size:f.size}).then(function(r){
+    dlPost({a:'put',scope:sc[0],ref:sc[1],name:f.name,size:f.size,folder:box.dataset.fold||''}).then(function(r){
       return dlPut(r.put_url,f,function(p){say('Uploading '+i+' of '+files.length+': '+p+'%')}).then(function(){return uApi('admin_file_add',{p_scope:sc[0],p_ref:sc[1],p_path:r.path,p_name:f.name,p_size:f.size})})
     }).then(next,function(er){say(er.message||'Upload failed.');flash(er.message||'Upload failed.','err')});
   }
@@ -2624,7 +2633,9 @@ function upSlot(s,i,n,pub){
      '<div class="up-g2"><label>Hover effect<span>'+upSel('hoverMode',[['','Same as all cards'],['pop','Netflix pop'],['none','Stay in place (no effect)']],s.hoverMode||'')+'</span></label><label>Hover size (1 to 1.6)<input type="number" step="0.02" min="1" max="1.6" data-up="hoverScale" value="'+esc(s.hoverScale)+'" placeholder="same as all"></label></div>'+
      '<div class="up-g2"><label>Buy button<span>'+upSel('buyOn',[[0,'Off'],[1,'On']],s.buyOn?1:0)+'</span></label><label>Buy button text<input type="text" data-up="buyText" value="'+esc(s.buyText)+'" maxlength="20"></label></div>'+
      '<label>Price in PKR (the checkout charges this amount)<input type="number" min="0" step="1" data-up="price" value="'+esc(s.price)+'"></label>'+
-     '<div class="up-dl"><span class="up-lb">Files the customer receives after buying (private. They are packed into a zip automatically when you mark the order Delivered)</span>'+dlBox('project',s.id)+'</div>'+
+     '<label>What the customer receives after buying'+upSel('deliver',[['','Add-on: only the files I add below'],['exact','Exact: the same picture shown on the site, original quality, no watermark (plus any files below)']],s.deliver||'')+'</label>'+
+     (s.deliver==='exact'?'<p class="ad-muted" style="margin:0">The original is stored in Cloudflare R2 when you upload the picture with "Use and upload". If this project already has a picture, upload it once more so the original is saved.</p>':'')+
+     '<div class="up-dl"><span class="up-lb">Files the customer receives after buying (private, stored in Cloudflare R2 folder <b>'+esc(upFolder(s).split('/')[0])+'</b>. They are packed into one zip when the order is delivered)</span>'+dlBox('project',s.id,upFolder(s))+'</div>'+
      '<div class="up-g2"><label>View button<span>'+upSel('viewOn',[[1,'On'],[0,'Off']],s.viewOn===false?0:1)+'</span></label><label>View button text<input type="text" data-up="viewText" value="'+esc(s.viewText)+'" maxlength="20"></label></div>'+
      '<div class="up-wmbox"><label>Watermark for this card<span>'+upSel('wmmode',[['','Same as all cards'],['custom','Custom for this card']],w?'custom':'')+'</span></label>'+(w?upWmFields(w,s.id):'')+'</div>'+
      '<div class="up-foot"><button class="btn btn-solid" type="button" data-act="up-savecard" data-id="'+s.id+'">Save and publish this card</button>'+(st==='edit'?'<button class="btn btn-ghost" type="button" data-act="up-discard" data-id="'+s.id+'">Throw away my changes</button>':'')+'<span class="up-sp"></span><button class="btn btn-ghost" type="button" data-act="up-dup" data-id="'+s.id+'">Duplicate</button><button class="btn btn-danger" type="button" data-act="up-del" data-id="'+s.id+'">Delete</button></div></div>';
@@ -2719,7 +2730,7 @@ function upFile(e){
   var u=URL.createObjectURL(f),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(u);lvNote('That picture could not be read.',true)};
   img.onload=function(){var r=Math.min(1,1600/Math.max(img.width,img.height));
-    PE={id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
+    PE={file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
     peOpen()};
   img.src=u;
 }
@@ -2794,7 +2805,7 @@ function peSend(done,fail){
       return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':bl.type,'x-upsert':'true'},body:bl})
     }).then(function(r){
       if(!r.ok)throw new Error(r.status===404||r.status===400?'The picture storage is not installed yet. Run supabase-uploads.sql in the Supabase SQL Editor, or paste a picture link instead.':'Upload failed ('+r.status+').');
-      var i=upFind(id);if(i>-1)UP.draft.slots[i].img=base+'/storage/v1/object/public/uploads/'+path;upMark();done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');
+      var i=upFind(id);if(i>-1)UP.draft.slots[i].img=base+'/storage/v1/object/public/uploads/'+path;upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
     }).catch(function(er){btn.disabled=false;btn.textContent='Use and upload';fail(er.message||'Upload failed.')});
   },P.png?'image/png':'image/jpeg',P.q/100);
 }
