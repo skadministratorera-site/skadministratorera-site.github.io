@@ -460,7 +460,7 @@ function codeCard(){
       if(!j||j.code==='net')return enter((j&&j.message)||'The server could not be reached.');
       if(!j.ok){
         if(j.code==='pass')return timeout();
-        return enter(j.code==='locked'?'Too many tries. Please wait 15 minutes.':'Code is wrong.');
+        return enter(j.code==='locked'?'Too many tries. Please wait 15 minutes.':'Code is wrong.'+(j.code&&j.code!=='bad'?' (reason: '+String(j.code).slice(0,30)+(j.message?', '+String(j.message).slice(0,60):'')+')':''));
       }
       if(j.is_owner){
         put('<div class="vf-ic">'+LOCK_ICON+'</div><h1>One more check</h1><p class="vf-sub">A Google window opened. Choose the owner account there.</p><div class="vf-bar vf-wait"><i></i></div>');
