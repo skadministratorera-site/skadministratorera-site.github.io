@@ -1125,3 +1125,7 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .opg .op-b{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start;overflow:visible}
 .opg .op-b>section{padding:1rem 1.2rem;border-radius:18px;background:var(--card)}
 .opg .op-f2{border:0;padding:0;background:none}
+.lv-b{display:inline-flex;align-items:center;gap:.45rem;padding:.45rem .8rem;border-radius:999px;background:rgba(31,181,143,.14);font:700 .82rem inherit;white-space:nowrap}
+.lv-b i{width:9px;height:9px;border-radius:50%;background:#1fb58f;animation:lvp 1.4s ease-out infinite}
+@keyframes lvp{0%{box-shadow:0 0 0 0 rgba(31,181,143,.6)}100%{box-shadow:0 0 0 9px rgba(31,181,143,0)}}
+.az-ms5{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}

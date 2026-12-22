@@ -722,30 +722,45 @@ function needLoad(st,fn){if(st==='idle')fn();return st==='idle'||st==='loading'}
 
 /* ----- traffic ----- */
 function anTraffic(){
-  if(A.state==='idle'){loadAnalysis();return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
-  if(A.state==='loading')return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
-  if(A.state==='error'&&A.err==='noauth')return connectCard('');
-  if(A.state!=='ready')return '<div class="ad-card"><p class="ad-msg warn">'+(A.state==='nosql'?'Analytics is not installed yet. Run supabase-admin.sql again in the Supabase SQL Editor.':(A.err==='noauth'?'Log in on the website with your admin Google account first.':'Could not load analytics. '+esc(A.err)))+'</p></div>';
-  var d=A.d,daily=d.daily||[],v=A.v||null,vd=v&&v.days?v.days.slice().reverse():[];
-  var sess=daily.map(function(x){return x.sessions||0}),views=vd.map(function(x){return x.views||0}),vis=vd.map(function(x){return x.visitors||0});
-  var kp=[anStat('Sessions',num(d.sessions),pct(d.sessions,d.prev_sessions),spark(sess,CL.acc)),
-    anStat('Unique visitors',num(d.visitors),pct(d.visitors,d.prev_visitors),spark(vis.length?vis:daily.map(function(x){return x.visitors||0}),CL.ok)),
-    anStat('Average session',dur(d.avg_seconds),pct(d.avg_seconds,d.prev_avg_seconds),'')];
-  if(v)kp.push(anStat('Total visits',num(v.views),v.prev_views!=null?pct(v.views,v.prev_views):'',spark(views,CL.warn)));
-  var pg=(d.pages||[]),totv=pg.reduce(function(s,p){return s+(p.views||0)},0),cols=[CL.acc,CL.ok,CL.warn,CL.bad,CL.acc2];
-  var top5=pg.slice(0,5).map(function(p,i){return {l:p.page,v:p.views||0,c:cols[i]}}),rest=totv-top5.reduce(function(s,p){return s+p.v},0);
-  if(rest>0)top5.push({l:'Other pages',v:rest,c:CL.mut});
-  var big=function(l,v,dl){return '<div class="az-m"><span>'+l+'</span><b>'+v+'</b>'+(dl||'')+'</div>'};
-  var rng='<select id="an-days" data-dd aria-label="Date range">'+[[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days']].map(function(o){return '<option value="'+o[0]+'"'+(A.days===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
-  return '<div class="az-top"><div><h2>Hi, welcome back!</h2><p class="ad-muted">Your website audience at a glance.</p></div><div class="az-act">'+rng+'<button type="button" class="btn" data-act="an-export">Export</button></div></div>'+
-    '<div class="ad-card az-main"><div class="az-mh"><h3 class="an-sub">Website Audience Metrics</h3></div>'+
-    '<div class="az-ms">'+big('Visitors',num(d.visitors),pct(d.visitors,d.prev_visitors))+big('Sessions',num(d.sessions),pct(d.sessions,d.prev_sessions))+big('Page views',num(v?v.views:totv),v&&v.prev_views!=null?pct(v.views,v.prev_views):'')+big('Avg. session',dur(d.avg_seconds),pct(d.avg_seconds,d.prev_avg_seconds))+'</div>'+
-    chart(daily)+'</div>'+
-    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Page views by page</h3>'+barList(pg.slice(0,8).map(function(p){return {l:p.page,v:p.views||0,s:p.avg_seconds?'Avg. time '+dur(p.avg_seconds):''}}))+'</div>'+
-    '<div class="ad-card"><h3 class="an-sub">Where visits go</h3>'+(totv?dn(top5,num(totv),'views'):'<p class="ad-muted">No visits yet.</p>')+'</div></div>'+
-    visitsCard();
+  if(!A.lvOn){A.lvOn=true;lvLoop()}
+  if(!A.lv)return '<div id="lv-root"><div class="ad-card"><p class="ad-muted">'+(A.lvErr?'':'Loading…')+'</p>'+(A.lvErr?'<p class="ad-msg warn">'+esc(A.lvErr)+'</p>':'')+'</div></div>';
+  return '<div id="lv-root">'+lvHtml()+'</div>';
 }
-
+function lvLoop(){
+  var root=document.getElementById('lv-root');
+  if(!root&&A.lvSeen){A.lvOn=false;A.lvSeen=false;return}
+  if(root)A.lvSeen=true;
+  var next=function(){setTimeout(lvLoop,1000)};
+  if(document.hidden||!ME){next();return}
+  uApi('admin_live',{p_days:A.days}).then(function(r){
+    A.lvErr='';var sig=JSON.stringify(r,function(k,v){return k==='now'?undefined:v});
+    var changed=sig!==A.lvSig;A.lv=r;A.lvSig=sig;
+    var rt=document.getElementById('lv-root');
+    if(rt&&changed&&!(rt.querySelector('.an-cw:hover')))rt.innerHTML=lvHtml();else if(rt&&!rt.querySelector('.lv-b'))rt.innerHTML=lvHtml();
+    if(rt)enhance(rt);next()
+  },function(e){A.lvErr=e.status===404?'Run supabase-v2-update2.sql in Supabase first.':(e.message||'Could not load traffic.');var rt=document.getElementById('lv-root');if(rt&&!A.lv)rt.innerHTML='<div class="ad-card"><p class="ad-msg warn">'+esc(A.lvErr)+'</p></div>';setTimeout(lvLoop,5000)});
+}
+function lvHtml(){
+  var d=A.lv,c=d.cur||{},p=d.prev||{},daily=d.daily||[],pg=d.pages||[],cols=[CL.acc,CL.ok,CL.warn,CL.bad,CL.acc2];
+  var big=function(l,v,dl,tip){return '<div class="az-m" title="'+esc(tip||'')+'"><span>'+l+'</span><b>'+v+'</b>'+(dl||'')+'</div>'};
+  var rng='<select id="an-days" data-dd aria-label="Date range">'+[[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days'],[90,'Last 90 days']].map(function(o){return '<option value="'+o[0]+'"'+(A.days===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
+  var totv=pg.reduce(function(s,x){return s+(x.views||0)},0),top5=pg.slice(0,5).map(function(x,i){return {l:x.page,v:x.views||0,c:cols[i]}}),rest=totv-top5.reduce(function(s,x){return s+x.v},0);if(rest>0)top5.push({l:'Other pages',v:rest,c:CL.mut});
+  var vu=[{l:'Visitors · avg '+dur(c.avg_visitor),v:c.visitors||0,c:CL.acc},{l:'Users · avg '+dur(c.avg_user),v:c.users||0,c:CL.ok}];
+  var rows=daily.slice().reverse().map(function(x,i,a){var pv=a[i+1],ch=function(v,k){return pv?' '+pct(v,pv[k]):''};var dt=new Date(x.day+'T00:00:00');
+    if(!x.views&&!x.sessions)return '';return '<tr><td>'+esc(dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</td><td>'+num(x.views)+ch(x.views,'views')+'</td><td>'+num(x.visitors)+ch(x.visitors,'visitors')+'</td><td>'+num(x.users)+ch(x.users,'users')+'</td><td>'+num(x.sessions)+ch(x.sessions,'sessions')+'</td></tr>'}).join('')||'<tr><td colspan="5" class="ad-muted">No visits yet.</td></tr>';
+  return '<div class="az-top"><div><h2>Traffic</h2><p class="ad-muted">Real visits, updated every second. Your own admin visits and search-engine bots are not counted.</p></div><div class="az-act"><span class="lv-b"><i></i><b>'+num(d.online)+'</b> online now'+(d.online_users?' ('+num(d.online_users)+' signed in)':'')+'</span>'+rng+'</div></div>'+
+    '<div class="ad-card az-main"><div class="az-mh"><h3 class="an-sub">Website Audience Metrics</h3></div><div class="az-ms az-ms5">'+
+      big('Visitors',num(c.visitors),pct(c.visitors,p.visitors),'People without an account. Each browser or device counts once, however often it comes back.')+
+      big('Users',num(c.users),pct(c.users,p.users),'Registered accounts that opened the site.')+
+      big('Sessions',num(c.sessions),pct(c.sessions,p.sessions),'One visit: from opening the site until leaving. One person can have many.')+
+      big('Page views',num(c.views),pct(c.views,p.views),'Every page opened.')+
+      big('Avg. session',dur(c.avg_seconds),pct(c.avg_seconds,p.avg_seconds),'Average time of one visit, visitors and users together.')+'</div>'+
+    chart(daily,[{k:'visitors',l:'Visitors'},{k:'users',l:'Users'}])+
+    '<p class="an-note">Last 30 minutes (page views per minute)</p>'+spark(d.per_min||[],CL.ok)+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Page views by page</h3>'+barList(pg.slice(0,8).map(function(x){return {l:x.page,v:x.views||0,s:x.avg_seconds?'Avg. time '+dur(x.avg_seconds):''}}))+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">Visitors vs users</h3>'+((c.visitors||c.users)?dn(vu,num((c.visitors||0)+(c.users||0)),'people'):'<p class="ad-muted">No visits yet.</p>')+'<h3 class="an-sub" style="margin-top:1rem">Where visits go</h3>'+(totv?dn(top5,num(totv),'views'):'')+'</div></div>'+
+    '<div class="ad-card"><h2>Day by day</h2><p class="ad-muted">A visitor is a browser without an account, counted once. A user is a signed-in account.</p><div class="ad-tablewrap an-scroll"><table class="ad-table"><thead><tr><th>Date</th><th>Views</th><th>Visitors</th><th>Users</th><th>Sessions</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
 /* ----- orders ----- */
 function ordBuckets(list,mode){
   var now=new Date(),B=[],idx={},N=mode==='day'?30:mode==='month'?12:5;
@@ -819,15 +834,15 @@ function tabAnalysis(){
 var OVL={};
 function ovLoad(){
   if(OVL.on||!ME||ME.limited||ME.review)return;OVL.on=true;var again=function(){if(ui.tab==='overview')renderApp()};
-  if(can('analysis')&&!A.v)uApi('admin_visits',{p_days:14}).then(function(v){A.v=v;again()},function(){A.v=false;again()});
+  if(can('analysis')&&!OVL.lv)uApi('admin_live',{p_days:14}).then(function(v){OVL.lv=v;again()},function(){OVL.lv=false;again()});
   if(can('orders')&&O.state==='idle'){O.state='loading';uApi('admin_list_orders').then(function(r){O.list=r||[];O.state='ready';again()},function(e){O.state='idle';OVL.bad=1})}
   if(can('points')&&PT.state==='idle'){PT.state='loading';Promise.all([uApi('admin_points_overview'),uApi('admin_points_hidden').catch(function(){return []})]).then(function(a){PT.d=a[0];PT.hid=a[1]||[];PT.state='ready';again()},function(e){PT.state='idle'})}
 }
 function ovGlance(){
   ovLoad();var cards=[];
   var go=function(sec,body,title){return '<button type="button" class="gl" data-tab="analysis" data-sec="'+sec+'"><span class="gl-t">'+title+'<i aria-hidden="true">&rsaquo;</i></span>'+body+'</button>'};
-  if(can('analysis')){var v=A.v,dl=v&&v.days?v.days.slice(0,14).reverse():[];
-    cards.push(go('traffic',v?'<b>'+num(v.views)+'</b><small>visits, '+num(v.visitors)+' visitors</small>'+spark(dl.map(function(x){return x.views||0}),CL.acc):(v===false?'<small>Not available yet</small>':'<small>Loading…</small>'),'Traffic'))}
+  if(can('analysis')){var v=OVL.lv,dl=v&&v.daily?v.daily.slice(-14):[],cu=v&&v.cur||{};
+    cards.push(go('traffic',v?'<b>'+num(cu.views)+'</b><small>visits, '+num(cu.visitors)+' visitors, '+num(cu.users)+' users</small>'+spark(dl.map(function(x){return x.views||0}),CL.acc):(v===false?'<small>Not available yet</small>':'<small>Loading…</small>'),'Traffic'))}
   if(can('orders')){if(O.state==='ready'){var B=ordBuckets(O.list,'day'),m=ordBuckets(O.list,'month'),cm=m[m.length-1],pe=O.list.filter(function(o){return o.status!=='paid'&&o.status!=='cancelled'}).length;
       cards.push(go('orders','<b>'+num(cm.n)+'</b><small>orders this month · '+num(pe)+' pending · PKR '+num(cm.rev)+'</small>'+spark(B.slice(-14).map(function(b){return b.n}),CL.ok),'Orders'))}
     else cards.push(go('orders','<small>Loading…</small>','Orders'))}
@@ -1866,7 +1881,7 @@ app.addEventListener('change',function(e){
 app.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='st-page'){ui.pv=t.value;renderStudio();return}
-  if(t.id==='an-days'){A.days=+t.value;loadAnalysis();return}
+  if(t.id==='an-days'){A.days=+t.value;A.lv=null;A.lvSig='';renderApp();return}
   if(t.id==='u-st'){U.st=t.value;renderApp();return}
   if(t.id==='u-sort'){U.sort=t.value;renderApp();return}
   if(t.id==='f-sort'){F.sort=t.value;renderApp();return}
