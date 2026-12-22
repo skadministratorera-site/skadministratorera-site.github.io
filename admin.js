@@ -821,13 +821,13 @@ function anPoints(){
     '<div class="ad-card"><h3 class="an-sub">Top people who share codes</h3>'+barList(top)+'</div>';
 }
 
-function anSecs(){return [['traffic','Traffic',can('analysis')],['orders','Orders',can('orders')],['points','Points',can('points')]].filter(function(s){return s[2]})}
+function anSecs(){return [['traffic','Traffic',can('analysis')],['orders','Orders',can('orders')],['points','Points',can('points')],['storage','Storage',can('analysis')]].filter(function(s){return s[2]})}
 function tabAnalysis(){
   var S=anSecs();if(!S.length)return '';
   if(!S.some(function(s){return s[0]===AN.sec}))AN.sec=S[0][0];
   var seg='<div class="seg an-tabs" role="tablist" aria-label="Analysis">'+S.map(function(s){return '<button type="button" role="tab" data-act="an-sec" data-v="'+s[0]+'"'+(AN.sec===s[0]?' aria-current="true"':'')+'>'+s[1]+'</button>'}).join('')+'</div>';
   return '<header class="ad-head"><div><h1>Analysis</h1></div></header>'+seg+
-    '<div class="wc-body" data-sec="'+AN.sec+'">'+(AN.sec==='orders'?anOrders():AN.sec==='points'?anPoints():anTraffic())+'</div>';
+    '<div class="wc-body" data-sec="'+AN.sec+'">'+(AN.sec==='orders'?anOrders():AN.sec==='points'?anPoints():AN.sec==='storage'?anStorage():anTraffic())+'</div>';
 }
 
 /* ----- the short version on the Overview ----- */
@@ -865,7 +865,7 @@ function trkCell(o){
   return '<div class="trk">'+chips+
    (auto?'<p class="op-d">Delivered automatically after the payment was checked. No steps to set.</p>':'<div>'+next.map(function(l){return '<button class="ad-link" type="button" data-act="trk-add" data-id="'+o.id+'" data-l="'+esc(l)+'">+ '+esc(l)+'</button>'}).join(' ')+' <button class="ad-link" type="button" data-act="trk-custom" data-id="'+o.id+'">+ Own step</button></div>'+(isC?'<p class="op-d">Steps go in this order: '+TRK_DEF.map(esc).join(' &gt; ')+'. Your own steps can be added at any time.</p>':''))+'</div>';
 }
-function loadOrders(){O.state='loading';renderApp();uApi('admin_orders_extra').then(function(x){O.extra={};(x||[]).forEach(function(r){O.extra[r.order_id]=r})},function(){O.extra={}}).then(function(){return uApi('admin_order_steps_all')}).then(function(s){O.steps=s||[]},function(){O.steps=[]}).then(function(){return uApi('admin_list_orders')}).then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
+function loadOrders(){O.state='loading';renderApp();uApi('admin_order_origins').then(function(x){O.org={};(x||[]).forEach(function(r){O.org[r.order_id]=r})},function(){O.org={}}).then(function(){return uApi('admin_orders_extra')}).then(function(x){O.extra={};(x||[]).forEach(function(r){O.extra[r.order_id]=r})},function(){O.extra={}}).then(function(){return uApi('admin_order_steps_all')}).then(function(s){O.steps=s||[]},function(){O.steps=[]}).then(function(){return uApi('admin_list_orders')}).then(function(r){O.list=r||[];O.state='ready';renderApp()},function(e){O.state=(e.status===404?'nosql':'error');O.err=e.message||'';renderApp()})}
 
 /* ---------------- points (reference codes, who joined, balances, rules) ---------------- */
 function loadPoints(){PT.state='loading';renderApp();Promise.all([uApi('admin_points_overview'),uApi('admin_points_hidden').catch(function(){return []})]).then(function(a){var r=a[0];PT.d=r;PT.hid=a[1]||[];PT.state='ready';renderApp()},function(e){PT.state=(e.status===404?'nosql':'error');PT.err=e.message||'';renderApp()})}
@@ -1008,6 +1008,17 @@ function ordHist(){
   return b+'<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Code</th><th>Customer</th><th>Item</th><th>Amount</th><th>Status</th><th>Rating</th><th>Placed</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
 function chipC2(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'?' danger':'')+'">'+esc(st||'')+'</em>'}
+
+/* where the customer ordered from: flag + country on the left, his own currency (live rate) on the right when it differs from PKR */
+var FX=null;
+function fxLoad(){if(FX!==null)return;FX=false;try{fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.rates&&j.rates.PKR){FX=j.rates;if(ui.tab==='orders')renderApp()}}).catch(function(){})}catch(e){}}
+function flagOf(cc){cc=String(cc||'').toUpperCase();return /^[A-Z]{2}$/.test(cc)?String.fromCodePoint(127397+cc.charCodeAt(0),127397+cc.charCodeAt(1)):''}
+function cName(cc){try{return new Intl.DisplayNames(['en'],{type:'region'}).of(String(cc).toUpperCase())||cc}catch(e){return cc}}
+function originLine(o){
+  var g=(O.org||{})[o.id];if(!g||!g.country)return '';fxLoad();
+  var sub='';if(g.cur&&g.cur!=='PKR'&&FX&&FX[g.cur]&&FX.PKR){var v=Number(o.amount)/FX.PKR*FX[g.cur];sub='about '+g.cur+' '+v.toLocaleString('en-US',{maximumFractionDigits:2})}
+  return '<div class="op-org"><span>'+flagOf(g.country)+' '+esc(cName(g.country))+'</span><small>'+esc(sub)+'</small></div>';
+}
 function ordPick(cur){
   var L=O.list.slice().sort(cmpDate('created_at','new')),k=O.pk||'all',isC=function(o){return o.item==='CCO'};
   var f=L.filter(function(o){return k==='all'||(k==='cco')===isC(o)||o.id===cur.id});
@@ -1020,7 +1031,7 @@ function ordSide(){
   var mb=function(f){return Math.max(0.1,Math.round((+f.size||0)/104857.6)/10)+' MB'};
   return '<div class="opg"><div class="opg-h"><button class="btn btn-ghost btn-sm" type="button" data-act="o-close">&larr; All orders</button><div class="opg-t"><h2>Order #'+o.id+'</h2><p>'+esc(uAgo(o.created_at))+'</p></div>'+chipText(o.status)+ordPick(o)+'</div><div class="op-b">'+
    '<section><h4>Customer</h4><div class="op-g">'+m('Name',esc(o.name))+m('Email',esc(o.email))+m('Phone',esc(o.phone))+'</div></section>'+
-   '<section><h4>Payment</h4><div class="op-g">'+m('Total','PKR '+Number(o.amount).toLocaleString('en-US'))+m('Method',esc(o.method))+m('Reference',esc(o.reference))+(o.points_used?m('Points used',o.points_used+' (PKR '+Number(o.discount).toLocaleString('en-US')+' off)'):'')+'</div></section>'+
+   '<section><h4>Payment</h4><div class="op-g">'+m('Total','PKR '+Number(o.amount).toLocaleString('en-US'))+m('Method',esc(o.method))+m('Reference',esc(o.reference))+(o.points_used?m('Points used',o.points_used+' (PKR '+Number(o.discount).toLocaleString('en-US')+' off)'):'')+'</div>'+originLine(o)+'</section>'+
    '<section><h4>Order</h4><div class="op-g">'+m('Kind',isC?'Create Custom Order':'Common order')+m('Item',esc(o.plan))+m('Order Key',x&&x.order_key?'<code>'+esc(x.order_key)+'</code>':'')+m('Note',esc(o.note))+(x&&x.cancel_reason?m('Cancelled by customer',esc(x.cancel_reason)):'')+(x&&x.rating?m('Customer rating',(window.SKRATE?SKRATE.html(x.rating,15)+' ':'')+x.rating):'')+(x&&x.rating_comment?m('Rating comment',esc(x.rating_comment)):'')+'</div></section>'+
    (isC&&x?'<section><h4>Custom order brief</h4><p class="op-t">'+esc(x.title||'')+'</p><p class="op-d">'+esc(x.description||'')+'</p>'+
      '<h4>Uploaded files'+(files.length?' ('+files.length+')':'')+'</h4>'+(files.length?(pics.length?'<div class="op-pics">'+pics.map(function(f){return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(f.name)+'"><img src="'+esc(f.url)+'" alt="'+esc(f.name)+'" loading="lazy"></a>'}).join('')+'</div>':'')+(oth.length?'<ul class="op-files">'+oth.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(f.name)+'</b><span>'+mb(f)+'</span></a></li>'}).join('')+'</ul>':''):'<p class="ad-muted">No files were uploaded.</p>')+'</section>':'')+
@@ -1183,7 +1194,7 @@ function renderApp(){
       return '<div class="sb-g"><p class="sb-l">'+g[0]+'</p>'+items.map(function(t){return '<button type="button" class="sb-i" data-tab="'+t[0]+'" title="'+esc(t[1])+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+esc(t[1])+'</span>'+navBadge(t[0])+'</button>'}).join('')+'</div>'}).join('')+'</div>'+
     (canTab('content')?'<div class="sb-ideg"><button type="button" class="sb-i sb-ide" data-tab="content" title="IDE: lists, texts and code of the website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>IDE</span></button></div>':'')+
     '<button type="button" class="sb-me" data-tab="profile" title="'+esc(ME.last_login?'Last login '+dtFmt(ME.last_login):'First login')+'" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span><b>'+esc(meName())+'</b><small>'+esc(RANKN[rankOf()])+'</small></span></button></aside>';
-  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()+loadCard()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
+  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
@@ -1731,6 +1742,10 @@ function onClick(e){
   if(a==='pt-rate'){uApi('admin_refresh_rate').then(function(r){flash(r?'Rate updated: 1 USD = '+r+' PKR.':'Rate could not be read.');loadPoints()},function(er){flash('Could not update. Turn on the http and pg_cron extensions in Supabase first.','err')});return}
   if(a==='c-verify'){verifyStart();return}
   if(a==='an-export'){var dd=A.d||{},rows=[['Day','Sessions','Visitors']].concat((dd.daily||[]).map(function(x){return [x.day,x.sessions||0,x.visitors||0]}));var bl=new Blob([rows.map(function(r){return r.join(',')}).join('\n')],{type:'text/csv'}),l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='analysis.csv';l.click();return}
+  if(a==='sg-sub'){SG.sub=t.dataset.v;renderApp();return}
+  if(a==='sg-refresh'){SG.state='idle';SG.sbState='idle';SG.msg='';renderApp();return}
+  if(a==='sg-open'){var pp=t.dataset.p;SG.open[pp]=!SG.open[pp];renderApp();return}
+  if(a==='sg-del'){var kk=t.dataset.k;ask('Delete "'+sgName(kk)+'" from Cloudflare for good? Anyone who needed it can no longer download it.','Delete',true).then(function(ok){if(!ok)return;sgPost({a:'del',key:kk}).then(function(){SG.items=SG.items.filter(function(x){return x.k!==kk});SG.msg='Deleted.';renderApp()},function(er){flash(er.message||'Could not delete.','err')})});return}
   if(a==='an-sec'){AN.sec=t.dataset.v;smooth(function(){renderApp()});return}
   if(a==='an-op'){AN.op=t.dataset.v;renderApp();return}
   if(a==='pt-view'){PT.view=t.dataset.v;renderApp();if(PT.view==='phones'){uApi('admin_phone_list').then(function(r){PT.ph=r||[];renderApp()},function(er){PT.ph=[];flash(er.message||'Failed.','err');renderApp()})}return}
@@ -1973,6 +1988,87 @@ function bellPanel(btn){
   if(BELL.unread)uApi('admin_notes_read').then(function(){BELL.unread=0;BELL.list.forEach(function(n){n.read=true});var b=document.querySelector('.bell i');if(b)b.hidden=true},function(){});
   setTimeout(function(){document.addEventListener('click',function off(e){if(!p.contains(e.target)){p.remove();document.removeEventListener('click',off)}})},0);
 }
+
+
+/* ---------------- Analysis > Storage (Cloudflare files and Supabase space) ---------------- */
+var SG={sub:'cf',state:'idle',items:[],limit:10*1073741824,err:'',open:{delivery:1,cco:1},partial:false,sb:null,sbState:'idle',msg:''};
+function gb(n){n=+n||0;return n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(0,Math.round(n/1024))+' KB'}
+function sgPost(body){return dlPostTo('sk-storage',body)}
+function dlPostTo(fn,body){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
+  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})})})}
+function sgLoad(){
+  SG.state='loading';
+  sgPost({a:'list'}).then(function(r){SG.items=r.items||[];SG.limit=r.limit_bytes||SG.limit;SG.partial=!!r.partial;SG.state='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
+    function(e){SG.state='error';SG.err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-storage function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not read Cloudflare.');if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()});
+}
+function sgLoadSb(){
+  SG.sbState='loading';
+  uApi('admin_storage_supabase').then(function(r){SG.sb=r;SG.sbState='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},function(e){SG.sbState='error';SG.err=e.status===404?'Run supabase-v2-update3.sql in Supabase first.':(e.message||'Could not read Supabase.');if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()});
+}
+function sgBar(label,used,max){
+  var p=max?Math.min(100,used/max*100):0,st=p<60?'safe':p<85?'watch':'over';
+  return '<div class="ld"><div class="ld-h"><b>'+esc(label)+'</b><em class="ld-'+st+'">'+(p<0.1&&used>0?'<0.1':p.toFixed(1))+'% full</em></div><div class="ld-bar"><i class="ld-'+st+'" style="width:'+Math.max(1.5,p)+'%"></i></div><p class="ad-muted">'+gb(used)+' of '+gb(max)+'</p></div>';
+}
+function dnb(parts,mid,sub){
+  var t=parts.reduce(function(s,p){return s+p.v},0),acc=0,st=[];
+  if(!t)st=['var(--soft2) 0 100%'];else parts.forEach(function(p){var a=acc/t*100;acc+=p.v;st.push(p.c+' '+a.toFixed(2)+'% '+(acc/t*100).toFixed(2)+'%')});
+  return '<div class="dn-w"><span class="rg dn" style="--sz:156px;--th:26px;background:conic-gradient('+st.join(',')+')"><b>'+mid+(sub?'<small>'+sub+'</small>':'')+'</b></span><ul class="dn-l">'+parts.map(function(p){return '<li><i style="background:'+p.c+'"></i><span>'+esc(p.l)+'</span><b>'+gb(p.v)+'</b><em>'+(t?Math.round(p.v/t*100):0)+'%</em></li>'}).join('')+'</ul></div>';
+}
+function sgKind(k){return k.indexOf('cco/')===0?'user':k.indexOf('delivery/Orders/')===0?'addon':'project'}
+function sgName(k){var n=k.split('/').pop();return n.replace(/^[a-f0-9]{10}_/,'')}
+function sgTree(){
+  /* folders: every folder that exists as part of a file path. The main ones (delivery, cco) and the ones inside are fixed. */
+  var F={};
+  SG.items.forEach(function(it){var p=it.k.split('/');for(var i=1;i<p.length;i++){var f=p.slice(0,i).join('/');var o=F[f]||(F[f]={n:0,s:0});o.n++;o.s+=it.s}});
+  var out='',folders=Object.keys(F).sort();
+  function row(path,depth){
+    var o=F[path],name=path.split('/').pop(),open=!!SG.open[path],isTop=depth===0;
+    var kids=folders.filter(function(f){return f.indexOf(path+'/')===0&&f.split('/').length===depth+2});
+    var files=SG.items.filter(function(it){var p=it.k.split('/');return p.slice(0,-1).join('/')===path}).sort(function(a,b){return String(b.t).localeCompare(String(a.t))});
+    var h='<tr class="sg-f"><td style="padding-left:'+(12+depth*20)+'px"><button type="button" class="sg-t" data-act="sg-open" data-p="'+esc(path)+'" aria-expanded="'+open+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><b>'+esc(name)+'</b>'+(isTop?' <em class="chip">fixed</em>':'')+'</button></td><td>'+gb(o.s)+'</td><td>'+num(o.n)+' file'+(o.n===1?'':'s')+'</td><td><label class="btn btn-ghost btn-sm">Add file<input type="file" hidden data-sg-file data-p="'+esc(path)+'"></label></td></tr>';
+    if(open){kids.forEach(function(k){h+=row(k,depth+1)});
+      files.forEach(function(it){h+='<tr><td style="padding-left:'+(34+depth*20)+'px">'+esc(sgName(it.k))+'</td><td>'+gb(it.s)+'</td><td class="od-when">'+esc(it.t?uAgo(it.t):'')+'<small> '+esc(it.t?new Date(it.t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'')+'</small></td><td><button type="button" class="ad-link" data-act="sg-del" data-k="'+esc(it.k)+'">Delete</button></td></tr>'})}
+    return h;
+  }
+  folders.filter(function(f){return f.indexOf('/')<0}).forEach(function(f){out+=row(f,0)});
+  return out||'<tr><td colspan="4" class="ad-muted">Nothing is stored in Cloudflare yet.</td></tr>';
+}
+function sgCloudflare(){
+  if(SG.state==='idle'){sgLoad();return '<div class="ad-card"><p class="ad-muted">Reading your Cloudflare storage…</p></div>'}
+  if(SG.state==='loading')return '<div class="ad-card"><p class="ad-muted">Reading your Cloudflare storage…</p></div>';
+  if(SG.state==='error')return '<div class="ad-card"><p class="ad-msg warn">'+esc(SG.err)+'</p><button class="btn btn-ghost btn-sm" type="button" data-act="sg-refresh">Try again</button></div>';
+  var used=SG.items.reduce(function(s,i){return s+i.s},0),by={project:0,addon:0,user:0};SG.items.forEach(function(i){by[sgKind(i.k)]+=i.s});
+  var admin=by.project+by.addon;
+  return '<div class="ad-card"><h2>Cloudflare storage</h2><p class="ad-muted">Everything stored for your customers. The limit is taken as 10 GB (the free Cloudflare plan).'+(SG.partial?' Only the first 30,000 files are counted.':'')+'</p>'+sgBar('Total storage',used,SG.limit)+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">What fills it</h3>'+dnb([{l:'Projects (your uploads)',v:by.project,c:CL.acc},{l:'CCO add-on (your deliveries)',v:by.addon,c:CL.ok},{l:'CCO files from users',v:by.user,c:CL.warn}],gb(used),'used')+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">Yours vs users</h3>'+dnb([{l:'Your uploads',v:admin,c:CL.acc},{l:'User uploads',v:by.user,c:CL.warn}],gb(used),'used')+'</div></div>'+
+    '<div class="ad-card"><div class="od-top"><h2>Folders and files</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-refresh">Refresh</button></div><p class="ad-muted">The main folders cannot be renamed, moved or deleted. You can add files and delete single files inside them.</p><p class="dl-st" role="status">'+esc(SG.msg)+'</p>'+
+    '<div class="ad-tablewrap"><table class="ad-table sg-table"><thead><tr><th>Name</th><th>Size</th><th>Added</th><th></th></tr></thead><tbody>'+sgTree()+'</tbody></table></div></div>';
+}
+function sgSupabase(){
+  if(SG.sbState==='idle'){sgLoadSb();return '<div class="ad-card"><p class="ad-muted">Reading your Supabase storage…</p></div>'}
+  if(SG.sbState==='loading')return '<div class="ad-card"><p class="ad-muted">Reading your Supabase storage…</p></div>';
+  if(SG.sbState==='error')return '<div class="ad-card"><p class="ad-msg warn">'+esc(SG.err)+'</p><button class="btn btn-ghost btn-sm" type="button" data-act="sg-refresh">Try again</button></div>';
+  var d=SG.sb,tabs=d.tables||[],tt=tabs.reduce(function(s,t){return s+(+t.bytes||0)},0),cols=[CL.acc,CL.ok,CL.warn,CL.bad,CL.acc2],top=tabs.slice(0,5).map(function(t,i){return {l:t.name,v:+t.bytes||0,c:cols[i]}}),rest=(+d.db_bytes||0)-top.reduce(function(s,x){return s+x.v},0);
+  if(rest>0)top.push({l:'Other and system',v:rest,c:CL.mut});
+  return '<div class="ad-card"><h2>Supabase storage</h2><p class="ad-muted">Only your own data is here: orders, accounts, settings and small things like profile pictures. The limits are 500 MB for the database and 1 GB for files (the free plan).</p>'+sgBar('Database',+d.db_bytes,+d.db_limit)+sgBar('Files (profile pictures and similar)',+d.file_bytes,+d.file_limit)+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">What fills the database</h3>'+dnb(top,gb(d.db_bytes),'used')+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">Database vs files</h3>'+dnb([{l:'Database',v:+d.db_bytes,c:CL.acc},{l:'Files',v:+d.file_bytes,c:CL.ok}],gb((+d.db_bytes)+(+d.file_bytes)),'used')+'</div></div>'+
+    '<div class="ad-card"><div class="od-top"><h2>Biggest tables</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-refresh">Refresh</button></div><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Table</th><th>Rows</th><th>Size</th></tr></thead><tbody>'+tabs.map(function(t){return '<tr><td>'+esc(t.name)+'</td><td>'+num(t.rows)+'</td><td>'+gb(t.bytes)+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+    '<div class="ad-card"><h2>Latest files</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>File</th><th>Size</th><th>Added</th></tr></thead><tbody>'+((d.files||[]).map(function(f){return '<tr><td>'+esc(f.bucket+'/'+f.name)+'</td><td>'+gb(f.bytes)+'</td><td class="od-when">'+esc(uAgo(f.created_at))+'</td></tr>'}).join('')||'<tr><td colspan="3" class="ad-muted">No files.</td></tr>')+'</tbody></table></div></div>';
+}
+function anStorage(){
+  var seg='<div class="seg an-seg" role="group" aria-label="Where">'+[['cf','Cloudflare'],['sb','Supabase']].map(function(x){return '<button type="button" data-act="sg-sub" data-v="'+x[0]+'"'+(SG.sub===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>';
+  return '<div class="an-bar"><h2>Storage</h2>'+seg+'</div>'+(SG.sub==='cf'?sgCloudflare():sgSupabase());
+}
+document.addEventListener('change',function(e){
+  var inp=e.target;if(!inp.matches||!inp.matches('input[data-sg-file]'))return;
+  var f=inp.files&&inp.files[0],path=inp.dataset.p;inp.value='';if(!f)return;
+  var parts=path.split('/'),top=parts[0],sub=parts.slice(1).join('/');
+  SG.msg='Uploading '+f.name+'…';renderApp();
+  sgPost({a:'put',top:top,folder:sub,name:f.name,size:f.size}).then(function(r){return dlPut(r.put_url,f,function(p){SG.msg='Uploading '+f.name+': '+p+'%';var el=document.querySelector('.dl-st');if(el)el.textContent=SG.msg}).then(function(){SG.msg='Added '+f.name+'.';SG.items.push({k:r.path,s:f.size,t:new Date().toISOString()});renderApp()})})
+  .catch(function(er){SG.msg=(er&&er.message)||'Could not add the file.';renderApp()});
+});
 
 /* ---------- server load (inside Analysis) ---------- */
 var LD={state:'idle',d:null};
