@@ -438,7 +438,7 @@ function codeCard(){
     ['paste','drop','cut','copy','dragstart','contextmenu'].forEach(function(n){inp.addEventListener(n,function(e){e.preventDefault()})});
     inp.addEventListener('beforeinput',function(e){if(/^insertFrom(Paste|Drop|Yank)|^insertReplacementText$/.test(e.inputType||''))e.preventDefault()});
     inp.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&/^[vxc]$/i.test(e.key)||(e.shiftKey&&e.key==='Insert'))e.preventDefault()});
-    inp.addEventListener('input',function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,15);if(v.length-prev.length>1)v=prev;inp.value=v;prev=v});
+    inp.addEventListener('input',function(){var v=inp.value.replace(/[^A-Za-z0-9]/g,'').slice(0,15);if(v.length-prev.length>1)v=prev;inp.value=v;prev=v});
     $('#cc-forgot',body).addEventListener('click',recover);
     $('#cc-form',body).addEventListener('submit',function(e){
       e.preventDefault();var code=inp.value.replace(/[^A-Za-z0-9]/g,'');
@@ -454,7 +454,9 @@ function codeCard(){
         $('#cc-bk',body).addEventListener('click',function(){GT=null;LOGIN_MSG='';loginView()});
       });return;
     }
-    proc(fnCall({action:'code',token:GT,code:code}),'Checking','Verifying your code',{badExtra:1800}).then(function(j){
+    /* the code is sent exactly as typed (letters keep their case); if that is wrong and it had lowercase letters, the capital version is tried once for old codes */
+    var tryUp=code!==code.toUpperCase();
+    proc(fnCall({action:'code',token:GT,code:code}).then(function(j){return (j&&j.ok===false&&j.code!=='locked'&&j.code!=='pass'&&j.code!=='net'&&tryUp)?fnCall({action:'code',token:GT,code:code.toUpperCase()}):j}),'Checking','Verifying your code',{badExtra:1800}).then(function(j){
       if(!j||j.code==='net')return enter((j&&j.message)||'The server could not be reached.');
       if(!j.ok){
         if(j.code==='pass')return timeout();
