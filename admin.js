@@ -2044,6 +2044,7 @@ function onClick(e){
   if(a==='eco-order'){var oid=+t.dataset.id;EC.open=null;O.ty=O.list.some(function(o){return o.id===oid&&o.item==='CCO'})?'cco':'common';O.open=oid;renderApp();return}
   if(a==='eco-price'){var pv=parseFloat((document.getElementById('eco-price')||{}).value);uApi('admin_eco_price_set',{p:pv}).then(function(){EC.price=pv;flash('Price saved.')},function(er){flash(er.message||'Could not save.','err')});return}
   if(a==='sg-sub'){SG.sub=t.dataset.v;renderApp();return}
+  if(a==='sg-b2'){SG.b2State='idle';renderApp();return}
   if(a==='sg-refresh'){SG.state='idle';SG.sbState='idle';SG.msg='';renderApp();return}
   if(a==='sg-open'){var pp=t.dataset.p;SG.open[pp]=!SG.open[pp];renderApp();return}
   if(a==='sg-del'){var kk=t.dataset.k;ask('Delete "'+sgName(kk)+'" from Cloudflare for good? Anyone who needed it can no longer download it.','Delete',true).then(function(ok){if(!ok)return;sgPost({a:'del',key:kk}).then(function(){SG.items=SG.items.filter(function(x){return x.k!==kk});SG.msg='Deleted.';renderApp()},function(er){flash(er.message||'Could not delete.','err')})});return}
@@ -2399,9 +2400,25 @@ function sgSupabase(){
     '<div class="ad-card"><div class="od-top"><h2>Biggest tables</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-refresh">Refresh</button></div><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Table</th><th>Rows</th><th>Size</th></tr></thead><tbody>'+tabs.map(function(t){return '<tr><td>'+esc(t.name)+'</td><td>'+num(t.rows)+'</td><td>'+gb(t.bytes)+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
     '<div class="ad-card"><h2>Latest files</h2><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>File</th><th>Size</th><th>Added</th></tr></thead><tbody>'+((d.files||[]).map(function(f){return '<tr><td>'+esc(f.bucket+'/'+f.name)+'</td><td>'+gb(f.bytes)+'</td><td class="od-when">'+esc(uAgo(f.created_at))+'</td></tr>'}).join('')||'<tr><td colspan="3" class="ad-muted">No files.</td></tr>')+'</tbody></table></div></div>';
 }
+function sgB2Load(){
+  SG.b2State='loading';
+  dlPostTo('sk-reset',{a:'b2usage'}).then(function(r){SG.b2=r;SG.b2State='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
+    function(e){SG.b2State='error';SG.b2Err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-reset function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not read Backblaze.');if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()});
+}
+function sgBackblaze(){
+  if(!SG.b2State||SG.b2State==='idle'){sgB2Load();return '<div class="ad-card"><p class="ad-muted">Reading your Backblaze storage…</p></div>'}
+  if(SG.b2State==='loading')return '<div class="ad-card"><p class="ad-muted">Reading your Backblaze storage…</p></div>';
+  if(SG.b2State==='error')return '<div class="ad-card"><p class="ad-msg warn">'+esc(SG.b2Err)+'</p><button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2">Try again</button></div>';
+  var d=SG.b2;
+  return '<div class="ad-card"><h2>Backblaze storage</h2><p class="ad-muted">Private. Only backups made by Reset and backup are kept here. The limit is taken as 10 GB (the free Backblaze plan).'+(d.partial?' Only the first part is counted.':'')+'</p>'+sgBar('Total storage',+d.bytes,+d.limit_bytes)+'</div>'+
+    '<div class="ad-card"><div class="od-top"><h2>Backups</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2">Refresh</button></div><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Backup</th><th>Files</th><th>Size</th><th>Made</th></tr></thead><tbody>'+
+    ((d.jobs||[]).map(function(j){return '<tr><td>'+esc(String(j.job).slice(0,8))+'</td><td>'+num(j.files)+'</td><td>'+gb(j.bytes)+'</td><td class="od-when">'+esc(j.at?uAgo(j.at):'')+'</td></tr>'}).join('')||'<tr><td colspan="4" class="ad-muted">No backups yet.</td></tr>')+'</tbody></table></div></div>';
+}
+function sgCf2(){return '<div class="ad-card"><h2>Second Cloudflare storage</h2><p class="ad-muted">Not connected yet. Once it is connected, its usage will show here.</p></div>'}
 function anStorage(){
-  var seg='<div class="seg an-seg" role="group" aria-label="Where">'+[['cf','Cloudflare'],['sb','Supabase']].map(function(x){return '<button type="button" data-act="sg-sub" data-v="'+x[0]+'"'+(SG.sub===x[0]?' aria-current="true"':'')+'>'+x[1]+'</button>'}).join('')+'</div>';
-  return '<div class="an-bar"><h2>Storage</h2>'+seg+'</div>'+(SG.sub==='cf'?sgCloudflare():sgSupabase());
+  var tabs=[['cf','Cloudflare','g'],['cf2','Cloudflare','k'],['b2','Backblaze','k'],['sb','Supabase','']];
+  var seg='<div class="seg an-seg" role="group" aria-label="Where">'+tabs.map(function(x){return '<button type="button" data-act="sg-sub" data-v="'+x[0]+'"'+(SG.sub===x[0]?' aria-current="true"':'')+'>'+(x[2]?'<i class="sg-dot '+x[2]+'" aria-hidden="true"></i>':'')+x[1]+'</button>'}).join('')+'</div>';
+  return '<div class="an-bar"><h2>Storage</h2>'+seg+'</div>'+(SG.sub==='cf'?sgCloudflare():SG.sub==='cf2'?sgCf2():SG.sub==='b2'?sgBackblaze():sgSupabase());
 }
 document.addEventListener('change',function(e){
   var inp=e.target;if(!inp.matches||!inp.matches('input[data-sg-file]'))return;

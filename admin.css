@@ -1210,3 +1210,5 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .rf-conf{display:grid;gap:.8rem}.rf-conf label{display:grid;gap:.3rem;font-weight:700}
 .rf-ckl{display:flex!important;gap:.5rem;align-items:center;font-weight:600}
 .rs-box .md-row{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap}
+.sg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.45rem;vertical-align:middle}
+.sg-dot.g{background:#1f9d55}.sg-dot.k{background:#111;box-shadow:0 0 0 1px rgba(255,255,255,.45)}
