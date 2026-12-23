@@ -1188,3 +1188,6 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .ch2-mu{display:flex;gap:1.2rem;flex-wrap:wrap;font:600 .84rem var(--f-body)}
 .ch2-bar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}.ch2-bar .btn:last-child{margin-left:auto}
 .ch2-bar label.btn{cursor:pointer}
+
+.trk-sv{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin-top:.4rem}.trk-sv small{opacity:.65;flex:1 1 100%}
+.trk-s{display:inline-flex;align-items:center;gap:.15rem;padding:.1rem .2rem .1rem .6rem;border-radius:99px;background:var(--soft)}.trk-s.on{opacity:.6}.trk-s button:disabled{cursor:default;text-decoration:none}
