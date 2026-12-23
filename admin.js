@@ -346,7 +346,7 @@ function view(){
     uApi('admin_whoami').then(function(me){if(me&&me.review){ME=me;renderApp()}else expire()},function(){expire()});return}
   ME=ME||{is_owner:false,name:'Admin',email:null,limited:true,perms:[]};
   app.dataset.view='app';document.body.dataset.v='app';renderApp();
-  uApi('admin_whoami').then(function(me){ME=me;if(me&&me.is_owner&&ACC.state==='idle')loadAcc();renderApp();if(!me||!me.review)loadProfile()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
+  uApi('admin_whoami').then(function(me){ME=me;uApi('reset_my_access').then(function(x){RS.acc=x;renderApp()},function(){RS.acc=null});if(me&&me.is_owner&&ACC.state==='idle')loadAcc();renderApp();if(!me||!me.review)loadProfile()},function(e){if(!e||e.status===401||e.status===403||/noauth|not allowed/i.test((e&&e.message)||''))expire()});
 }
 
 /* ---------------- login: first screen, then the admin code (the owner adds Google) ---------------- */
@@ -521,7 +521,7 @@ function closeStage(){document.body.classList.remove('vf-on');var v=document.que
 function signedIn(s,provider,reviewCode){
   try{localStorage.setItem('sk_sess',JSON.stringify({access:s.access_token,refresh:s.refresh_token,exp:Date.now()+(s.expires_in||3600)*1000,provider:provider,rv:reviewCode?Date.now()+60000:0,rc:reviewCode||''}))}catch(e){}
   GT=null;startSession();draft=null;
-  U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ST.state='idle';ST.cur=null;ACC.state='idle';ME=null;ui.tab='overview';
+  U.state='idle';A.state='idle';O.state='idle';F.state='idle';PT.state='idle';NT.state='idle';APP_CFG.state='idle';ST.state='idle';ST.cur=null;ACC.state='idle';ME=null;RS.state='idle';RS.acc=null;RS.pv={};RS.admins=null;ui.tab='overview';
   if(window.skUser&&window.skUser.get)window.skUser.get(true);
   view();
 }
@@ -1203,12 +1203,13 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['uploads','Uploads'],['activity','Activity'],['admins','Owner and admins'],['security','Security']];
-NAVI.uploads='<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 5M12 21v-3"/>';NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.live='<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['uploads','Uploads'],['activity','Activity'],['admins','Owner and admins'],['security','Security'],['reset','Reset and backup']];
+NAVI.reset='<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>';NAVI.uploads='<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 5M12 21v-3"/>';NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.live='<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
 var TABPERM={uploads:['content'],analysis:['analysis','orders','points'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content','pages']};
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
   if(ME&&ME.is_owner)return id!=='team';
+  if(id==='reset')return !!(RS.acc&&(RS.acc.l1||RS.acc.l2||RS.acc.l3));
   if(id==='admins'||id==='security')return false;
   if(id==='overview'||id==='chat'||id==='requests'||id==='profile'||id==='activity')return !(ME&&ME.review);
   if(id==='team')return rankOf()==='aadmin';
@@ -1285,7 +1286,7 @@ function renderApp(){
   if(ui.tab==='uploads'&&LV.state==='ready'&&Object.keys(UP.open).some(function(k){return UP.open[k]})){var bb=document.querySelector('.ad-bar');if(bb)bb.insertAdjacentHTML('afterbegin','<button class="up-bk" id="up-bk" type="button" data-act="up-closeall" aria-label="Back to the card list" title="Back to the card list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>')}
   acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-pal" aria-label="Admin colours" title="Admin colours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
-  var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security']]];
+  var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security','reset']]];
   var navBadge=function(id){return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
   var logoSvg=(document.querySelector('.ad-logo svg')||{outerHTML:''}).outerHTML;
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="sb-top"><a class="sb-logo" href="#" data-tab="overview" aria-label="SK, home">'+logoSvg+'<span class="sb-name"><b>SkillsKnowledge</b><small>Admin</small></span></a>'+
@@ -1294,7 +1295,7 @@ function renderApp(){
       return '<div class="sb-g"><p class="sb-l">'+g[0]+'</p>'+items.map(function(t){return '<button type="button" class="sb-i" data-tab="'+t[0]+'" title="'+esc(t[1])+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+esc(t[1])+'</span>'+navBadge(t[0])+'</button>'}).join('')+'</div>'}).join('')+'</div>'+
     (canTab('content')?'<div class="sb-ideg"><button type="button" class="sb-i sb-ide" data-tab="content" title="IDE: lists, texts and code of the website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>IDE</span></button></div>':'')+
     '<button type="button" class="sb-me" data-tab="profile" title="'+esc(ME.last_login?'Last login '+dtFmt(ME.last_login):'First login')+'" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span><b>'+esc(meName())+'</b><small>'+esc(RANKN[rankOf()])+'</small></span></button></aside>';
-  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
+  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,reset:tabReset,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
@@ -1767,6 +1768,191 @@ function tabActivity(){
 }
 
 /* ---------------- security tab (owner only): the first login screen ---------------- */
+/* ================= Reset and backup ================= */
+var RS={acc:null,me:null,state:'idle',err:'',admins:null,pv:{}},RF=null;
+var RSL=[
+ {n:1,t:'Reset site cache',d:'Clears the traffic (visits and live view), every notification, the recent admin activity and the changes you have not published yet.',keep:'Users, orders, points, admins and all settings stay.'},
+ {n:2,t:'Reset management',d:'Everything in Reset site cache, plus all feedback, comments, complaints and appeals, admin requests, admin chat and notes. Every admin loses the rights and becomes a normal user. You stay the owner.',keep:'Users, orders, points and settings stay.'},
+ {n:3,t:'Factory reset',d:'Everything in Reset management, plus all users (you stay), orders, custom orders, points, apps and chats, and every file in Supabase Storage and Cloudflare.',keep:'Your owner account, the site settings, prices and the Cloudflare folder setup stay.'}];
+function rsLoad(){
+  RS.state='loading';
+  dlPostTo('sk-reset',{a:'me'}).then(function(r){RS.me=r;RS.state='ready';if(ui.tab==='reset')renderApp()},
+    function(e){RS.state='error';RS.err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-reset function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not load.');if(ui.tab==='reset')renderApp()});
+  if(ME&&ME.is_owner)uApi('reset_admins').then(function(x){RS.admins=x||[];if(ui.tab==='reset')renderApp()},function(){RS.admins=[]});
+}
+function tabReset(){
+  var h='<div class="ad-head"><div><h1>Reset and backup</h1><p class="ad-muted">Three resets. Each one first saves everything it removes: the data as a CSV file you download, and the files in your private Backblaze. A backup file can put everything back.</p></div></div>';
+  if(RS.state==='idle'){rsLoad();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
+  if(RS.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
+  if(RS.state==='error')return h+'<div class="ad-card"><p class="ad-msg warn">'+esc(RS.err)+'</p><div class="ad-btns"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-reload">Try again</button></div></div>';
+  var acc=RS.me.access||{};
+  h+='<div class="ad-card rs-st"><b>Backblaze</b> '+(RS.me.b2?'<span class="chip ok">connected ('+esc(RS.me.b2_region)+')</span>':'<span class="chip warn">not set up</span> <span class="ad-muted">Add the five Backblaze secrets first (see the README). Resets stay switched off until then.</span>')+'</div>';
+  RSL.forEach(function(L){
+    var can=!!acc['l'+L.n],pv=RS.pv[L.n];
+    h+='<div class="ad-card rs-c"><div class="rs-h"><h3>'+(L.n)+'. '+esc(L.t)+'</h3></div><p>'+esc(L.d)+'</p><p class="ad-muted">'+esc(L.keep)+'</p>'+
+      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-pv" data-n="'+L.n+'"'+(can?'':' disabled')+'>Preview (changes nothing)</button><button class="btn btn-danger btn-sm" type="button" data-act="rs-go" data-n="'+L.n+'"'+(can&&RS.me.b2?'':' disabled')+'>Backup and reset…</button></div>'+
+      (can?'':'<p class="ad-muted">You do not have access to this reset.</p>')+(pv?rsPreview(pv):'')+'</div>';
+  });
+  h+='<div class="ad-card rs-c"><div class="rs-h"><h3>Restore from a backup file</h3></div><p>Choose the CSV that a reset gave you. Everything in it comes back as it was: users with their passwords, orders, chats, points and the files. If a person already signed up again with the same e-mail, his old data is moved onto his new account.</p><div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-solid btn-sm">Choose backup CSV<input type="file" id="rs-file" accept=".csv,text/csv" hidden></label></div></div>';
+  if(ME&&ME.is_owner)h+=rsAccess();
+  return h;
+}
+function rsPreview(pv){
+  var P=pv.preview,T=P.tables||{},rows=Object.keys(T).filter(function(k){return T[k].rows>0}).map(function(k){return '<li><b>'+esc(k)+'</b> <span>'+T[k].rows+' row'+(T[k].rows===1?'':'s')+(T[k].mode==='notowner'?' (not yours)':'')+'</span></li>'}).join('');
+  var f=pv.files||{};
+  return '<div class="rs-pv"><p><b>This reset would remove:</b></p><ul>'+(rows||'<li><span>No data rows.</span></li>')+(P.users?'<li><b>Users</b> <span>'+P.users+' (you stay)</span></li>':'')+
+    (f.sb&&f.sb.n?'<li><b>Supabase Storage files</b> <span>'+f.sb.n+' ('+fsize(f.sb.bytes)+')</span></li>':'')+(f.r2&&f.r2.n?'<li><b>Cloudflare files</b> <span>'+f.r2.n+' ('+fsize(f.r2.bytes)+')</span></li>':'')+'</ul>'+
+    ((P.missing||[]).length?'<p class="ad-muted">Not in your database, skipped: '+esc(P.missing.join(', '))+'</p>':'')+'<p class="ad-muted">To run it you will type the word <b>'+esc(pv.word)+'</b>.</p></div>';
+}
+function rsAccess(){
+  var A=RS.admins;
+  if(A===null)return '<div class="ad-card"><p class="ad-muted">Loading admins…</p></div>';
+  return '<div class="ad-card rs-c"><div class="rs-h"><h3>Who may use the resets</h3></div><p class="ad-muted">Only you, by default. Tick what each admin may use.</p>'+
+    (A.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Admin</th><th>1 Site cache</th><th>2 Management</th><th>3 Factory</th><th></th></tr></thead><tbody>'+
+      A.map(function(x){return '<tr data-rs-u="'+esc(x.id)+'"><td>'+esc(x.email||x.id)+'</td>'+[1,2,3].map(function(n){return '<td><input type="checkbox" class="rs-ck" data-n="'+n+'"'+(x['l'+n]?' checked':'')+' aria-label="Level '+n+'"></td>'}).join('')+'<td><button class="btn btn-ghost btn-sm" type="button" data-act="rs-acc" data-id="'+esc(x.id)+'">Save</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">There are no other admins.</p>')+'</div>';
+}
+/* ---- csv ---- */
+function csvq(v){v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function rsCsv(bk,level,draft){
+  var R=[['kind','name','data']];
+  R.push(['meta','backup',JSON.stringify({app:'SK',version:1,level:level,at:bk.db.meta.at,job:bk.job,tables:bk.db.meta.tables,counts:bk.db.meta.counts,users:bk.db.meta.users,files:bk.files.length,draft:!!draft})]);
+  Object.keys(bk.db.tables).forEach(function(t){bk.db.tables[t].forEach(function(r){R.push(['row',t,JSON.stringify(r)])})});
+  ((bk.db.auth&&bk.db.auth.users)||[]).forEach(function(u){R.push(['auth_user',u.email||'',JSON.stringify(u)])});
+  ((bk.db.auth&&bk.db.auth.identities)||[]).forEach(function(i){R.push(['auth_identity',i.provider||'',JSON.stringify(i)])});
+  bk.files.forEach(function(f){R.push(['file',f.s,JSON.stringify(f)])});
+  if(draft)R.push(['draft','site',JSON.stringify(draft)]);
+  R.push(['end','lines',String(R.length)]);
+  return R.map(function(r){return r.map(csvq).join(',')}).join('\r\n');
+}
+function csvParse(t){
+  var rows=[],row=[],f='',q=false,i=0,c;
+  if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
+  for(;i<t.length;i++){c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';rows.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows;
+}
+function rsRead(text){
+  var R=csvParse(text).filter(function(r){return r.length>=3||(r.length===1&&r[0]==='')===false&&r.length>1});
+  if(!R.length||R[0][0]!=='kind')throw new Error('This is not a backup file from this site.');
+  var end=R[R.length-1];if(end[0]!=='end'||+end[2]!==R.length-1)throw new Error('The file is incomplete or damaged ('+(end[0]==='end'?'line count does not match':'the last line is missing')+'). Nothing was changed.');
+  var meta=null,P={meta:null,tables:{},auth:{users:[],identities:[]}},files=[],draft=null;
+  R.slice(1,-1).forEach(function(r){var k=r[0],d;
+    if(k==='meta'){meta=JSON.parse(r[2])}
+    else if(k==='row'){d=JSON.parse(r[2]);(P.tables[r[1]]=P.tables[r[1]]||[]).push(d)}
+    else if(k==='auth_user')P.auth.users.push(JSON.parse(r[2]));
+    else if(k==='auth_identity')P.auth.identities.push(JSON.parse(r[2]));
+    else if(k==='file')files.push(JSON.parse(r[2]));
+    else if(k==='draft')draft=JSON.parse(r[2])});
+  if(!meta||meta.app!=='SK')throw new Error('This is not a backup file from this site.');
+  P.meta=meta;
+  return {payload:P,files:files,draft:draft};
+}
+function rsDownload(name,text){var b=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}
+/* ---- the flow window ---- */
+function rsBox(){
+  var o=document.getElementById('rs-box');
+  if(!o){o=document.createElement('div');o.id='rs-box';o.className='md-back rs-back';document.body.appendChild(o);
+    o.addEventListener('click',function(e){var t=e.target.closest('[data-rf]');if(!t)return;rfAct(t.getAttribute('data-rf'),t)});
+    o.addEventListener('input',function(e){if(e.target.id==='rf-w'||e.target.id==='rf-ck')rfConfirmState()});
+  }
+  return o;
+}
+function rfConfirmState(){var w=document.getElementById('rf-w'),c=document.getElementById('rf-ck'),b=document.getElementById('rf-run');if(w&&c&&b)b.disabled=!(c.checked&&String(w.value).trim().toUpperCase()===RF.word)}
+function rfSteps(list,at){return '<ol class="rf-s">'+list.map(function(t,i){return '<li class="'+(i<at?'done':i===at?'now':'')+'"><i></i>'+esc(t)+'</li>'}).join('')+'</ol>'}
+function rfPaint(){
+  var o=rsBox(),L=RSL[RF.level-1],h='<div class="md-box rs-box" role="dialog" aria-modal="true"><h3>'+esc(RF.kind==='restore'?'Restore a backup':L.t)+'</h3>';
+  if(RF.kind==='restore'){
+    h+=rfSteps(['Check the file','Put the data back','Put the files back','Done'],RF.at);
+    if(RF.at===0&&RF.info)h+='<div class="rf-info">'+RF.info+'</div><label class="rf-ckl"><input type="checkbox" id="rf-ck"> I want to restore this file now</label><div class="md-row"><button class="btn btn-ghost btn-sm" type="button" data-rf="close">Cancel</button><button class="btn btn-solid btn-sm" id="rf-run" type="button" data-rf="restore-go">Restore now</button></div>';
+  }else h+=rfSteps(['Collect the data','Copy the files to Backblaze','Save the CSV file','Confirm','Reset','Done'],RF.at);
+  if(RF.msg)h+='<p class="rf-m'+(RF.err?' err':'')+'">'+esc(RF.msg)+'</p>';
+  if(RF.pct!=null&&!RF.err&&RF.at<(RF.kind==='restore'?3:5)&&RF.busy)h+='<div class="rf-bar"><i style="width:'+Math.round(RF.pct)+'%"></i></div>';
+  if(RF.kind!=='restore'&&RF.at===3&&!RF.err)h+='<div class="rf-conf"><p>Your CSV was downloaded as <b>'+esc(RF.csvName)+'</b>. Keep it safe: it contains passwords of your users.</p><button class="ad-link" type="button" data-rf="again">Download the CSV again</button><label>Type <b>'+esc(RF.word)+'</b> to continue<input id="rf-w" type="text" autocomplete="off" spellcheck="false"></label><label class="rf-ckl"><input type="checkbox" id="rf-ck"> I saved the CSV file in a safe place</label><div class="md-row"><button class="btn btn-ghost btn-sm" type="button" data-rf="close">Cancel (nothing is removed)</button><button class="btn btn-danger btn-sm" id="rf-run" type="button" data-rf="run" disabled>Reset now</button></div></div>';
+  if(RF.done)h+='<div class="rf-info">'+RF.done+'</div><div class="md-row"><button class="btn btn-solid btn-sm" type="button" data-rf="finish">Close and reload</button></div>';
+  else if(RF.err)h+='<div class="md-row"><button class="btn btn-ghost btn-sm" type="button" data-rf="close">Close</button></div>';
+  o.innerHTML=h+'</div>';
+}
+function rfFail(e,extra){RF.err=true;RF.busy=false;RF.msg=(e&&e.message?e.message:String(e))+(extra?' '+extra:'');rfPaint()}
+function rsGo(level){
+  RF={kind:'reset',level:level,at:0,pct:null,busy:true,msg:'Collecting the data…',word:['','CACHE','MANAGEMENT','FACTORY'][level]};rfPaint();
+  dlPostTo('sk-reset',{a:'prepare',level:level}).then(function(bk){
+    RF.bk=bk;RF.word=bk.word||RF.word;RF.at=1;RF.pct=0;RF.msg='Copying '+bk.total+' file'+(bk.total===1?'':'s')+' ('+fsize(bk.bytes)+') to Backblaze…';rfPaint();
+    if(!bk.total)return rfCsv();
+    (function loop(from){
+      dlPostTo('sk-reset',{a:'copy',job:bk.job,from:from}).then(function(r){RF.pct=r.total?r.next/r.total*100:100;RF.msg='Copied '+r.next+' of '+r.total+' files…';rfPaint();if(r.next<r.total)loop(r.next);else rfCsv()},
+        function(e){rfFail(e,'Nothing was removed.')});
+    })(0);
+  },function(e){rfFail(e,'Nothing was removed.')});
+}
+function rfCsv(){
+  var dr=null;try{dr=store.get(SK.DRAFT_KEY)}catch(x){}
+  var text=rsCsv(RF.bk,RF.level,dr);RF.csvText=text;RF.csvName='SK-backup-'+['','cache','management','factory'][RF.level]+'-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv';
+  rsDownload(RF.csvName,text);RF.at=3;RF.busy=false;RF.pct=null;RF.msg='The data and '+RF.bk.total+' file'+(RF.bk.total===1?' is':'s are')+' backed up. Nothing has been removed yet.';rfPaint();
+}
+function rfRun(){
+  var w=document.getElementById('rf-w');RF.at=4;RF.busy=true;RF.pct=null;RF.msg='Resetting…';rfPaint();
+  dlPostTo('sk-reset',{a:'execute',job:RF.bk.job,word:w?w.value:''}).then(function(r){
+    RF.done0=r;var total=r.total||0;
+    if(RF.level>=1){try{store.del(SK.DRAFT_KEY);draft=null;loadDraft()}catch(x){}}
+    if(!total)return rfFinish(r);
+    RF.pct=0;RF.msg='Removing the files…';rfPaint();
+    (function loop(from){dlPostTo('sk-reset',{a:'purge',job:RF.bk.job,from:from}).then(function(p){RF.pct=p.total?p.next/p.total*100:100;RF.msg='Removed '+p.next+' of '+p.total+' files…';rfPaint();if(p.next<p.total)loop(p.next);else rfFinish(r)},function(e){rfFail(e,'The data reset is done. Press Reset again later to finish the files; they are safe in Backblaze.')})})(0);
+  },function(e){rfFail(e)});
+}
+function rfFinish(r){
+  var T=(r.done&&r.done.tables)||{},n=Object.keys(T).reduce(function(t,k){return t+(+T[k]||0)},0);
+  RF.at=5;RF.busy=false;RF.err=false;RF.msg='';RF.done='<p><b>Done.</b> '+n+' rows'+(r.done&&r.done.users?' and '+r.done.users+' users':'')+' removed'+(RF.bk.total?', '+RF.bk.total+' files moved to Backblaze':'')+'.</p><p class="ad-muted">Restore everything any time with the CSV and “Restore from a backup file”.</p>';rfPaint();
+}
+function rsRestorePick(file){
+  RF={kind:'restore',at:0,busy:true,msg:'Reading the file…'};rfPaint();
+  var rd=new FileReader();rd.onerror=function(){rfFail(new Error('Could not read the file.'))};
+  rd.onload=function(){try{
+    var x=rsRead(String(rd.result));RF.parsed=x;var m=x.payload.meta,rows=Object.keys(x.payload.tables).reduce(function(t,k){return t+x.payload.tables[k].length},0);
+    RF.level=m.level;RF.busy=false;RF.msg='';
+    RF.info='<p><b>'+esc(RSL[m.level-1].t)+'</b> backup from '+esc(dtFmt(m.at))+'</p><ul><li>'+rows+' data rows in '+Object.keys(x.payload.tables).length+' tables</li><li>'+x.payload.auth.users.length+' users</li><li>'+x.files.length+' files</li>'+(x.draft?'<li>your unpublished site changes</li>':'')+'</ul>';
+    rfPaint();
+  }catch(e){rfFail(e)}};
+  rd.readAsText(file);
+}
+function rfRestore(){
+  var x=RF.parsed;RF.at=1;RF.busy=true;RF.pct=null;RF.msg='Putting the data back…';rfPaint();
+  dlPostTo('sk-reset',{a:'restore_db',payload:x.payload}).then(function(r){
+    RF.rep=r.report;
+    var done=function(){
+      if(x.draft){try{store.put(SK.DRAFT_KEY,x.draft);draft=null;loadDraft()}catch(e){}}
+      RF.at=3;RF.busy=false;RF.msg='';
+      var rp=RF.rep||{},T=rp.tables||{},put=Object.keys(T).reduce(function(t,k){return t+(+T[k].put||0)},0),sk=Object.keys(T).reduce(function(t,k){return t+(+T[k].skipped||0)},0);
+      RF.done='<p><b>Restored.</b></p><ul><li>Users brought back: '+(rp.users_created||0)+', matched to an account that already exists: '+(rp.users_matched||0)+(rp.users_skipped?', skipped: '+rp.users_skipped:'')+'</li><li>Rows put back: '+put+(sk?', already there or skipped: '+sk:'')+'</li><li>Files put back: '+(RF.filesDone||0)+'</li></ul>'+((rp.errors||[]).length?'<p class="rf-m err">Some parts could not be restored: '+esc(rp.errors.slice(0,5).join(' | '))+'</p>':'');
+      rfPaint();
+    };
+    var files=x.files;if(!files.length)return done();
+    RF.at=2;RF.pct=0;RF.msg='Putting '+files.length+' files back…';rfPaint();
+    (function chunk(from){
+      var part=files.slice(from,from+25);
+      (function loop(i){dlPostTo('sk-reset',{a:'restore_files',files:part,from:i}).then(function(p){RF.filesDone=from+p.next;RF.pct=(RF.filesDone)/files.length*100;RF.msg='Put back '+RF.filesDone+' of '+files.length+' files…';rfPaint();
+        if(p.next<part.length)loop(p.next);else if(from+25<files.length)chunk(from+25);else done()},function(e){rfFail(e,'The data is restored; run the restore again to finish the files.')})})(0);
+    })(0);
+  },function(e){rfFail(e)});
+}
+function rfAct(a,t){
+  if(a==='close'){var o=document.getElementById('rs-box');if(o)o.remove();RF=null;return}
+  if(a==='finish'){location.reload();return}
+  if(a==='again'){if(RF&&RF.csvText)rsDownload(RF.csvName,RF.csvText);return}
+  if(a==='run'){rfRun();return}
+  if(a==='restore-go'){var c=document.getElementById('rf-ck');if(!c||!c.checked){RF.msg='Tick the box first.';rfPaint();return}rfRestore();return}
+}
+function rsAct(a,t){
+  if(a==='rs-reload'){RS.state='idle';renderApp();return}
+  if(a==='rs-pv'){var n=+t.dataset.n;t.disabled=true;t.textContent='Checking…';dlPostTo('sk-reset',{a:'plan',level:n}).then(function(r){RS.pv[n]=r;renderApp()},function(e){flash(e.message||'Failed.','err');renderApp()});return}
+  if(a==='rs-go'){rsGo(+t.dataset.n);return}
+  if(a==='rs-acc'){var row=t.closest('tr'),v=[1,2,3].map(function(n){var c=row.querySelector('.rs-ck[data-n="'+n+'"]');return !!(c&&c.checked)});
+    uApi('reset_access_set',{p_user:t.dataset.id,p_l1:v[0],p_l2:v[1],p_l3:v[2]}).then(function(){var x=(RS.admins||[]).filter(function(q){return q.id===t.dataset.id})[0];if(x){x.l1=v[0];x.l2=v[1];x.l3=v[2]}flash('Saved.');renderApp()},function(e){flash(e.message||'Failed.','err');renderApp()})}
+}
 function tabSecurity(){
   if(!ME.is_owner)return '';
   return '<div class="ad-head"><div><h1>Security</h1><p class="ad-muted">The first login screen, kept scrambled in your Supabase database.</p></div></div>'+
@@ -1880,6 +2066,7 @@ function onClick(e){
   if(a==='o-est'){O.estv=true;O.estd=null;renderApp();return}
   if(a==='o-est-x'){O.estv=false;renderApp();return}
   if(a&&a.indexOf('es-')===0){estAct(a,t);return}
+  if(a&&a.indexOf('rs-')===0){rsAct(a,t);return}
   if(a&&a.indexOf('oc-')===0){chAct(a,t);return}
   if(a==='o-open'){O.open=+t.dataset.id;renderApp();return}
   if(a==='o-close'){O.open=null;renderApp();return}
@@ -2023,6 +2210,7 @@ app.addEventListener('change',function(e){
   if(t.id==='u-sort'){U.sort=t.value;renderApp();return}
   if(t.id==='f-sort'){F.sort=t.value;renderApp();return}
   if(t.id==='o-ty'){O.ty=t.value;renderApp();return}
+  if(t.id==='rs-file'){var fl=t.files&&t.files[0];t.value='';if(fl)rsRestorePick(fl);return}
   if(t.id==='ch-f'&&O.open){var fm=chS(O.open).form,add=[].slice.call(t.files||[]).filter(function(x){return /^(image|video)\//.test(x.type)});if(add.length<(t.files||[]).length)flash('Only pictures and videos can be added.','err');fm.files=fm.files.concat(add).slice(0,10);t.value='';renderApp();return}
   if(t.name==='ch-mu'&&O.open){chS(O.open).form.multi=t.value==='1';return}
   if(t.id==='o-stsel'){O.st=t.value;renderApp();return}
