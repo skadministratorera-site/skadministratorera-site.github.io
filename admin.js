@@ -998,7 +998,7 @@ function tabOrders(){
     '<div class="od-bar2"><label class="od-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="o-q" type="search" autocomplete="off" placeholder="Search by name, e-mail, Order ID…" value="'+esc(O.q||'')+'"></label>'+stSel+
     '<button class="od-sort'+(O.sort==='old'?' old':'')+'" type="button" data-act="o-sort" aria-label="Sort" data-tip="'+(O.sort==='old'?'Oldest first':'Newest first')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v13M2.5 14.5L5 18l2.5-3.5"/><path d="M11 6h10M11 11h7.5M11 16h5M11 21h2.5"/></svg></button>'+
     '<button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>'+
-    '<div id="o-tbl">'+ordTable()+'</div></div>';
+    '<div id="o-tbl">'+ordTable()+'</div></div>'+'<div class="od-an">'+ordersPanel(true)+'</div>';
 }
 /* the filtered list, one row, and the whole table (the search box redraws only this part, so typing never loses focus) */
 function ordList(){
@@ -1771,9 +1771,17 @@ function tabActivity(){
 /* ================= Reset and backup ================= */
 var RS={acc:null,me:null,state:'idle',err:'',admins:null,pv:{}},RF=null;
 var RSL=[
- {n:1,t:'Reset site cache',d:'Clears the traffic (visits and live view), every notification, the recent admin activity and the changes you have not published yet.',keep:'Users, orders, points, admins and all settings stay.'},
- {n:2,t:'Reset management',d:'Everything in Reset site cache, plus all feedback, comments, complaints and appeals, admin requests, admin chat and notes. Every admin loses the rights and becomes a normal user. You stay the owner.',keep:'Users, orders, points and settings stay.'},
- {n:3,t:'Factory reset',d:'Everything in Reset management, plus all users (you stay), orders, custom orders, points, apps and chats, and every file in Supabase Storage and Cloudflare.',keep:'Your owner account, the site settings, prices and the Cloudflare folder setup stay.'}];
+ {n:1,t:'Reset site cache',tag:'Light',tone:'blue',d:'Clears traffic, notifications, recent admin activity and the changes you have not published yet.',keep:'Users, orders, points, admins and all settings stay.',ic:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>'},
+ {n:2,t:'Reset management',tag:'Medium',tone:'amber',d:'Everything in Reset site cache, plus all feedback, complaints and appeals, admin requests, admin chat and notes. Every admin loses the rights and becomes a normal user.',keep:'You stay the owner. Users, orders and points stay.',ic:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'},
+ {n:3,t:'Factory reset',tag:'Everything',tone:'red',d:'Everything in Reset management, plus all users, orders, custom orders, points, apps and chats, and every file in Supabase Storage and Cloudflare.',keep:'Your owner account, site settings, prices and the Cloudflare folder setup stay.',ic:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5v.01"/>'}];
+var RSN={visits:['Website visits','Traffic'],tv_view:['Live view records','Traffic'],notifications:['Notifications','Notifications'],notification_reads:['Notification read marks','Notifications'],notification_deleted:['Deleted notification marks','Notifications'],notification_item_reads:['Notification item reads','Notifications'],notification_mutes:['Notification mutes','Notifications'],admin_activity:['Admin activity log','Admin'],admin_presence:['Admins online status','Admin'],
+ feedback:['Feedback and comments','Feedback'],appeals:['Appeals','Feedback'],admin_requests:['Admin requests','Admin'],admin_msgs:['Admin chat messages','Admin'],admin_notes:['Admin notes','Admin'],admin_reads:['Admin read marks','Admin'],admin_group_members:['Admin group members','Admin'],admin_groups:['Admin groups','Admin'],admin_passes:['Admin passes','Admin'],admin_tickets:['Admin tickets','Admin'],admin_tries:['Admin login tries','Admin'],admins:['Admins (rights removed)','Admin'],admin_access:['Admin access rights','Admin'],admin_profiles:['Admin profiles','Admin'],admin_sessions:['Admin sessions','Admin'],
+ orders:['Orders','Orders'],order_items:['Order items','Orders'],order_steps:['Order steps','Orders'],order_history:['Order history','Orders'],order_chat:['Order chat','Orders'],order_chat_votes:['Order chat votes','Orders'],order_chat_seen:['Order chat seen marks','Orders'],order_blocks:['Order blocks','Orders'],order_cleanup:['Order cleanup','Orders'],order_ratings:['Order ratings','Orders'],order_user_hidden:['Hidden orders','Orders'],cco_orders:['Custom orders (CCO)','Orders'],cco_keys:['Custom order keys','Orders'],delivery_files:['Delivery files','Orders'],eco_grants:['ECO grants','Orders'],eco_log:['ECO log','Orders'],eco_requests:['ECO requests','Orders'],
+ point_lots:['Points lots','Points'],point_spends:['Points spent','Points'],points_blocks:['Points blocks','Points'],points_bonus:['Bonus points','Points'],points_hidden:['Hidden points','Points'],points_history:['Points history','Points'],referrals:['Referrals','Points'],reference_codes:['Reference codes','Points'],store_apps:['Store apps','Apps'],skaiya_profiles:['Skaiya profiles','Users'],profiles:['User profiles','Users']};
+var RSG=['Traffic','Notifications','Feedback','Admin','Orders','Points','Apps','Users'];
+var RSI={Traffic:'<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>',Notifications:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7z"/><path d="M10 20a2 2 0 0 0 4 0"/>',Feedback:'<path d="M4 5h16v11H9l-5 4z"/>',Admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',Orders:'<path d="M6 6h15l-2 9H8z"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',Points:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h5a2 2 0 0 1 0 4H9"/>',Apps:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',Users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-2.5-5"/>'};
+function rsIc(d,c){return '<svg class="'+(c||'rs-ic')+'" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'}
+function rsLogo(){var l=document.querySelector('.ad-logo svg');return l?'<span class="rs-logo">'+l.outerHTML+'</span>':''}
 function rsLoad(){
   RS.state='loading';
   dlPostTo('sk-reset',{a:'me'}).then(function(r){RS.me=r;RS.state='ready';if(ui.tab==='reset')renderApp()},
@@ -1786,30 +1794,35 @@ function tabReset(){
   if(RS.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(RS.state==='error')return h+'<div class="ad-card"><p class="ad-msg warn">'+esc(RS.err)+'</p><div class="ad-btns"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-reload">Try again</button></div></div>';
   var acc=RS.me.access||{};
-  h+='<div class="ad-card rs-st"><b>Backblaze</b> '+(RS.me.b2?'<span class="chip ok">connected ('+esc(RS.me.b2_region)+')</span>':'<span class="chip warn">not set up</span> <span class="ad-muted">Add the five Backblaze secrets first (see the README). Resets stay switched off until then.</span>')+'</div>';
+  h+='<div class="rs-status">'+rsIc('<path d="M6 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.2 8.6 4.5 4.5 0 0 1 17 18z"/>')+'<div><b>Backblaze backup storage</b><span>'+(RS.me.b2?'Private bucket, region '+esc(RS.me.b2_region):'Add the five Backblaze secrets first (see the README). Resets stay switched off until then.')+'</span></div><em class="rs-pill '+(RS.me.b2?'ok':'warn')+'">'+(RS.me.b2?'Connected':'Not set up')+'</em></div>';
+  h+='<div class="rs-grid">';
   RSL.forEach(function(L){
     var can=!!acc['l'+L.n],pv=RS.pv[L.n];
-    h+='<div class="ad-card rs-c"><div class="rs-h"><h3>'+(L.n)+'. '+esc(L.t)+'</h3></div><p>'+esc(L.d)+'</p><p class="ad-muted">'+esc(L.keep)+'</p>'+
-      '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-pv" data-n="'+L.n+'"'+(can?'':' disabled')+'>Preview (changes nothing)</button><button class="btn btn-danger btn-sm" type="button" data-act="rs-go" data-n="'+L.n+'"'+(can&&RS.me.b2?'':' disabled')+'>Backup and reset…</button></div>'+
-      (can?'':'<p class="ad-muted">You do not have access to this reset.</p>')+(pv?rsPreview(pv):'')+'</div>';
+    h+='<section class="rs-card '+L.tone+'"><div class="rs-top">'+rsIc(L.ic,'rs-big')+'<div><h3>'+esc(L.t)+'</h3><span class="rs-tag">'+esc(L.tag)+'</span></div></div><p>'+esc(L.d)+'</p><p class="rs-keep">'+rsIc('<path d="M5 12l4 4 10-10"/>','rs-sm')+esc(L.keep)+'</p>'+
+      '<div class="rs-btns"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-pv" data-n="'+L.n+'"'+(can?'':' disabled')+'>Preview (changes nothing)</button><button class="btn btn-danger btn-sm" type="button" data-act="rs-go" data-n="'+L.n+'"'+(can&&RS.me.b2?'':' disabled')+'>Backup and reset…</button></div>'+
+      (can?'':'<p class="ad-muted">You do not have access to this reset.</p>')+(pv?rsPreview(pv):'')+'</section>';
   });
-  h+='<div class="ad-card rs-c"><div class="rs-h"><h3>Restore from a backup file</h3></div><p>Choose the CSV that a reset gave you. Everything in it comes back as it was: users with their passwords, orders, chats, points and the files. If a person already signed up again with the same e-mail, his old data is moved onto his new account.</p><div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-solid btn-sm">Choose backup CSV<input type="file" id="rs-file" accept=".csv,text/csv" hidden></label></div></div>';
+  h+='</div><section class="rs-card plain"><div class="rs-top">'+rsIc('<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>','rs-big')+'<div><h3>Restore from a backup file</h3><span class="rs-tag">Brings everything back</span></div></div><p>Choose the CSV that a reset gave you. Everything in it comes back as it was: users with their passwords, orders, chats, points and the files. If a person already signed up again with the same e-mail, his old data moves onto his new account.</p><div class="rs-btns"><label class="btn btn-solid btn-sm">Choose backup CSV<input type="file" id="rs-file" accept=".csv,text/csv" hidden></label></div></section>';
   if(ME&&ME.is_owner)h+=rsAccess();
   return h;
 }
 function rsPreview(pv){
-  var P=pv.preview,T=P.tables||{},rows=Object.keys(T).filter(function(k){return T[k].rows>0}).map(function(k){return '<li><b>'+esc(k)+'</b> <span>'+T[k].rows+' row'+(T[k].rows===1?'':'s')+(T[k].mode==='notowner'?' (not yours)':'')+'</span></li>'}).join('');
-  var f=pv.files||{};
-  return '<div class="rs-pv"><p><b>This reset would remove:</b></p><ul>'+(rows||'<li><span>No data rows.</span></li>')+(P.users?'<li><b>Users</b> <span>'+P.users+' (you stay)</span></li>':'')+
-    (f.sb&&f.sb.n?'<li><b>Supabase Storage files</b> <span>'+f.sb.n+' ('+fsize(f.sb.bytes)+')</span></li>':'')+(f.r2&&f.r2.n?'<li><b>Cloudflare files</b> <span>'+f.r2.n+' ('+fsize(f.r2.bytes)+')</span></li>':'')+'</ul>'+
-    ((P.missing||[]).length?'<p class="ad-muted">Not in your database, skipped: '+esc(P.missing.join(', '))+'</p>':'')+'<p class="ad-muted">To run it you will type the word <b>'+esc(pv.word)+'</b>.</p></div>';
+  var P=pv.preview,T=P.tables||{},G={},tot=0,f=pv.files||{};
+  Object.keys(T).forEach(function(k){if(!(T[k].rows>0))return;var nm=RSN[k]||[k.replace(/_/g,' '),'Other'];(G[nm[1]]=G[nm[1]]||[]).push({l:nm[0],n:T[k].rows,o:T[k].mode==='notowner'});tot+=T[k].rows});
+  if(P.users)(G.Users=G.Users||[]).push({l:'User accounts (you stay)',n:P.users});
+  var grp=RSG.concat(Object.keys(G).filter(function(g){return RSG.indexOf(g)<0})).filter(function(g){return G[g]}).map(function(g){
+    return '<div class="rs-g"><h4>'+rsIc(RSI[g]||RSI.Admin,'rs-sm')+esc(g)+'</h4><ul>'+G[g].map(function(x){return '<li><span>'+esc(x.l)+(x.o?' <small>(not yours)</small>':'')+'</span><b>'+num(x.n)+'</b></li>'}).join('')+'</ul></div>'}).join('');
+  var fl=[];if(f.sb&&f.sb.n)fl.push(['Supabase Storage',f.sb.n,f.sb.bytes]);if(f.r2&&f.r2.n)fl.push(['Cloudflare',f.r2.n,f.r2.bytes]);
+  var fh=fl.length?'<div class="rs-g"><h4>'+rsIc('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>','rs-sm')+'Files</h4><ul>'+fl.map(function(x){return '<li><span>'+x[0]+'</span><b>'+num(x[1])+' · '+fsize(x[2])+'</b></li>'}).join('')+'</ul></div>':'';
+  return '<div class="rs-pv"><div class="rs-pvh"><b>This reset would remove</b><span>'+num(tot)+' rows'+(fl.length?' and '+num(fl.reduce(function(t,x){return t+x[1]},0))+' files':'')+'</span></div>'+(grp||fh?grp+fh:'<p class="ad-muted">Nothing to remove right now.</p>')+
+    ((P.missing||[]).length?'<p class="ad-muted rs-miss">Not in your database, skipped: '+esc(P.missing.join(', '))+'</p>':'')+'<p class="rs-word">To run it you will type the word <b>'+esc(pv.word)+'</b>.</p></div>';
 }
 function rsAccess(){
   var A=RS.admins;
-  if(A===null)return '<div class="ad-card"><p class="ad-muted">Loading admins…</p></div>';
-  return '<div class="ad-card rs-c"><div class="rs-h"><h3>Who may use the resets</h3></div><p class="ad-muted">Only you, by default. Tick what each admin may use.</p>'+
+  if(A===null)return '<section class="rs-card plain"><p class="ad-muted">Loading admins…</p></section>';
+  return '<section class="rs-card plain"><div class="rs-top">'+rsIc(RSI.Admin,'rs-big')+'<div><h3>Who may use the resets</h3><span class="rs-tag">Owner only setting</span></div></div><p>Only you by default. Tick what each admin may use.</p>'+
     (A.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Admin</th><th>1 Site cache</th><th>2 Management</th><th>3 Factory</th><th></th></tr></thead><tbody>'+
-      A.map(function(x){return '<tr data-rs-u="'+esc(x.id)+'"><td>'+esc(x.email||x.id)+'</td>'+[1,2,3].map(function(n){return '<td><input type="checkbox" class="rs-ck" data-n="'+n+'"'+(x['l'+n]?' checked':'')+' aria-label="Level '+n+'"></td>'}).join('')+'<td><button class="btn btn-ghost btn-sm" type="button" data-act="rs-acc" data-id="'+esc(x.id)+'">Save</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">There are no other admins.</p>')+'</div>';
+      A.map(function(x){return '<tr data-rs-u="'+esc(x.id)+'"><td>'+esc(x.email||x.id)+'</td>'+[1,2,3].map(function(n){return '<td><input type="checkbox" class="rs-ck" data-n="'+n+'"'+(x['l'+n]?' checked':'')+' aria-label="Level '+n+'"></td>'}).join('')+'<td><button class="btn btn-ghost btn-sm" type="button" data-act="rs-acc" data-id="'+esc(x.id)+'">Save</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">There are no other admins.</p>')+'</section>';
 }
 /* ---- csv ---- */
 function csvq(v){v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
@@ -1863,24 +1876,31 @@ function rsBox(){
   return o;
 }
 function rfConfirmState(){var w=document.getElementById('rf-w'),c=document.getElementById('rf-ck'),b=document.getElementById('rf-run');if(w&&c&&b)b.disabled=!(c.checked&&String(w.value).trim().toUpperCase()===RF.word)}
-function rfSteps(list,at){return '<ol class="rf-s">'+list.map(function(t,i){return '<li class="'+(i<at?'done':i===at?'now':'')+'"><i></i>'+esc(t)+'</li>'}).join('')+'</ol>'}
+var RFTICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function rfSteps(list,at,fail){return '<ol class="rf-s">'+list.map(function(t,i){var c=i<at?'done':i===at?(fail?'bad':'now'):'';return '<li class="'+c+'"><span class="rf-n">'+(i<at?RFTICK:fail&&i===at?'!':(c==='now'?'<b class="rf-spin"></b>':i+1))+'</span><span class="rf-t">'+esc(t)+'</span></li>'}).join('')+'</ol>'}
 function rfPaint(){
-  var o=rsBox(),L=RSL[RF.level-1],h='<div class="md-box rs-box" role="dialog" aria-modal="true"><h3>'+esc(RF.kind==='restore'?'Restore a backup':L.t)+'</h3>';
-  if(RF.kind==='restore'){
-    h+=rfSteps(['Check the file','Put the data back','Put the files back','Done'],RF.at);
-    if(RF.at===0&&RF.info)h+='<div class="rf-info">'+RF.info+'</div><label class="rf-ckl"><input type="checkbox" id="rf-ck"> I want to restore this file now</label><div class="md-row"><button class="btn btn-ghost btn-sm" type="button" data-rf="close">Cancel</button><button class="btn btn-solid btn-sm" id="rf-run" type="button" data-rf="restore-go">Restore now</button></div>';
-  }else h+=rfSteps(['Collect the data','Copy the files to Backblaze','Save the CSV file','Confirm','Reset','Done'],RF.at);
+  var o=rsBox(),rest=RF.kind==='restore',L=rest?null:RSL[RF.level-1],tone=rest?'blue':L.tone;
+  var h='<div class="rs-box '+tone+'" role="dialog" aria-modal="true"><div class="rs-bh">'+rsLogo()+'<div><h3>'+esc(rest?'Restore a backup':L.t)+'</h3><span>'+(rest?'Put everything back from a CSV file':'Backup first, then reset')+'</span></div></div><div class="rs-bb">';
+  if(rest){
+    h+=rfSteps(['Check the file','Put the data back','Put the files back','Done'],RF.at,RF.err);
+    if(RF.at===0&&RF.info)h+='<div class="rf-info">'+RF.info+'</div><label class="rf-ckl"><input type="checkbox" id="rf-ck"> I want to restore this file now</label><div class="rs-act"><button class="btn btn-ghost" type="button" data-rf="close">Cancel</button><button class="btn btn-solid" id="rf-run" type="button" data-rf="restore-go">Restore now</button></div>';
+  }else{
+    h+=rfSteps(['Collect the data','Copy the files to Backblaze','Save the CSV file','Confirm','Reset','Done'],RF.at,RF.err);
+    if(RF.bk&&RF.bk.fold)h+='<div class="rf-where">'+rsIc('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>','rs-sm')+'<div><small>Backup folder in Backblaze</small><b>'+esc(RF.bk.fold)+'</b></div></div>';
+  }
   if(RF.msg)h+='<p class="rf-m'+(RF.err?' err':'')+'">'+esc(RF.msg)+'</p>';
-  if(RF.pct!=null&&!RF.err&&RF.at<(RF.kind==='restore'?3:5)&&RF.busy)h+='<div class="rf-bar"><i style="width:'+Math.round(RF.pct)+'%"></i></div>';
-  if(RF.kind!=='restore'&&RF.at===3&&!RF.err)h+='<div class="rf-conf"><p>Your CSV was downloaded as <b>'+esc(RF.csvName)+'</b>. Keep it safe: it contains passwords of your users.</p><button class="ad-link" type="button" data-rf="again">Download the CSV again</button><label>Type <b>'+esc(RF.word)+'</b> to continue<input id="rf-w" type="text" autocomplete="off" spellcheck="false"></label><label class="rf-ckl"><input type="checkbox" id="rf-ck"> I saved the CSV file in a safe place</label><div class="md-row"><button class="btn btn-ghost btn-sm" type="button" data-rf="close">Cancel (nothing is removed)</button><button class="btn btn-danger btn-sm" id="rf-run" type="button" data-rf="run" disabled>Reset now</button></div></div>';
-  if(RF.done)h+='<div class="rf-info">'+RF.done+'</div><div class="md-row"><button class="btn btn-solid btn-sm" type="button" data-rf="finish">Close and reload</button></div>';
-  else if(RF.err)h+='<div class="md-row"><button class="btn btn-ghost btn-sm" type="button" data-rf="close">Close</button></div>';
-  o.innerHTML=h+'</div>';
+  if(RF.pct!=null&&!RF.err&&RF.busy)h+='<div class="rf-bar"><i style="width:'+Math.round(RF.pct)+'%"></i></div><div class="rf-pc">'+Math.round(RF.pct)+'%</div>';
+  if(!rest&&RF.at===3&&!RF.err&&!RF.done)h+='<div class="rf-warn">'+rsIc('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5v.01"/>','rs-big')+'<div><b>This removes data from your live site.</b><span>It can only be brought back with the CSV file below and the Backblaze backup. Make sure the CSV is saved safely before you go on.</span></div></div>'+
+    '<div class="rf-csv">'+rsIc('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>','rs-big')+'<div><b>'+esc(RF.csvName)+'</b><span>Downloaded. It contains your users\' password hashes, so keep it private.</span></div><button class="btn btn-ghost btn-sm" type="button" data-rf="again">Download again</button></div>'+
+    '<label class="rf-f"><span>Type <b>'+esc(RF.word)+'</b> to continue</span><input id="rf-w" type="text" autocomplete="off" spellcheck="false" placeholder="'+esc(RF.word)+'"></label><label class="rf-ckl"><input type="checkbox" id="rf-ck"> I saved the CSV file in a safe place</label><div class="rs-act"><button class="btn btn-ghost" type="button" data-rf="close">Cancel, remove nothing</button><button class="btn btn-danger" id="rf-run" type="button" data-rf="run" disabled>Reset now</button></div>';
+  if(RF.done)h+='<div class="rf-info ok">'+RF.done+'</div><div class="rs-act"><button class="btn btn-solid" type="button" data-rf="finish">Close and reload</button></div>';
+  else if(RF.err)h+='<div class="rs-act"><button class="btn btn-ghost" type="button" data-rf="close">Close</button></div>';
+  o.innerHTML=h+'</div></div>';
 }
 function rfFail(e,extra){RF.err=true;RF.busy=false;RF.msg=(e&&e.message?e.message:String(e))+(extra?' '+extra:'');rfPaint()}
 function rsGo(level){
   RF={kind:'reset',level:level,at:0,pct:null,busy:true,msg:'Collecting the data…',word:['','CACHE','MANAGEMENT','FACTORY'][level]};rfPaint();
-  dlPostTo('sk-reset',{a:'prepare',level:level}).then(function(bk){
+  dlPostTo('sk-reset',{a:'prepare',level:level,who:{rank:({owner:'o',aadmin:'aa',sadmin:'sa',vadmin:'va'})[rankOf()]||'va',name:meName()}}).then(function(bk){
     RF.bk=bk;RF.word=bk.word||RF.word;RF.at=1;RF.pct=0;RF.msg='Copying '+bk.total+' file'+(bk.total===1?'':'s')+' ('+fsize(bk.bytes)+') to Backblaze…';rfPaint();
     if(!bk.total)return rfCsv();
     (function loop(from,st,tries){
@@ -2043,8 +2063,8 @@ function onClick(e){
   if(a==='eco-grant'){uApi('admin_eco_grant',{p_order:+t.dataset.id}).then(function(){flash('The customer can send one more ECO on this order.')},function(er){flash(er.message||'Failed.','err')});return}
   if(a==='eco-order'){var oid=+t.dataset.id;EC.open=null;O.ty=O.list.some(function(o){return o.id===oid&&o.item==='CCO'})?'cco':'common';O.open=oid;renderApp();return}
   if(a==='eco-price'){var pv=parseFloat((document.getElementById('eco-price')||{}).value);uApi('admin_eco_price_set',{p:pv}).then(function(){EC.price=pv;flash('Price saved.')},function(er){flash(er.message||'Could not save.','err')});return}
-  if(a==='sg-sub'){SG.sub=t.dataset.v;renderApp();return}
-  if(a==='sg-b2'){SG.b2State='idle';renderApp();return}
+  if(a==='sg-sub'){SG.sub=t.dataset.v;sgPaint();return}
+  if(a==='sg-b2'||a==='sg-b2o'||a==='sg-b2d'||a==='sg-b2fd'){b2Act(a,t);return}
   if(a==='sg-refresh'){SG.state='idle';SG.sbState='idle';SG.msg='';renderApp();return}
   if(a==='sg-open'){var pp=t.dataset.p;SG.open[pp]=!SG.open[pp];renderApp();return}
   if(a==='sg-del'){var kk=t.dataset.k;ask('Delete "'+sgName(kk)+'" from Cloudflare for good? Anyone who needed it can no longer download it.','Delete',true).then(function(ok){if(!ok)return;sgPost({a:'del',key:kk}).then(function(){SG.items=SG.items.filter(function(x){return x.k!==kk});SG.msg='Deleted.';renderApp()},function(er){flash(er.message||'Could not delete.','err')})});return}
@@ -2211,6 +2231,7 @@ app.addEventListener('change',function(e){
   if(t.id==='u-sort'){U.sort=t.value;renderApp();return}
   if(t.id==='f-sort'){F.sort=t.value;renderApp();return}
   if(t.id==='o-ty'){O.ty=t.value;renderApp();return}
+  if(t.getAttribute&&t.getAttribute('data-b2up')){b2Upload(t);return}
   if(t.id==='rs-file'){var fl=t.files&&t.files[0];t.value='';if(fl)rsRestorePick(fl);return}
   if(t.id==='ch-f'&&O.open){var fm=chS(O.open).form,add=[].slice.call(t.files||[]).filter(function(x){return /^(image|video)\//.test(x.type)});if(add.length<(t.files||[]).length)flash('Only pictures and videos can be added.','err');fm.files=fm.files.concat(add).slice(0,10);t.value='';renderApp();return}
   if(t.name==='ch-mu'&&O.open){chS(O.open).form.multi=t.value==='1';return}
@@ -2402,22 +2423,57 @@ function sgSupabase(){
 }
 function sgB2Load(){
   SG.b2State='loading';
-  dlPostTo('sk-reset',{a:'b2usage'}).then(function(r){SG.b2=r;SG.b2State='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
-    function(e){SG.b2State='error';SG.b2Err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-reset function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not read Backblaze.');if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()});
+  dlPostTo('sk-reset',{a:'b2usage'}).then(function(r){SG.b2=r;SG.b2State='ready';sgPaint()},
+    function(e){SG.b2State='error';SG.b2Err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-reset function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not read Backblaze.');sgPaint()});
+}
+function sgPaint(){if(ui.tab!=='analysis'||AN.sec!=='storage')return;var bx=document.querySelector('.wc-body[data-sec="storage"]');if(bx)bx.innerHTML=anStorage();else renderApp()}
+var B2M=[['cache-reset','Cache resets','Site cache backups','cr'],['management-reset','Management resets','Management backups','mr'],['factory-reset','Factory resets','Full backups','fr']];
+function b2Tree(){
+  var it=SG.b2.items||[],own=!!(ME&&ME.is_owner),by={};
+  it.forEach(function(x){var p=x.k.split('/');if(p.length<2)return;var m=p[0],f=p[1];(by[m]=by[m]||{});(by[m][f]=by[m][f]||{n:0,s:0,t:'',files:[]});var o=by[m][f];o.n++;o.s+=x.s;if(x.t>o.t)o.t=x.t;o.files.push(x)});
+  var ic='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',lock='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',out='';
+  B2M.forEach(function(M){
+    var F=by[M[0]]||{},names=Object.keys(F).sort(function(a,b){return F[b].t.localeCompare(F[a].t)}),tn=names.reduce(function(t,k){return t+F[k].s},0);
+    out+='<tr class="sg-main"><td><span class="sg-fi">'+ic+'</span><b>'+esc(M[0])+'</b> <span class="sg-lock" title="Main folder: cannot be renamed, moved or deleted">'+lock+'constant</span></td><td>'+gb(tn)+'</td><td class="od-when">'+names.length+' backup'+(names.length===1?'':'s')+'</td><td></td></tr>';
+    if(!names.length)out+='<tr><td colspan="4" class="ad-muted sg-in">Empty. A '+esc(M[1].toLowerCase())+' backup appears here after a reset.</td></tr>';
+    names.forEach(function(n){
+      var o=F[n],key=M[0]+'/'+n,op=SG.b2open&&SG.b2open[key];
+      out+='<tr class="sg-bk"><td class="sg-in"><button class="ad-link sg-tg" type="button" data-act="sg-b2o" data-k="'+esc(key)+'" aria-expanded="'+(op?'true':'false')+'">'+(op?'▾':'▸')+'</button><span class="sg-fi">'+ic+'</span>'+esc(n)+'</td><td>'+gb(o.s)+' <span class="ad-muted">· '+o.n+' file'+(o.n===1?'':'s')+'</span></td><td class="od-when">'+esc(o.t?dtFmt(o.t):'')+'</td><td class="sg-ac">'+(own?'<label class="btn btn-ghost btn-sm">Add file<input type="file" data-b2up="'+esc(key)+'" hidden></label><button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2fd" data-k="'+esc(key)+'">Delete folder</button>':'')+'</td></tr>';
+      if(op)o.files.slice(0,150).forEach(function(f){out+='<tr class="sg-fl"><td class="sg-in2">'+esc(f.k.slice(key.length+1))+'</td><td>'+gb(f.s)+'</td><td></td><td class="sg-ac">'+(own?'<button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2d" data-k="'+esc(f.k)+'">Delete</button>':'')+'</td></tr>'});
+      if(op&&o.files.length>150)out+='<tr><td colspan="4" class="ad-muted sg-in2">…and '+(o.files.length-150)+' more files</td></tr>';
+    });
+  });
+  return out;
 }
 function sgBackblaze(){
   if(!SG.b2State||SG.b2State==='idle'){sgB2Load();return '<div class="ad-card"><p class="ad-muted">Reading your Backblaze storage…</p></div>'}
   if(SG.b2State==='loading')return '<div class="ad-card"><p class="ad-muted">Reading your Backblaze storage…</p></div>';
   if(SG.b2State==='error')return '<div class="ad-card"><p class="ad-msg warn">'+esc(SG.b2Err)+'</p><button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2">Try again</button></div>';
-  var d=SG.b2;
-  return '<div class="ad-card"><h2>Backblaze storage</h2><p class="ad-muted">Private. Only backups made by Reset and backup are kept here. The limit is taken as 10 GB (the free Backblaze plan).'+(d.partial?' Only the first part is counted.':'')+'</p>'+sgBar('Total storage',+d.bytes,+d.limit_bytes)+'</div>'+
-    '<div class="ad-card"><div class="od-top"><h2>Backups</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2">Refresh</button></div><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>Backup</th><th>Files</th><th>Size</th><th>Made</th></tr></thead><tbody>'+
-    ((d.jobs||[]).map(function(j){return '<tr><td>'+esc(String(j.job).slice(0,8))+'</td><td>'+num(j.files)+'</td><td>'+gb(j.bytes)+'</td><td class="od-when">'+esc(j.at?uAgo(j.at):'')+'</td></tr>'}).join('')||'<tr><td colspan="4" class="ad-muted">No backups yet.</td></tr>')+'</tbody></table></div></div>';
+  var d=SG.b2,it=d.items||[],tot=B2M.map(function(M){return it.filter(function(x){return x.k.indexOf(M[0]+'/')===0}).reduce(function(t,x){return t+x.s},0)}),used=+d.bytes||0,other=Math.max(0,used-tot[0]-tot[1]-tot[2]);
+  var sl=[{l:'Cache resets',v:tot[0],c:CL.acc},{l:'Management resets',v:tot[1],c:CL.ok},{l:'Factory resets',v:tot[2],c:CL.warn}];if(other>0)sl.push({l:'Other',v:other,c:CL.mut});
+  var cnt=B2M.map(function(M,i){return {l:M[1],v:it.filter(function(x){return x.k.indexOf(M[0]+'/')===0}).length,c:[CL.acc,CL.ok,CL.warn][i]}});
+  return '<div class="ad-card"><h2>Backblaze storage</h2><p class="ad-muted">Private. Only backups made by Reset and backup are kept here. The limit is taken as 10 GB (the free Backblaze plan).'+(d.partial?' Only the first 30,000 files are counted.':'')+'</p>'+sgBar('Total storage',used,+d.limit_bytes)+'</div>'+
+    '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">What fills it</h3>'+dnb(sl,gb(used),'used')+'</div><div class="ad-card"><h3 class="an-sub">Files by reset kind</h3>'+dnb(cnt,String(it.length),'files')+'</div></div>'+
+    '<div class="ad-card"><div class="od-top"><h2>Folders and backups</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-b2">Refresh</button></div><p class="ad-muted">The three main folders are constant. Each reset makes its own folder inside one of them and never replaces an older one. Name: kind, date, number of files, who did it (o = owner, aa / sa / va = rank and name).</p><p class="dl-st" role="status">'+esc(SG.b2msg||'')+'</p>'+
+    '<div class="ad-tablewrap"><table class="ad-table sg-table"><thead><tr><th>Name</th><th>Size</th><th>Made</th><th></th></tr></thead><tbody>'+b2Tree()+'</tbody></table></div></div>';
+}
+function b2Act(a,t){
+  var k=t.dataset.k;
+  if(a==='sg-b2'){SG.b2State='idle';SG.b2msg='';sgPaint();return}
+  if(a==='sg-b2o'){SG.b2open=SG.b2open||{};SG.b2open[k]=!SG.b2open[k];sgPaint();return}
+  if(a==='sg-b2d'){ask('Delete this file from Backblaze for good?','Delete',true).then(function(ok){if(!ok)return;dlPostTo('sk-reset',{a:'b2del',key:k}).then(function(){SG.b2.items=SG.b2.items.filter(function(x){return x.k!==k});SG.b2.bytes=SG.b2.items.reduce(function(t,x){return t+x.s},0);SG.b2msg='Deleted.';sgPaint()},function(e){flash(e.message||'Could not delete.','err')})});return}
+  if(a==='sg-b2fd'){ask('Delete the whole backup folder "'+k.split('/')[1]+'" from Backblaze for good? You can no longer restore it.','Delete folder',true).then(function(ok){if(!ok)return;SG.b2msg='Deleting…';sgPaint();
+    (function loop(){dlPostTo('sk-reset',{a:'b2del',prefix:k}).then(function(r){if(r.left)return loop();SG.b2.items=SG.b2.items.filter(function(x){return x.k.indexOf(k+'/')!==0});SG.b2.bytes=SG.b2.items.reduce(function(t,x){return t+x.s},0);SG.b2msg='Folder deleted.';sgPaint()},function(e){SG.b2msg='';sgPaint();flash(e.message||'Could not delete.','err')})})()});return}
+}
+function b2Upload(inp){
+  var f=inp.files&&inp.files[0],pre=inp.getAttribute('data-b2up');inp.value='';if(!f)return;
+  var key=pre+'/'+f.name.replace(/[^\w.\- ]+/g,'_');SG.b2msg='Uploading '+f.name+'…';sgPaint();
+  dlPostTo('sk-reset',{a:'b2put',key:key}).then(function(r){return dlPut(r.put_url,f,function(p){SG.b2msg='Uploading '+f.name+': '+p+'%';var el=document.querySelector('.dl-st');if(el)el.textContent=SG.b2msg}).then(function(){SG.b2.items.push({k:key,s:f.size,t:new Date().toISOString()});SG.b2.bytes=(+SG.b2.bytes||0)+f.size;SG.b2msg='Added '+f.name+'.';sgPaint()})}).catch(function(e){SG.b2msg='';sgPaint();flash((e&&e.message)||'Could not upload. Check the Backblaze CORS rule in the README.','err')});
 }
 function sgCf2(){return '<div class="ad-card"><h2>Second Cloudflare storage</h2><p class="ad-muted">Not connected yet. Once it is connected, its usage will show here.</p></div>'}
 function anStorage(){
   var tabs=[['cf','Cloudflare','g'],['cf2','Cloudflare','k'],['b2','Backblaze','k'],['sb','Supabase','']];
-  var seg='<div class="seg an-seg" role="group" aria-label="Where">'+tabs.map(function(x){return '<button type="button" data-act="sg-sub" data-v="'+x[0]+'"'+(SG.sub===x[0]?' aria-current="true"':'')+'>'+(x[2]?'<i class="sg-dot '+x[2]+'" aria-hidden="true"></i>':'')+x[1]+'</button>'}).join('')+'</div>';
+  var seg='<div class="seg an-seg" role="group" aria-label="Where">'+tabs.map(function(x){return '<button type="button" data-act="sg-sub" data-v="'+x[0]+'"'+(SG.sub===x[0]?' aria-current="true"':'')+'>'+(x[2]?'<span class="sg-dot '+x[2]+'" aria-hidden="true"></span>':'')+x[1]+'</button>'}).join('')+'</div>';
   return '<div class="an-bar"><h2>Storage</h2>'+seg+'</div>'+(SG.sub==='cf'?sgCloudflare():SG.sub==='cf2'?sgCf2():SG.sub==='b2'?sgBackblaze():sgSupabase());
 }
 document.addEventListener('change',function(e){
