@@ -1276,3 +1276,8 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px s
 .rf-info{padding:.9rem 1.1rem;border-radius:12px;background:rgba(120,130,170,.1);line-height:1.5}.rf-info ul{margin:.4rem 0 0 1.1rem;padding:0}
 .rf-info.ok{background:rgba(31,157,85,.12);border:1px solid rgba(31,157,85,.4)}
 .rs-act{display:flex;gap:.7rem;justify-content:flex-end;flex-wrap:wrap}.rs-act .btn{min-width:130px}
+/* chat unread numbers: plain text, no background */
+.ch-i u{background:none!important;color:var(--ink);min-width:0;height:auto;padding:0 .3rem;font:800 .9rem/1 var(--f-body)}
+.ch-i.on u{color:var(--on-sel)}
+.sb-i em.cn{background:none;color:var(--ink);font:800 .85rem var(--f-body);min-width:0;padding:0 .2rem}
+body.nav-off .sb-i em.cn{position:absolute;top:2px;right:4px;width:auto;height:auto;font-size:.7rem;background:none}

@@ -1287,7 +1287,7 @@ function renderApp(){
   acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-pal" aria-label="Admin colours" title="Admin colours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
   var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security','reset']]];
-  var navBadge=function(id){return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
+  var navBadge=function(id){var cn=id==='chat'?chatUnread():0;if(cn)return '<em class="cn">'+cn+'</em>';return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
   var logoSvg=(document.querySelector('.ad-logo svg')||{outerHTML:''}).outerHTML;
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="sb-top"><a class="sb-logo" href="#" data-tab="overview" aria-label="SK, home">'+logoSvg+'<span class="sb-name"><b>SkillsKnowledge</b><small>Admin</small></span></a>'+
     '<button type="button" class="sb-tg" data-act="v-nav" aria-label="'+(VW.nav?'Hide the side panel':'Show the side panel')+'" title="'+(VW.nav?'Hide the side panel':'Show the side panel')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>'+
@@ -2363,7 +2363,7 @@ function dlPostTo(fn,body){var S=window.skUser,C=window.SK_CFG||{};return S.toke
 function sgLoad(){
   SG.state='loading';
   sgPost({a:'list'}).then(function(r){SG.items=r.items||[];SG.limit=r.limit_bytes||SG.limit;SG.partial=!!r.partial;SG.state='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
-    function(e){SG.state='error';SG.err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-storage function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not read Cloudflare.');if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()});
+    function(e){SG.state='error';SG.err=/^Error 404$/.test(e.message||'')?'The sk-storage function is not deployed yet. Deploy it from the SERVER zip first.':'Could not read Cloudflare. Reason: '+(e.message||'unknown')+(/not allowed/i.test(e.message||'')?' (your account has no access to storage)':'');if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()});
 }
 function sgLoadSb(){
   SG.sbState='loading';
@@ -2424,7 +2424,7 @@ function sgSupabase(){
 function sgB2Load(){
   SG.b2State='loading';
   dlPostTo('sk-reset',{a:'b2usage'}).then(function(r){SG.b2=r;SG.b2State='ready';sgPaint()},
-    function(e){SG.b2State='error';SG.b2Err=/not found|404|Failed to fetch/i.test(e.message||'')?'The sk-reset function is not deployed yet. Deploy it from the SERVER zip first.':(e.message||'Could not read Backblaze.');sgPaint()});
+    function(e){SG.b2State='error';SG.b2Err=/^Error 404$/.test(e.message||'')?'The sk-reset function is not deployed yet. Deploy it from the SERVER zip first.':'Could not read Backblaze. Reason: '+(e.message||'unknown');sgPaint()});
 }
 function sgPaint(){if(ui.tab!=='analysis'||AN.sec!=='storage')return;var bx=document.querySelector('.wc-body[data-sec="storage"]');if(bx)bx.innerHTML=anStorage();else renderApp()}
 var B2M=[['cache-reset','Cache resets','Site cache backups','cr'],['management-reset','Management resets','Management backups','mr'],['factory-reset','Factory resets','Full backups','fr']];
@@ -2833,6 +2833,9 @@ function chatTimer(){
     if(CH.tick%3===0)uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()},function(){});
   },4000);
 }
+function chatUnread(){var o=(typeof CH!=='undefined'&&CH.ov)||{};return (o.dms||[]).concat(o.groups||[]).reduce(function(t,d){return t+(+d.unread||0)},0)}
+function chatBadgePaint(){var b=document.querySelector('.sb-i[data-tab="chat"]');if(!b)return;var n=chatUnread(),e=b.querySelector('em.cn');if(!n){if(e)e.remove();return}if(!e){e=document.createElement('em');e.className='cn';b.appendChild(e)}e.textContent=n}
+setInterval(function(){if(!loggedIn()||!ME||ME.review||document.hidden)return;uApi('admin_chat_overview').then(function(o){if(o){CH.ov=o;chatBadgePaint();if(ui.tab==='chat'){var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()}}},function(){})},20000);
 function dmOf(id){return CH.ov.dms.filter(function(d){return d.peer===id})[0]}
 function chatList(){
   var me=CH.people.filter(function(p){return p.me})[0];
