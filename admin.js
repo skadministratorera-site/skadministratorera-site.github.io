@@ -1883,10 +1883,10 @@ function rsGo(level){
   dlPostTo('sk-reset',{a:'prepare',level:level}).then(function(bk){
     RF.bk=bk;RF.word=bk.word||RF.word;RF.at=1;RF.pct=0;RF.msg='Copying '+bk.total+' file'+(bk.total===1?'':'s')+' ('+fsize(bk.bytes)+') to Backblaze…';rfPaint();
     if(!bk.total)return rfCsv();
-    (function loop(from){
-      dlPostTo('sk-reset',{a:'copy',job:bk.job,from:from}).then(function(r){RF.pct=r.total?r.next/r.total*100:100;RF.msg='Copied '+r.next+' of '+r.total+' files…';rfPaint();if(r.next<r.total)loop(r.next);else rfCsv()},
-        function(e){rfFail(e,'Nothing was removed.')});
-    })(0);
+    (function loop(from,st,tries){
+      dlPostTo('sk-reset',{a:'copy',job:bk.job,from:from,st:st||{}}).then(function(r){RF.pct=r.total?r.next/r.total*100:100;RF.msg='Copied '+r.next+' of '+r.total+' files'+(r.part?' (a big file is in progress)':'')+'…';rfPaint();if(r.next<r.total||r.part)loop(r.next,r.part?r.st:null,0);else rfCsv()},
+        function(e){var n=tries||0;if(n<5&&!/not allowed|not found/i.test(e.message||'')){RF.msg='A file did not copy, trying again ('+(n+1)+' of 5)…';rfPaint();setTimeout(function(){loop(from,e.st||st,n+1)},2500*(n+1));return}rfFail(e,'Nothing was removed.')});
+    })(0,null,0);
   },function(e){rfFail(e,'Nothing was removed.')});
 }
 function rfCsv(){
@@ -1934,8 +1934,8 @@ function rfRestore(){
     RF.at=2;RF.pct=0;RF.msg='Putting '+files.length+' files back…';rfPaint();
     (function chunk(from){
       var part=files.slice(from,from+25);
-      (function loop(i){dlPostTo('sk-reset',{a:'restore_files',files:part,from:i}).then(function(p){RF.filesDone=from+p.next;RF.pct=(RF.filesDone)/files.length*100;RF.msg='Put back '+RF.filesDone+' of '+files.length+' files…';rfPaint();
-        if(p.next<part.length)loop(p.next);else if(from+25<files.length)chunk(from+25);else done()},function(e){rfFail(e,'The data is restored; run the restore again to finish the files.')})})(0);
+      (function loop(i,st,tries){dlPostTo('sk-reset',{a:'restore_files',files:part,from:i,st:st||{}}).then(function(p){RF.filesDone=from+p.next;RF.pct=(RF.filesDone)/files.length*100;RF.msg='Put back '+RF.filesDone+' of '+files.length+' files'+(p.part?' (a big file is in progress)':'')+'…';rfPaint();
+        if(p.next<part.length||p.part)loop(p.next,p.part?p.st:null,0);else if(from+25<files.length)chunk(from+25);else done()},function(e){var n=tries||0;if(n<5&&!/not allowed/i.test(e.message||'')){RF.msg='A file did not copy, trying again ('+(n+1)+' of 5)…';rfPaint();setTimeout(function(){loop(i,e.st||st,n+1)},2500*(n+1));return}rfFail(e,'The data is restored; run the restore again to finish the files.')})})(0,null,0);
     })(0);
   },function(e){rfFail(e)});
 }
@@ -2337,7 +2337,7 @@ var SG={sub:'cf',state:'idle',items:[],limit:10*1073741824,err:'',open:{delivery
 function gb(n){n=+n||0;return n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(0,Math.round(n/1024))+' KB'}
 function sgPost(body){return dlPostTo('sk-storage',body)}
 function dlPostTo(fn,body){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
-  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})})})}
+  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var er=new Error(j.error||('Error '+r.status));er.st=j.st;throw er}return j})})})}
 function sgLoad(){
   SG.state='loading';
   sgPost({a:'list'}).then(function(r){SG.items=r.items||[];SG.limit=r.limit_bytes||SG.limit;SG.partial=!!r.partial;SG.state='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
