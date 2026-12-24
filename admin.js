@@ -2360,7 +2360,7 @@ var SG={sub:'cf',state:'idle',items:[],limit:10*1073741824,err:'',open:{delivery
 function gb(n){n=+n||0;return n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(0,Math.round(n/1024))+' KB'}
 function sgPost(body){return dlPostTo('sk-storage',body)}
 function dlPostTo(fn,body){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
-  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var er=new Error(j.error||('Error '+r.status));er.st=j.st;throw er}return j})})})}
+  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var er=new Error(j.error||('Error '+r.status));er.st=j.st;throw er}return j})},function(e){if(t.length>6000)throw new Error('Your login is too big for the server ('+Math.round(t.length/1000)+' KB), because a profile photo is saved inside it. Open the main site (skillsknowledge.site) once while logged in with this account, wait 10 seconds, then log out of the admin page and log in again.');throw e})})}
 function sgLoad(){
   SG.state='loading';
   sgPost({a:'list'}).then(function(r){SG.items=r.items||[];SG.limit=r.limit_bytes||SG.limit;SG.partial=!!r.partial;SG.state='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
