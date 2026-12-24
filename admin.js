@@ -2359,8 +2359,36 @@ function ecoPage(){
 var SG={sub:'cf',state:'idle',items:[],limit:10*1073741824,err:'',open:{delivery:1,cco:1},partial:false,sb:null,sbState:'idle',msg:''};
 function gb(n){n=+n||0;return n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(0,Math.round(n/1024))+' KB'}
 function sgPost(body){return dlPostTo('sk-storage',body)}
-function dlPostTo(fn,body){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
-  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var er=new Error(j.error||('Error '+r.status));er.st=j.st;throw er}return j})},function(e){if(t.length>6000)throw new Error('Your login is too big for the server ('+Math.round(t.length/1000)+' KB), because a profile photo is saved inside it. Open the main site (skillsknowledge.site) once while logged in with this account, wait 10 seconds, then log out of the admin page and log in again.');throw e})})}
+var FIXED_TOK=false;
+/* a profile photo saved inside the login makes it too big for the functions: move the photo to Storage and get a small login */
+function fixBigLogin(){
+  var C=window.SK_CFG||{},base=String(C.url||'').replace(/\/+$/,''),ss=null;
+  try{ss=JSON.parse(localStorage.getItem('sk_sess')||'null')}catch(e){}
+  if(!ss||!ss.access)return Promise.reject(new Error('no session'));
+  function H(t,j){var h={apikey:C.anon,Authorization:'Bearer '+t};if(j)h['Content-Type']='application/json';return h}
+  return fetch(base+'/auth/v1/user',{headers:H(ss.access)}).then(function(r){if(!r.ok)throw new Error('user '+r.status);return r.json()}).then(function(u){
+    var av=(u.user_metadata||{}).custom_avatar||'';
+    if(String(av).indexOf('data:')!==0)throw new Error('no photo in login');
+    return fetch(av).then(function(r){return r.blob()}).then(function(b){
+      return fetch(base+'/storage/v1/object/uploads/avatars/'+u.id+'.jpg',{method:'POST',headers:Object.assign(H(ss.access),{'Content-Type':'image/jpeg','x-upsert':'true'}),body:b}).then(function(r){
+        return r.ok?(base+'/storage/v1/object/public/uploads/avatars/'+u.id+'.jpg?v='+Date.now()):''},function(){return ''})
+    }).then(function(url){
+      return fetch(base+'/auth/v1/user',{method:'PUT',headers:H(ss.access,1),body:JSON.stringify({data:{custom_avatar:url}})}).then(function(r){if(!r.ok)throw new Error('save '+r.status)})
+    });
+  }).then(function(){
+    return fetch(base+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:H(C.anon,1),body:JSON.stringify({refresh_token:ss.refresh})}).then(function(r){if(!r.ok)throw new Error('refresh '+r.status);return r.json()})
+  }).then(function(n){
+    ss.access=n.access_token;ss.refresh=n.refresh_token||ss.refresh;ss.exp=Date.now()+(n.expires_in||3600)*1000;
+    localStorage.setItem('sk_sess',JSON.stringify(ss));
+  });
+}
+function dlPostTo(fn,body,again){var S=window.skUser,C=window.SK_CFG||{};return S.token().then(function(t){if(!t)throw new Error('Please log in again.');
+  return fetch(String(C.url||'').replace(/\/+$/,'')+'/functions/v1/'+fn,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var er=new Error(j.error||('Error '+r.status));er.st=j.st;throw er}return j})},function(e){
+    if(t.length>6000){
+      if(!again&&!FIXED_TOK){FIXED_TOK=true;return fixBigLogin().then(function(){return dlPostTo(fn,body,true)},function(){throw new Error('Your login is too big for the server ('+Math.round(t.length/1000)+' KB), because a profile photo is saved inside it. Log out of the admin page and log in again; if it stays, tell the developer.')})}
+      throw new Error('Your login is still too big ('+Math.round(t.length/1000)+' KB). Log out of the admin page and log in again.');
+    }
+    throw e})})}
 function sgLoad(){
   SG.state='loading';
   sgPost({a:'list'}).then(function(r){SG.items=r.items||[];SG.limit=r.limit_bytes||SG.limit;SG.partial=!!r.partial;SG.state='ready';if(ui.tab==='analysis'&&AN.sec==='storage')renderApp()},
@@ -2852,23 +2880,38 @@ function chatUnread(){var o=(typeof CH!=='undefined'&&CH.ov)||{};return (o.dms||
 function chatBadgePaint(){var b=document.querySelector('.sb-i[data-tab="chat"]');if(!b)return;var n=chatUnread(),e=b.querySelector('em.cn');if(!n){if(e)e.remove();return}if(!e){e=document.createElement('em');e.className='cn';b.appendChild(e)}e.textContent=n}
 setInterval(function(){if(!loggedIn()||!ME||ME.review||document.hidden)return;uApi('admin_chat_overview').then(function(o){if(o){CH.ov=o;chatBadgePaint();if(ui.tab==="chat"){var l=document.getElementById("ch-list");if(l)l.innerHTML=chatList()}}},function(){})},5000);
 function dmOf(id){return CH.ov.dms.filter(function(d){return d.peer===id})[0]}
+var CHACT=null;
+function chActLoad(){if(!CHACT){try{CHACT=JSON.parse(localStorage.getItem('sk_ch_act')||'{}')||{}}catch(e){CHACT={}}}return CHACT}
+function chRow(k,id){return k==='u'?dmOf(id):CH.ov.groups.filter(function(x){return x.id===+id})[0]}
+function chAct(k,id){var r=chRow(k,id),A=chActLoad(),e=A[k+id]||{},t=r&&(r.last_at||r.last_time||r.last_created_at||r.updated_at);t=t?new Date(t).getTime():0;return Math.max(t||0,e.t||0)}
+/* remember when a conversation last changed (newest message on top, even if the server sends no time) */
+function chStamp(){var A=chActLoad(),ch=false,now=Date.now();
+  ((CH.ov&&CH.ov.dms)||[]).forEach(function(d){var k='u'+d.peer,sig=(d.last_body||'')+'|'+(d.unread||0),e=A[k];if(!e){A[k]={sig:sig,t:(d.last_body?1:0)};ch=true}else if(e.sig!==sig){A[k]={sig:sig,t:now};ch=true}});
+  ((CH.ov&&CH.ov.groups)||[]).forEach(function(d){var k='g'+d.id,sig=(d.last_body||'')+'|'+(d.unread||0),e=A[k];if(!e){A[k]={sig:sig,t:(d.last_body?1:0)};ch=true}else if(e.sig!==sig){A[k]={sig:sig,t:now};ch=true}});
+  if(ch)try{localStorage.setItem('sk_ch_act',JSON.stringify(A))}catch(e){}}
 function chatList(){
   var me=CH.people.filter(function(p){return p.me})[0];
-  var ppl=CH.people.filter(function(p){return !p.me}).map(function(p){var d=dmOf(p.id),on=CH.sel&&CH.sel.k==='u'&&CH.sel.id===p.id;
+  chStamp();
+  var ppl=CH.people.filter(function(p){return !p.me}).sort(function(a,b){return chAct('u',b.id)-chAct('u',a.id)||String(a.name).localeCompare(b.name)}).map(function(p){var d=dmOf(p.id),on=CH.sel&&CH.sel.k==='u'&&CH.sel.id===p.id;
     return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="u" data-id="'+esc(p.id)+'">'+avatarHtml(p.avatar,p.name)+'<span><b>'+esc(p.name)+' '+vbOf(p.rank)+'</b><i>'+esc(d?d.last_body:RANKN[p.rank])+'</i></span>'+(d&&d.unread>0?'<u>'+d.unread+'</u>':'')+'</button>'}).join('');
-  var grp=CH.ov.groups.map(function(g){var on=CH.sel&&CH.sel.k==='g'&&+CH.sel.id===g.id;
+  var grp=CH.ov.groups.slice().sort(function(a,b){return chAct('g',b.id)-chAct('g',a.id)}).map(function(g){var on=CH.sel&&CH.sel.k==='g'&&+CH.sel.id===g.id;
     return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="g" data-id="'+g.id+'"><span class="av av-g">#</span><span><b>'+esc(g.name)+'</b><i>'+(g.member?esc(g.last_body||g.members+' members'):'Not a member · '+g.members+' members')+'</i></span>'+(g.unread>0?'<u>'+g.unread+'</u>':'')+'</button>'}).join('');
   return '<h4>People</h4>'+(ppl||'<p class="ad-muted">No other admins yet.</p>')+'<h4>Groups <button type="button" class="ad-link" data-act="ch-new">New group</button></h4>'+(grp||'<p class="ad-muted">No groups yet.</p>');
 }
+function chTime(d){try{return new Date(d).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function chDay(d){try{var x=new Date(d),n=new Date(),a=new Date(x.getFullYear(),x.getMonth(),x.getDate()),b=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((b-a)/86400000);
+  if(k===0)return 'Today';if(k===1)return 'Yesterday';return x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:x.getFullYear()===n.getFullYear()?undefined:'numeric'})}catch(e){return ''}}
 function msgHtmlC(m,grp){
-  var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id}),a=m.attach,at='';
-  if(a&&a.data){at=/^data:image\//.test(a.data)?'<a href="'+esc(a.data)+'" download="'+esc(a.name||'image')+'"><img class="ch-img" src="'+esc(a.data)+'" alt="'+esc(a.name||'')+'"></a>':'<a class="ch-file" href="'+esc(a.data)+'" download="'+esc(a.name||'file')+'">'+esc(a.name||'file')+'</a>'}
-  return '<div class="ch-m '+(mine?'me':'they')+'">'+(grp&&!mine?'<b>'+esc(m.name)+'</b>':'')+(m.body?'<p>'+esc(m.body)+'</p>':'')+at+'<time>'+esc(tm(m.created_at))+'</time></div>';
+  var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id}),a=m.attach,at='',pic=false;
+  if(a&&a.data){if(/^data:image\//.test(a.data)){pic=true;at='<a href="'+esc(a.data)+'" download="'+esc(a.name||'image')+'"><img class="ch-img" src="'+esc(a.data)+'" alt="'+esc(a.name||'')+'"></a>'}else at='<a class="ch-file" href="'+esc(a.data)+'" download="'+esc(a.name||'file')+'">'+esc(a.name||'file')+'</a>'}
+  return '<div class="ch-m '+(mine?'me':'they')+(pic&&!m.body?' pic':'')+'">'+(grp&&!mine?'<b>'+esc(m.name)+'</b>':'')+at+(m.body?'<p>'+esc(m.body)+'</p>':'')+'<time>'+esc(chTime(m.created_at))+(mine?chTicks(m):'')+'</time></div>';
 }
+function chTicks(m){return ''}
+function msgsHtml(list,grp){var out='',last='';list.forEach(function(m){var d=chDay(m.created_at);if(d!==last){last=d;out+='<div class="ch-day"><span>'+esc(d)+'</span></div>'}out+=msgHtmlC(m,grp)});return out}
 function paintMsgs(keep){
   var box=document.getElementById('ch-msgs');if(!box)return;
   var near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
-  box.innerHTML=CH.msgs.length?CH.msgs.map(function(m){return msgHtmlC(m,CH.sel&&CH.sel.k==='g')}).join(''):'<p class="ad-muted ch-empty">No messages yet. Say hello.</p>';
+  box.innerHTML=CH.msgs.length?msgsHtml(CH.msgs,CH.sel&&CH.sel.k==='g'):'<p class="ad-muted ch-empty">No messages yet. Say hello.</p>';
   if(!keep||near)box.scrollTop=box.scrollHeight;
 }
 function openChat(k,id){
