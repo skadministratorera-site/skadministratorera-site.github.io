@@ -2064,6 +2064,7 @@ function onClick(e){
   if(a==='eco-order'){var oid=+t.dataset.id;EC.open=null;O.ty=O.list.some(function(o){return o.id===oid&&o.item==='CCO'})?'cco':'common';O.open=oid;renderApp();return}
   if(a==='eco-price'){var pv=parseFloat((document.getElementById('eco-price')||{}).value);uApi('admin_eco_price_set',{p:pv}).then(function(){EC.price=pv;flash('Price saved.')},function(er){flash(er.message||'Could not save.','err')});return}
   if(a==='sg-sub'){SG.sub=t.dataset.v;sgPaint();return}
+  if(a==='sg-c2'){SG.c2State='idle';sgPaint();return}
   if(a==='sg-b2'||a==='sg-b2o'||a==='sg-b2d'||a==='sg-b2fd'){b2Act(a,t);return}
   if(a==='sg-refresh'){SG.state='idle';SG.sbState='idle';SG.msg='';renderApp();return}
   if(a==='sg-open'){var pp=t.dataset.p;SG.open[pp]=!SG.open[pp];renderApp();return}
@@ -2470,7 +2471,21 @@ function b2Upload(inp){
   var key=pre+'/'+f.name.replace(/[^\w.\- ]+/g,'_');SG.b2msg='Uploading '+f.name+'…';sgPaint();
   dlPostTo('sk-reset',{a:'b2put',key:key}).then(function(r){return dlPut(r.put_url,f,function(p){SG.b2msg='Uploading '+f.name+': '+p+'%';var el=document.querySelector('.dl-st');if(el)el.textContent=SG.b2msg}).then(function(){SG.b2.items.push({k:key,s:f.size,t:new Date().toISOString()});SG.b2.bytes=(+SG.b2.bytes||0)+f.size;SG.b2msg='Added '+f.name+'.';sgPaint()})}).catch(function(e){SG.b2msg='';sgPaint();flash((e&&e.message)||'Could not upload. Check the Backblaze CORS rule in the README.','err')});
 }
-function sgCf2(){return '<div class="ad-card"><h2>Second Cloudflare storage</h2><p class="ad-muted">Not connected yet. Once it is connected, its usage will show here.</p></div>'}
+function sgCf2Load(){
+  SG.c2State='loading';
+  dlPostTo('sk-reset',{a:'r2b_usage'}).then(function(r){SG.c2=r;SG.c2State='ready';sgPaint()},function(e){SG.c2State='error';SG.c2Err=/^Error 404$/.test(e.message||'')?'The sk-reset function is not deployed yet.':(e.message||'Could not read the second Cloudflare.');sgPaint()});
+}
+function sgCf2(){
+  if(!SG.c2State||SG.c2State==='idle'){sgCf2Load();return '<div class="ad-card"><p class="ad-muted">Reading the second Cloudflare storage…</p></div>'}
+  if(SG.c2State==='loading')return '<div class="ad-card"><p class="ad-muted">Reading the second Cloudflare storage…</p></div>';
+  if(SG.c2State==='error')return '<div class="ad-card"><h2>Second Cloudflare storage</h2><p class="ad-msg warn">'+esc(SG.c2Err)+'</p><button class="btn btn-ghost btn-sm" type="button" data-act="sg-c2">Try again</button></div>';
+  var d=SG.c2,it=d.items||[],top={};it.forEach(function(x){var k=x.k.split('/')[0]||'(root)';top[k]=(top[k]||0)+x.s});
+  var cols=[CL.acc,CL.ok,CL.warn,CL.bad,CL.acc2],sl=Object.keys(top).sort(function(a,b){return top[b]-top[a]}).slice(0,5).map(function(k,i){return {l:k,v:top[k],c:cols[i]}});
+  return '<div class="ad-card"><h2>Second Cloudflare storage</h2><p class="ad-muted">The limit is taken as 10 GB (the free Cloudflare plan).'+(d.partial?' Only the first 30,000 files are counted.':'')+'</p>'+sgBar('Total storage',+d.bytes,+d.limit_bytes)+'</div>'+
+    '<div class="ad-card"><h3 class="an-sub">What fills it</h3>'+(sl.length?dnb(sl,gb(d.bytes),'used'):'<p class="ad-muted">Nothing is stored here yet.</p>')+'</div>'+
+    '<div class="ad-card"><div class="od-top"><h2>Latest files</h2><button class="btn btn-ghost btn-sm" type="button" data-act="sg-c2">Refresh</button></div><div class="ad-tablewrap"><table class="ad-table"><thead><tr><th>File</th><th>Size</th><th>Added</th></tr></thead><tbody>'+
+    (it.slice().sort(function(a,b){return String(b.t).localeCompare(String(a.t))}).slice(0,100).map(function(f){return '<tr><td>'+esc(f.k)+'</td><td>'+gb(f.s)+'</td><td class="od-when">'+esc(f.t?uAgo(f.t):'')+'</td></tr>'}).join('')||'<tr><td colspan="3" class="ad-muted">No files.</td></tr>')+'</tbody></table></div></div>';
+}
 function anStorage(){
   var tabs=[['cf','Cloudflare','g'],['cf2','Cloudflare','k'],['b2','Backblaze','k'],['sb','Supabase','']];
   var seg='<div class="seg an-seg" role="group" aria-label="Where">'+tabs.map(function(x){return '<button type="button" data-act="sg-sub" data-v="'+x[0]+'"'+(SG.sub===x[0]?' aria-current="true"':'')+'>'+(x[2]?'<span class="sg-dot '+x[2]+'" aria-hidden="true"></span>':'')+x[1]+'</button>'}).join('')+'</div>';
