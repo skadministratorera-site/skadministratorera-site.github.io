@@ -2835,7 +2835,7 @@ function chatTimer(){
 }
 function chatUnread(){var o=(typeof CH!=='undefined'&&CH.ov)||{};return (o.dms||[]).concat(o.groups||[]).reduce(function(t,d){return t+(+d.unread||0)},0)}
 function chatBadgePaint(){var b=document.querySelector('.sb-i[data-tab="chat"]');if(!b)return;var n=chatUnread(),e=b.querySelector('em.cn');if(!n){if(e)e.remove();return}if(!e){e=document.createElement('em');e.className='cn';b.appendChild(e)}e.textContent=n}
-setInterval(function(){if(!loggedIn()||!ME||ME.review||document.hidden)return;uApi('admin_chat_overview').then(function(o){if(o){CH.ov=o;chatBadgePaint();if(ui.tab==='chat'){var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()}}},function(){})},20000);
+setInterval(function(){if(!loggedIn()||!ME||ME.review||document.hidden)return;uApi('admin_chat_overview').then(function(o){if(o){CH.ov=o;chatBadgePaint();if(ui.tab==="chat"){var l=document.getElementById("ch-list");if(l)l.innerHTML=chatList()}}},function(){})},5000);
 function dmOf(id){return CH.ov.dms.filter(function(d){return d.peer===id})[0]}
 function chatList(){
   var me=CH.people.filter(function(p){return p.me})[0];
