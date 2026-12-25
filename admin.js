@@ -993,12 +993,12 @@ function tabOrders(){
   var nC=O.list.filter(isC).length,nP=O.list.length-nC;
   var cnt=function(a,n){return a?'<i>'+n+'</i>':''};
   var stSel=sortSel('o-stsel',O.st,[['all','All Status'],['pending','Pending'],['paid','Paid'],['cancelled','Cancelled']],'Status');
-  return h+
+  return h+'<div class="od-an">'+ordersPanel(true)+'</div>'+
     '<div class="ad-card"><div class="od-top"><div class="seg od-ty" role="group" aria-label="Order kind"><button type="button" data-act="o-ty" data-v="common"'+(ty==='common'?' aria-current="true"':'')+'>Common Orders'+cnt(true,nP)+'</button><button type="button" data-act="o-ty" data-v="cco"'+(ty==='cco'?' aria-current="true"':'')+'>Create Custom Order (CCO)'+cnt(true,nC)+'</button><button type="button" data-act="o-ty" data-v="eco">ECO</button></div>'+
     '<div class="od-bar2"><label class="od-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="o-q" type="search" autocomplete="off" placeholder="Search by name, e-mail, Order ID…" value="'+esc(O.q||'')+'"></label>'+stSel+
     '<button class="od-sort'+(O.sort==='old'?' old':'')+'" type="button" data-act="o-sort" aria-label="Sort" data-tip="'+(O.sort==='old'?'Oldest first':'Newest first')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v13M2.5 14.5L5 18l2.5-3.5"/><path d="M11 6h10M11 11h7.5M11 16h5M11 21h2.5"/></svg></button>'+
     '<button class="od-gear" type="button" data-act="cco-gear" aria-label="CCO settings" data-tip="CCO settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>'+
-    '<div id="o-tbl">'+ordTable()+'</div></div>'+'<div class="od-an">'+ordersPanel(true)+'</div>';
+    '<div id="o-tbl">'+ordTable()+'</div></div>';
 }
 /* the filtered list, one row, and the whole table (the search box redraws only this part, so typing never loses focus) */
 function ordList(){
@@ -1013,16 +1013,16 @@ function orgBits(o){var g=(O.org||{})[o.id]||{};fxLoad();var sub='';if(g.cur&&g.
 function ordRow(o){
   var x=O.extra&&O.extra[o.id],p=ppl(o),b=orgBits(o),isC=o.item==='CCO',key=okey(o,x),title=isC?(x&&x.title?x.title:'Custom order'):o.item;
   return '<tr class="od-row" tabindex="0" data-act="o-open" data-id="'+o.id+'">'+
-    '<td><div class="od-prod"><b>'+esc(title)+'</b><small>'+esc(o.plan||'')+'</small>'+(p.chat_n?'<em class="od-chat">Chat · '+p.chat_n+'</em>':'')+'</div></td>'+
-    '<td><div class="u-who">'+avatarHtml(p.photo,o.name)+'<div><b class="u-name">'+esc(o.name)+'</b><span>'+esc(o.email)+'</span>'+(p.email?'<small class="od-real" title="The e-mail of his account (the one above was typed at checkout)">Account: '+esc(p.email)+'</small>':'')+'</div></div></td>'+
     '<td><b>#'+o.id+'</b>'+(key?'<small class="od-real">'+esc(key)+'</small>':'')+'</td>'+
+    '<td><div class="u-who">'+avatarHtml((p.email&&String(p.email).toLowerCase()!==String(o.email||'').toLowerCase())?'':p.photo,o.name)+'<div><b class="u-name">'+esc(o.name)+'</b><span>'+esc(o.email)+'</span>'+(p.email?'<small class="od-real" title="The e-mail of his account (the one above was typed at checkout)">Account: '+esc(p.email)+'</small>':'')+'</div></div></td>'+
+    '<td><div class="od-prod"><b>'+esc(title)+'</b><small>'+esc(o.plan||'')+'</small>'+(p.chat_n?'<em class="od-chat">Chat · '+p.chat_n+'</em>':'')+'</div></td>'+
     '<td><b>PKR '+Number(o.amount).toLocaleString('en-US')+'</b>'+(b.name?'<small class="od-real">'+b.flag+' '+esc(b.sub?'about '+b.sub:b.name)+'</small>':'')+'</td>'+
     '<td>'+chipText(o.status)+'</td><td class="od-when">'+esc(uAgo(o.created_at))+'</td><td><button class="btn btn-ghost btn-sm" type="button" data-act="o-open" data-id="'+o.id+'">Details</button></td></tr>';
 }
 function ordTable(){
   var OL=ordList();O.shown=OL.map(function(o){return o.id});
   var rows=OL.map(ordRow).join('')||'<tr><td colspan="7" class="ad-muted">'+(O.q?'Nothing matches your search.':'No orders here yet.')+'</td></tr>';
-  return '<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Product</th><th>Customer</th><th>Order ID</th><th>Amount</th><th>Status</th><th>Placed</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="ad-btns" style="justify-content:flex-end"><button class="ad-link u-danger" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'<p class="ad-muted od-hint">Click an order to open all its details.</p>';
+  return '<div class="ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Amount</th><th>Status</th><th>Placed</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(OL.length?'<div class="ad-btns" style="justify-content:flex-end"><button class="ad-link u-danger" type="button" data-act="o-delall">Delete all shown ('+OL.length+')</button></div>':'')+'<p class="ad-muted od-hint">Click an order to open all its details.</p>';
 }
 /* the side panel with every detail of one order */
 function okey(o,x){return (x&&x.order_key)||((O.org||{})[o.id]||{}).order_key||''}
@@ -2267,6 +2267,7 @@ function can(p){return !!(ME&&(ME.is_owner||(ME.perms||[]).indexOf(p)>-1))}
 function vbOf(r){r=r||'vadmin';return VB.replace('class="vb"','class="vb vb-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'"')}
 function rankChip(r){r=r||'vadmin';return '<em class="rk rk-'+(r==='vadmin'?'v':r==='sadmin'?'s':'a')+'">'+(RANKN[r]||r)+'</em>'}
 function ini(s){return esc(String(s||'?').trim().charAt(0).toUpperCase())}
+document.addEventListener('error',function(e){var i=e.target;if(i&&i.tagName==='IMG'&&i.parentNode&&i.parentNode.classList&&i.parentNode.classList.contains('av'))i.remove()},true);
 function avatarHtml(av,name,cls){var k='<span class="av '+(cls||'')+'"><b class="av-i">'+ini(name)+'</b>';return av?k+'<img src="'+esc(av)+'" alt="" referrerpolicy="no-referrer"></span>':k+'</span>'}
 function meName(){return (PRF.d&&PRF.d.username)||(ME&&ME.username)||(ME&&ME.name)||(ME&&ME.is_owner?'SkillsKnowledge':'Admin')}
 function tm(d){try{return new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
