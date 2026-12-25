@@ -935,23 +935,27 @@ function tabPoints(){
 }
 /* ---------------- notifications (the bell on the website): post website updates ---------------- */
 var NA_INFO={welcome:['Welcome message','Sent once, when a person first opens the website after joining.'],verify_email:['Verify-email reminder','Sent when someone joins and their email is not verified yet.'],reply:['Reply notice','Sent when you answer someone\'s comment or complaint. {kind} becomes comment or complaint.'],after_join:['Message after joining','Sent to people who join after you save it, this many hours after they join.']};
+function naOpenSet(){try{return JSON.parse(localStorage.getItem('sk_na_cards')||'{}')||{}}catch(e){return {}}}
 function autoCard(r){
-  var id=r.id==null?'new':r.id,i=NA_INFO[r.ev]||NA_INFO.after_join;
-  return '<div class="na-card" data-na="'+id+'"><div class="na-top"><div><b>'+esc(i[0])+'</b><span>'+esc(i[1])+'</span></div>'+
+  var id=r.id==null?'new':r.id,i=NA_INFO[r.ev]||NA_INFO.after_join,op=naOpenSet()[id]||id==='new';
+  return '<div class="na-card'+(op?' open':'')+'" data-na="'+id+'"><div class="na-top" data-act="na-ct" role="button" tabindex="0" aria-expanded="'+(op?'true':'false')+'"><svg class="na-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg><div><b>'+esc(r.title||i[0])+'</b><span>'+esc(i[0])+' &middot; '+esc(i[1])+'</span></div>'+
     '<div class="na-sw"><label class="na-chk"><input type="checkbox" id="na-on-'+id+'"'+(r.enabled?' checked':'')+'> Send</label>'+
     '<label class="na-chk imp"><input type="checkbox" id="na-im-'+id+'"'+(r.important?' checked':'')+'> Important</label></div></div>'+
-    '<div class="na-grid"><label class="f">Title<input id="na-t-'+id+'" maxlength="80" value="'+esc(r.title||'')+'" placeholder="Title"></label>'+
+    '<div class="na-body"><div class="na-bi"><div class="na-grid"><label class="f">Title<input id="na-t-'+id+'" maxlength="80" value="'+esc(r.title||'')+'" placeholder="Title"></label>'+
     '<label class="f">Link (optional)<input id="na-l-'+id+'" maxlength="200" value="'+esc(r.link||'')+'" placeholder="account.html, points, or https://..."></label>'+
     (r.ev==='after_join'?'<label class="f">Hours after joining<input id="na-d-'+id+'" type="number" min="0" max="8760" value="'+(r.delay_hours||0)+'"></label>':'')+
     '<label class="f na-wide">Message<textarea id="na-b-'+id+'" maxlength="400" rows="2" placeholder="Short message. {name} becomes the person\'s name.">'+esc(r.body||'')+'</textarea></label></div>'+
-    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="na-save" data-id="'+id+'" data-ev="'+esc(r.ev||'after_join')+'">Save</button>'+(r.ev==='after_join'?'<button class="btn btn-ghost btn-sm" type="button" data-act="na-del" data-id="'+id+'">Delete</button>':'')+'</div></div>';
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="na-save" data-id="'+id+'" data-ev="'+esc(r.ev||'after_join')+'">Save</button>'+(r.ev==='after_join'?'<button class="btn btn-ghost btn-sm" type="button" data-act="na-del" data-id="'+id+'">Delete</button>':'')+'</div></div></div></div>';
 }
 function autoBlock(){
   if(NT.auto===null)return '<div class="ad-card"><h3>Automatic messages</h3><p class="ad-msg warn">Not installed yet. Run the newest <b>supabase-admin-access.sql</b> (UPDATE 30) in DBeaver, then press Refresh.</p></div>';
   if(!NT.auto)return '';
   var rows=NT.auto.slice();if(NT.draft)rows.push({id:null,ev:'after_join',enabled:true,important:false,title:'',body:'',link:'',delay_hours:24});
-  return '<div class="ad-card"><h3>Automatic messages</h3><p class="ad-muted">You decide what is <b>Important</b> (red, cannot be muted) and what is normal. Untick <b>Send</b> to stop a message. Changes apply to new messages and to the importance of old ones.</p>'+
-    '<div class="na-list">'+rows.map(autoCard).join('')+'</div><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="na-add">+ Add a message for new members</button></div></div>';
+  var open=true;try{open=localStorage.getItem('sk_na_open')!=='0'}catch(e){}
+  var imp=NT.auto.filter(function(r){return r.important}).length,on=NT.auto.filter(function(r){return r.enabled}).length;
+  return '<div class="ad-card na-box'+(open?' open':'')+'"><button type="button" class="na-h" data-act="na-tg" aria-expanded="'+(open?'true':'false')+'"><span><h3>Automatic messages</h3><small>'+NT.auto.length+' messages &middot; '+on+' on &middot; '+imp+' important</small></span><svg class="na-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>'+
+    '<div class="na-wrap"><div class="na-in"><p class="ad-muted">Press a message to open it. You decide what is <b>Important</b> (red, cannot be muted) and what is normal. Untick <b>Send</b> to stop a message.</p>'+
+    '<div class="na-list">'+rows.map(autoCard).join('')+'</div><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="na-add">+ Add a message for new members</button></div></div></div></div>';
 }
 function loadNotify(){NT.state='loading';renderApp();uApi('admin_notify_auto_list').then(function(r){NT.auto=r||[]},function(){NT.auto=null}).then(function(){return uApi('admin_notify_list')}).then(function(r){NT.list=r||[];NT.state='ready';renderApp()},function(e){NT.state=(e.status===404?'nosql':'error');NT.err=e.message||'';renderApp()})}
 function tabNotify(){
@@ -2040,6 +2044,8 @@ function onClick(e){
     if(!tt.trim()){flash('Write a title first.','err');return}
     uApi('admin_notify_create',{p_title:tt.trim(),p_body:bb.trim(),p_link:ll.trim(),p_kind:kk,p_target:uu.trim()}).then(function(){flash('Sent. Users see it in their bell.');loadNotify()},function(er){flash(/Bad link/.test(er.message||'')?'The link must be a page name like points, or start with https://':/No such user/.test(er.message||'')?'No user found with that email or ID.':(er.message||'Failed.'),'err')});return}
   if(a==='na-add'){NT.draft=true;renderApp();return}
+  if(a==='na-tg'){var bx=t.closest('.na-box'),o2=!bx.classList.contains('open');bx.classList.toggle('open',o2);t.setAttribute('aria-expanded',o2?'true':'false');try{localStorage.setItem('sk_na_open',o2?'1':'0')}catch(e){}return}
+  if(a==='na-ct'){if(e.target.closest('.na-sw'))return;var cd=t.closest('.na-card'),o3=!cd.classList.contains('open');cd.classList.toggle('open',o3);t.setAttribute('aria-expanded',o3?'true':'false');var m3=naOpenSet();m3[cd.dataset.na]=o3?1:0;try{localStorage.setItem('sk_na_cards',JSON.stringify(m3))}catch(x){}return}
   if(a==='na-del'){var did=+t.dataset.id;if(!did){NT.draft=false;renderApp();return}ask('Delete this automatic message? People who already got it keep it.','Delete',true).then(function(ok){if(ok)uApi('admin_notify_auto_delete',{p_id:did}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
   if(a==='na-save'){var ni=t.dataset.id,g=function(p){return document.getElementById('na-'+p+'-'+ni)},ev=t.dataset.ev;
     var args={p_id:ni==='new'?null:+ni,p_enabled:!!g('on').checked,p_important:!!g('im').checked,p_title:g('t').value.trim(),p_body:g('b').value.trim(),p_link:g('l').value.trim(),p_delay:ev==='after_join'&&g('d')?Math.round(+g('d').value||0):0};
@@ -2915,6 +2921,7 @@ function chInfo(id){var m=chMsg(id),r=CH.rc[id];if(!m)return;
   h+='<h4 class="ch-ih">Read by</h4>'+(rd.length?rd.map(function(x){return '<div class="ch-ir"><b>'+esc(x.name)+'</b><span>'+esc(chDay(x.at))+', '+esc(chTime(x.at))+'</span></div>'}).join(''):'<p class="ad-muted">'+(chRcOn()||rankOf()==='owner'?'Nobody yet, or they keep read receipts off.':'Read receipts are off for you, so you cannot see who read it.')+'</p>');
   h+='<h4 class="ch-ih">Delivered to</h4>'+(del.length?del.map(function(x){return '<div class="ch-ir"><b>'+esc(x.name)+'</b></div>'}).join(''):'<p class="ad-muted">'+(to.length&&!to.some(function(x){return !x.delivered})?'Everyone has it.':'Not delivered yet.')+'</p>');
   h+='<div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-x>Close</button></div>';chModal(h)}
+function chDel(id){ask('Delete this message for everyone?','Delete',true).then(function(ok){if(!ok)return;uApi('admin_chat_msg_delete',{p_id:+id}).then(function(){CH.msgs=CH.msgs.filter(function(m){return String(m.id)!==String(id)});paintMsgs(true);uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()})},function(x){flash(fail(x),'err');renderApp()})})}
 function chFwd(id){
   var ppl=CH.people.filter(function(p){return !p.me&&!chBlocked(p.id)}),grp=CH.ov.groups.filter(function(g){return g.member});
   var b=chModal('<h3>Forward to</h3><div class="ch-fl">'+ppl.map(function(p){return '<button type="button" class="ch-i" data-k="u" data-id="'+esc(p.id)+'">'+avatarHtml(p.avatar,p.name)+'<span><b>'+esc(p.name)+'</b></span></button>'}).join('')+grp.map(function(g){return '<button type="button" class="ch-i" data-k="g" data-id="'+g.id+'">'+chGAv(g)+'<span><b>'+esc(g.name)+'</b></span></button>'}).join('')+'</div><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-x>Cancel</button></div>');
@@ -3099,9 +3106,9 @@ function teamClick(e){
   if(a==='ch-blk'){var bid=t.dataset.id,on=!chBlocked(bid);ask(on?'Block this person? They will not be able to message you.':'Unblock this person?',on?'Block':'Unblock',on).then(function(ok){if(ok)uApi('admin_chat_block',{p_user:bid,p_on:on}).then(function(){return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;flash(on?'Blocked.':'Unblocked.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
   if(a==='ch-mm'){var mid=t.dataset.m,m=chMsg(mid);if(!m)return;chClosePop();var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id});
     var pop=document.createElement('div');pop.id='ch-pop';pop.className='ch-pop';
-    pop.innerHTML='<button type="button" data-p="fwd">Forward</button>'+(mine?'<button type="button" data-p="info">Message info</button>':'<button type="button" data-p="rep">Report</button>');
+    pop.innerHTML='<button type="button" data-p="fwd">Forward</button>'+(mine?'<button type="button" data-p="info">Message info</button>':'<button type="button" data-p="rep">Report</button>')+((mine||rankOf()==='owner')?'<button type="button" data-p="del" class="dng">Delete</button>':'');
     var r=t.getBoundingClientRect();document.body.appendChild(pop);pop.style.top=Math.min(r.bottom+4,innerHeight-120)+'px';pop.style.left=Math.max(8,Math.min(r.left-110,innerWidth-170))+'px';
-    pop.addEventListener('click',function(ev){var b=ev.target.closest('[data-p]');if(!b)return;chClosePop();if(b.dataset.p==='fwd')chFwd(mid);else if(b.dataset.p==='info')chInfo(mid);else chReport(m.from_id,m.id)});return}
+    pop.addEventListener('click',function(ev){var b=ev.target.closest('[data-p]');if(!b)return;chClosePop();if(b.dataset.p==='fwd')chFwd(mid);else if(b.dataset.p==='info')chInfo(mid);else if(b.dataset.p==='del')chDel(mid);else chReport(m.from_id,m.id)});return}
   if(a==='bell'){bellPanel(t);return}
   if(a==='tips-panel'){showTips('panel');return}
   if(a==='tips-ide'){showTips('ide');return}
