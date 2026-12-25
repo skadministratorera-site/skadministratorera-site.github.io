@@ -2975,8 +2975,8 @@ function chT24(){try{return localStorage.getItem('sk_ch_t24')!=='0'}catch(e){ret
 function chTime(d){try{return new Date(d).toLocaleTimeString(chT24()?'en-GB':'en-US',{hour:'2-digit',minute:'2-digit',hour12:!chT24()})}catch(e){return ''}}
 function chDay(d){try{var x=new Date(d),n=new Date(),a=new Date(x.getFullYear(),x.getMonth(),x.getDate()),b=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((b-a)/86400000);
   if(k===0)return 'Today';if(k===1)return 'Yesterday';return x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:x.getFullYear()===n.getFullYear()?undefined:'numeric'})}catch(e){return ''}}
-var TK1='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M1 6l3.5 3.5L11 1.5"/></svg>',TK2='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M1 6l3.5 3.5L11 1.5"/><path d="M6.5 9.5l7.5-8"/></svg>';
-function chTicks(m){var r=CH.rc&&CH.rc[m.id],st=r?r.st:1;return '<button type="button" class="ch-tk t'+st+'" data-act="ch-info" data-m="'+m.id+'" aria-label="Message info">'+(st>1?TK2:TK1)+'</button>'}
+var TK1='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M2 6l3.5 3.5L13 1.5"/></svg>',TKO='<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/></svg>';
+function chTicks(m){var r=CH.rc&&CH.rc[m.id],st=r?r.st:1;return '<button type="button" class="ch-tk t'+st+'" data-act="ch-info" data-m="'+m.id+'" aria-label="Message info">'+(st>1?TKO:TK1)+'</button>'}
 function chMsg(id){return CH.msgs.filter(function(m){return String(m.id)===String(id)})[0]}
 function msgHtmlC(m,grp){
   var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id}),a=m.attach,at='',cls='';
