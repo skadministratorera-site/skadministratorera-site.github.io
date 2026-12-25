@@ -2862,7 +2862,7 @@ function liveInput(e){
 app.addEventListener('click',liveClick);app.addEventListener('change',liveChange);app.addEventListener('input',liveInput);
 
 /* ---------- chat ---------- */
-var CH={state:'idle',people:[],ov:{dms:[],groups:[]},sel:null,msgs:[],last:0,mem:[],mode:'',err:'',t:0,att:null,tick:0};
+var CH={rc:{},state:'idle',people:[],ov:{dms:[],groups:[]},sel:null,msgs:[],last:0,mem:[],mode:'',err:'',t:0,att:null,tick:0};
 function pName(id){var p=CH.people.filter(function(x){return x.id===id})[0];return p?p.name:'Admin'}
 function loadChat(){
   Promise.all([uApi('admin_people'),uApi('admin_chat_overview')]).then(function(r){CH.people=r[0]||[];CH.ov=r[1]||{dms:[],groups:[]};CH.state='ready';renderApp();chatTimer()},function(e){CH.state='error';CH.err=fail(e,'Chat could not load. Run the newest supabase-admin-access.sql.');renderApp()});
@@ -2871,7 +2871,8 @@ function chatTimer(){
   clearInterval(CH.t);
   CH.t=setInterval(function(){
     if(ui.tab!=='chat'||!document.getElementById('ch-msgs')&&!document.getElementById('ch-list')){clearInterval(CH.t);return}
-    CH.tick++;
+    CH.tick++;if(document.hidden)return;
+    if(CH.sel&&CH.sel.read!==false)chRcLoad();
     if(CH.sel&&CH.sel.read!==false)uApi('admin_chat_get',{p_to:CH.sel.k==='u'?CH.sel.id:null,p_group:CH.sel.k==='g'?+CH.sel.id:null,p_after:CH.last}).then(function(m){if(m&&m.length){CH.msgs=CH.msgs.concat(m);CH.last=m[m.length-1].id;paintMsgs(true)}},function(){});
     if(CH.tick%3===0)uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()},function(){});
   },4000);
@@ -2889,24 +2890,102 @@ function chStamp(){var A=chActLoad(),ch=false,now=Date.now();
   ((CH.ov&&CH.ov.dms)||[]).forEach(function(d){var k='u'+d.peer,sig=(d.last_body||'')+'|'+(d.unread||0),e=A[k];if(!e){A[k]={sig:sig,t:(d.last_body?1:0)};ch=true}else if(e.sig!==sig){A[k]={sig:sig,t:now};ch=true}});
   ((CH.ov&&CH.ov.groups)||[]).forEach(function(d){var k='g'+d.id,sig=(d.last_body||'')+'|'+(d.unread||0),e=A[k];if(!e){A[k]={sig:sig,t:(d.last_body?1:0)};ch=true}else if(e.sig!==sig){A[k]={sig:sig,t:now};ch=true}});
   if(ch)try{localStorage.setItem('sk_ch_act',JSON.stringify(A))}catch(e){}}
+function chRcLoad(){var sl=CH.sel;if(!sl||sl.read===false)return;var key=sl.k+sl.id;
+  uApi('admin_chat_receipts',{p_to:sl.k==='u'?sl.id:null,p_group:sl.k==='g'?+sl.id:null}).then(function(r){
+    if(!CH.sel||CH.sel.k+CH.sel.id!==key)return;var n={},ch=false;(r||[]).forEach(function(x){n[x.id]=x;var o=CH.rc[x.id];if(!o||o.st!==x.st)ch=true});CH.rc=n;if(ch)paintMsgs(true)},function(){})}
+function chRcOn(){return !CH.ov||CH.ov.receipts!==false}
+function chBlocked(id){return ((CH.ov&&CH.ov.blocked)||[]).indexOf(id)>=0}
+function chPeerRank(id){var p=CH.people.filter(function(x){return x.id===id})[0];return p&&p.rank}
+function chGAv(g,cls){return g.photo?avatarHtml(g.photo,g.name,'av-g '+(cls||'')):'<span class="av av-g">#</span>'}
+function chClosePop(){var o=document.getElementById('ch-pop');if(o)o.remove()}
+function chModal(html,cls){
+  var b=document.createElement('div');b.className='md-back ch-ov '+(cls||'');b.innerHTML='<div class="md-box ch-md" role="dialog" aria-modal="true">'+html+'</div>';
+  function key(e){if(e.key==='Escape')shut()}
+  function shut(){document.removeEventListener('keydown',key);b.remove()}
+  b.addEventListener('click',function(e){if(e.target===b||e.target.closest('[data-x]'))shut()});
+  document.addEventListener('keydown',key);document.body.appendChild(b);b.shut=shut;return b}
+function chView(id){var m=chMsg(id);if(!m||!m.attach)return;
+  var b=document.createElement('div');b.className='ch-lbx';b.innerHTML='<button type="button" class="ch-lbx-x" data-x aria-label="Close">&times;</button><img src="'+esc(m.attach.data)+'" alt=""><a class="btn btn-solid btn-sm" download="'+esc(m.attach.name||'image.jpg')+'" href="'+esc(m.attach.data)+'">Download</a>';
+  function key(e){if(e.key==='Escape')shut()}function shut(){document.removeEventListener('keydown',key);b.remove()}
+  b.addEventListener('click',function(e){if(e.target===b||e.target.closest('[data-x]'))shut()});document.addEventListener('keydown',key);document.body.appendChild(b)}
+function chInfo(id){var m=chMsg(id),r=CH.rc[id];if(!m)return;
+  var rd=(r&&r.readers)||[],to=(r&&r.to)||[],del=to.filter(function(x){return x.delivered&&!rd.some(function(y){return y.id===x.id})});
+  var h='<h3>Message info</h3><p class="ad-muted">Sent '+esc(chDay(m.created_at))+', '+esc(chTime(m.created_at))+'</p>';
+  h+='<h4 class="ch-ih">Read by</h4>'+(rd.length?rd.map(function(x){return '<div class="ch-ir"><b>'+esc(x.name)+'</b><span>'+esc(chDay(x.at))+', '+esc(chTime(x.at))+'</span></div>'}).join(''):'<p class="ad-muted">'+(chRcOn()||rankOf()==='owner'?'Nobody yet, or they keep read receipts off.':'Read receipts are off for you, so you cannot see who read it.')+'</p>');
+  h+='<h4 class="ch-ih">Delivered to</h4>'+(del.length?del.map(function(x){return '<div class="ch-ir"><b>'+esc(x.name)+'</b></div>'}).join(''):'<p class="ad-muted">'+(to.length&&!to.some(function(x){return !x.delivered})?'Everyone has it.':'Not delivered yet.')+'</p>');
+  h+='<div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-x>Close</button></div>';chModal(h)}
+function chFwd(id){
+  var ppl=CH.people.filter(function(p){return !p.me&&!chBlocked(p.id)}),grp=CH.ov.groups.filter(function(g){return g.member});
+  var b=chModal('<h3>Forward to</h3><div class="ch-fl">'+ppl.map(function(p){return '<button type="button" class="ch-i" data-k="u" data-id="'+esc(p.id)+'">'+avatarHtml(p.avatar,p.name)+'<span><b>'+esc(p.name)+'</b></span></button>'}).join('')+grp.map(function(g){return '<button type="button" class="ch-i" data-k="g" data-id="'+g.id+'">'+chGAv(g)+'<span><b>'+esc(g.name)+'</b></span></button>'}).join('')+'</div><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-x>Cancel</button></div>');
+  b.addEventListener('click',function(e){var t=e.target.closest('.ch-fl .ch-i');if(!t)return;t.disabled=true;
+    uApi('admin_chat_forward',{p_id:+id,p_to:t.dataset.k==='u'?t.dataset.id:null,p_group:t.dataset.k==='g'?+t.dataset.id:null}).then(function(){b.shut();flash('Forwarded.');
+      if(CH.sel&&CH.sel.k===t.dataset.k&&String(CH.sel.id)===t.dataset.id)uApi('admin_chat_get',{p_to:CH.sel.k==='u'?CH.sel.id:null,p_group:CH.sel.k==='g'?+CH.sel.id:null,p_after:CH.last}).then(function(m){if(m&&m.length){CH.msgs=CH.msgs.concat(m);CH.last=m[m.length-1].id;paintMsgs()}});
+      renderApp()},function(x){t.disabled=false;flash(fail(x),'err');renderApp();b.shut()})})}
+function chReport(uid,mid){
+  var b=chModal('<h3>Report</h3><p class="ad-muted">Tell the owner what is wrong. They will look at it.</p><label class="f">Reason<textarea id="ch-rr" rows="3" maxlength="500" placeholder="What happened?"></textarea></label><p class="ad-msg err" id="ch-re" hidden></p><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-x>Cancel</button><button type="button" class="btn btn-solid btn-sm" id="ch-rs">Send report</button></div>');
+  b.querySelector('#ch-rs').onclick=function(){var r=b.querySelector('#ch-rr').value.trim();if(!r)return;this.disabled=true;
+    uApi('admin_chat_report',{p_user:uid,p_msg:mid||null,p_reason:r}).then(function(){b.shut();flash('Report sent to the owner.');renderApp()},function(x){var e=b.querySelector('#ch-re');e.textContent=fail(x);e.hidden=false;b.querySelector('#ch-rs').disabled=false})}}
+function chSettings(){
+  var own=rankOf()==='owner';
+  var b=chModal('<h3>Chat settings</h3><label class="ch-sw"><input type="checkbox" id="ch-s24"'+(chT24()?' checked':'')+'><span><b>24-hour time</b><i>Turn off to see AM and PM.</i></span></label>'+
+    '<label class="ch-sw"><input type="checkbox" id="ch-srr"'+(chRcOn()?' checked':'')+'><span><b>Read receipts</b><i>When off, others cannot see when you read their messages, and you cannot see when they read yours.'+(own?' As owner you still see who read your messages.':'')+'</i></span></label><div class="md-row"><button type="button" class="btn btn-solid btn-sm" data-x>Done</button></div>');
+  b.querySelector('#ch-s24').onchange=function(){try{localStorage.setItem('sk_ch_t24',this.checked?'1':'0')}catch(e){}paintMsgs(true);var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()};
+  b.querySelector('#ch-srr').onchange=function(){var on=this.checked;uApi('admin_chat_prefs_set',{p_receipts:on}).then(function(){CH.ov.receipts=on;chRcLoad()},function(x){flash(fail(x),'err');renderApp()})}}
+function chReports(){
+  var b=chModal('<h3>Reports</h3><div class="ch-fl" id="ch-rl"><p class="ad-muted">Loading…</p></div><div class="md-row"><button type="button" class="btn btn-ghost btn-sm" data-x>Close</button></div>');
+  function paint(l){b.querySelector('#ch-rl').innerHTML=(l&&l.length)?l.map(function(r){return '<div class="ch-rp'+(r.status==='closed'?' cl':'')+'"><b>'+esc(r.reporter)+' reported '+esc(r.target)+'</b><span>'+esc(chDay(r.created_at))+', '+esc(chTime(r.created_at))+'</span>'+(r.msg?'<p>&ldquo;'+esc(r.msg)+'&rdquo;</p>':'')+'<p>'+esc(r.reason||'')+'</p>'+(r.status==='closed'?'<i>Closed</i>':'<button type="button" class="btn btn-ghost btn-sm" data-c="'+r.id+'">Mark as done</button>')+'</div>'}).join(''):'<p class="ad-muted">No reports.</p>'}
+  function load(){uApi('admin_chat_reports_list').then(paint,function(x){b.querySelector('#ch-rl').innerHTML='<p class="ad-msg err">'+esc(fail(x))+'</p>'})}
+  b.addEventListener('click',function(e){var c=e.target.closest('[data-c]');if(c){c.disabled=true;uApi('admin_chat_report_close',{p_id:+c.dataset.c}).then(function(){load();uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()})})}});load()}
+/* photos for chat: smaller picture, kept under the size limit */
+function chImg(file,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){
+  var k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+  var q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>370000&&q>.35){q-=.1;d=c.toDataURL('image/jpeg',q)}cb(d.length>385000?null:d)};im.onerror=function(){cb(null)};im.src=fr.result};fr.onerror=function(){cb(null)};fr.readAsDataURL(file)}
+function chGroupImg(file,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=200;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,200,200);cb(c.toDataURL('image/jpeg',.8))};im.onerror=function(){cb(null)};im.src=fr.result};fr.onerror=function(){cb(null)};fr.readAsDataURL(file)}
+var REC=null;
+function chMic(){
+  var er=document.getElementById('ch-err'),fn=document.getElementById('ch-fn'),btn=document.getElementById('ch-mic');
+  if(REC){REC.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){er.textContent='Voice notes do not work in this browser.';er.hidden=false;return}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+    var mr=new MediaRecorder(st,{audioBitsPerSecond:24000}),parts=[],t0=Date.now(),iv,to;
+    function stop(){try{mr.stop()}catch(e){}}
+    REC={stop:stop};if(btn)btn.classList.add('rec');er.hidden=true;
+    iv=setInterval(function(){var f=document.getElementById('ch-fn');if(f){var n=Math.round((Date.now()-t0)/1000);f.textContent='Recording… '+Math.floor(n/60)+':'+('0'+n%60).slice(-2)+' (press the microphone to stop and send)';f.hidden=false}},500);
+    to=setTimeout(stop,120000);
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
+    mr.onstop=function(){clearInterval(iv);clearTimeout(to);st.getTracks().forEach(function(t){t.stop()});REC=null;var b2=document.getElementById('ch-mic');if(b2)b2.classList.remove('rec');
+      var f=document.getElementById('ch-fn');if(f)f.hidden=true;
+      var bl=new Blob(parts,{type:mr.mimeType||'audio/webm'});if(!bl.size)return;
+      var e2=document.getElementById('ch-err');
+      if(bl.size>1300000){if(e2){e2.textContent='That voice note is too long.';e2.hidden=false}return}
+      var fr=new FileReader();fr.onload=function(){CH.att={name:'voice-note.webm',type:bl.type,data:fr.result};var fm=document.getElementById('ch-send');if(fm)fm.requestSubmit()};fr.readAsDataURL(bl)};
+    mr.start();
+  },function(){er.textContent='The microphone is blocked. Allow it in the browser and try again.';er.hidden=false})}
 function chatList(){
   var me=CH.people.filter(function(p){return p.me})[0];
   chStamp();
   var ppl=CH.people.filter(function(p){return !p.me}).sort(function(a,b){return chAct('u',b.id)-chAct('u',a.id)||String(a.name).localeCompare(b.name)}).map(function(p){var d=dmOf(p.id),on=CH.sel&&CH.sel.k==='u'&&CH.sel.id===p.id;
     return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="u" data-id="'+esc(p.id)+'">'+avatarHtml(p.avatar,p.name)+'<span><b>'+esc(p.name)+' '+vbOf(p.rank)+'</b><i>'+esc(d?d.last_body:RANKN[p.rank])+'</i></span>'+(d&&d.unread>0?'<u>'+d.unread+'</u>':'')+'</button>'}).join('');
   var grp=CH.ov.groups.slice().sort(function(a,b){return chAct('g',b.id)-chAct('g',a.id)}).map(function(g){var on=CH.sel&&CH.sel.k==='g'&&+CH.sel.id===g.id;
-    return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="g" data-id="'+g.id+'"><span class="av av-g">#</span><span><b>'+esc(g.name)+'</b><i>'+(g.member?esc(g.last_body||g.members+' members'):'Not a member · '+g.members+' members')+'</i></span>'+(g.unread>0?'<u>'+g.unread+'</u>':'')+'</button>'}).join('');
-  return '<h4>People</h4>'+(ppl||'<p class="ad-muted">No other admins yet.</p>')+'<h4>Groups <button type="button" class="ad-link" data-act="ch-new">New group</button></h4>'+(grp||'<p class="ad-muted">No groups yet.</p>');
+    return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="g" data-id="'+g.id+'">'+chGAv(g)+'<span><b>'+esc(g.name)+'</b><i>'+(g.member?esc(g.last_body||g.members+' members'):'Not a member · '+g.members+' members')+'</i></span>'+(g.unread>0?'<u>'+g.unread+'</u>':'')+'</button>'}).join('');
+  return '<h4>People <span><button type="button" class="ad-link" data-act="ch-set">Settings</button>'+(rankOf()==='owner'?' <button type="button" class="ad-link" data-act="ch-reps">Reports'+((CH.ov.reports|0)?' ('+(CH.ov.reports|0)+')':'')+'</button>':'')+'</span></h4>'+(ppl||'<p class="ad-muted">No other admins yet.</p>')+'<h4>Groups <button type="button" class="ad-link" data-act="ch-new">New group</button></h4>'+(grp||'<p class="ad-muted">No groups yet.</p>');
 }
-function chTime(d){try{return new Date(d).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function chT24(){try{return localStorage.getItem('sk_ch_t24')!=='0'}catch(e){return true}}
+function chTime(d){try{return new Date(d).toLocaleTimeString(chT24()?'en-GB':'en-US',{hour:'2-digit',minute:'2-digit',hour12:!chT24()})}catch(e){return ''}}
 function chDay(d){try{var x=new Date(d),n=new Date(),a=new Date(x.getFullYear(),x.getMonth(),x.getDate()),b=new Date(n.getFullYear(),n.getMonth(),n.getDate()),k=Math.round((b-a)/86400000);
   if(k===0)return 'Today';if(k===1)return 'Yesterday';return x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:x.getFullYear()===n.getFullYear()?undefined:'numeric'})}catch(e){return ''}}
+var TK1='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M1 6l3.5 3.5L11 1.5"/></svg>',TK2='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M1 6l3.5 3.5L11 1.5"/><path d="M6.5 9.5l7.5-8"/></svg>';
+function chTicks(m){var r=CH.rc&&CH.rc[m.id],st=r?r.st:1;return '<button type="button" class="ch-tk t'+st+'" data-act="ch-info" data-m="'+m.id+'" aria-label="Message info">'+(st>1?TK2:TK1)+'</button>'}
+function chMsg(id){return CH.msgs.filter(function(m){return String(m.id)===String(id)})[0]}
 function msgHtmlC(m,grp){
-  var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id}),a=m.attach,at='',pic=false;
-  if(a&&a.data){if(/^data:image\//.test(a.data)){pic=true;at='<a href="'+esc(a.data)+'" download="'+esc(a.name||'image')+'"><img class="ch-img" src="'+esc(a.data)+'" alt="'+esc(a.name||'')+'"></a>'}else at='<a class="ch-file" href="'+esc(a.data)+'" download="'+esc(a.name||'file')+'">'+esc(a.name||'file')+'</a>'}
-  return '<div class="ch-m '+(mine?'me':'they')+(pic&&!m.body?' pic':'')+'">'+(grp&&!mine?'<b>'+esc(m.name)+'</b>':'')+at+(m.body?'<p>'+esc(m.body)+'</p>':'')+'<time>'+esc(chTime(m.created_at))+(mine?chTicks(m):'')+'</time></div>';
+  var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id}),a=m.attach,at='',cls='';
+  if(a&&a.data){
+    if(/^data:image\//.test(a.data)){cls=' pic';at='<img class="ch-img" data-act="ch-view" data-m="'+m.id+'" src="'+esc(a.data)+'" alt="'+esc(a.name||'')+'">'}
+    else if(/^data:audio\//.test(a.data)){cls=' aud';at='<audio class="ch-au" controls preload="metadata" src="'+esc(a.data)+'"></audio>'}
+    else at='<a class="ch-file" href="'+esc(a.data)+'" download="'+esc(a.name||'file')+'">'+esc(a.name||'file')+'</a>'}
+  return '<div class="ch-m '+(mine?'me':'they')+cls+'" data-mid="'+m.id+'">'+(m.fwd?'<em class="ch-fw">Forwarded</em>':'')+(grp&&!mine?'<b>'+esc(m.name)+'</b>':'')+at+(m.body?'<p>'+esc(m.body)+'</p>':'')+'<time>'+esc(chTime(m.created_at))+(mine?chTicks(m):'')+'</time><button type="button" class="ch-mb" data-act="ch-mm" data-m="'+m.id+'" aria-label="Message options">&#8964;</button></div>';
 }
-function chTicks(m){return ''}
 function msgsHtml(list,grp){var out='',last='';list.forEach(function(m){var d=chDay(m.created_at);if(d!==last){last=d;out+='<div class="ch-day"><span>'+esc(d)+'</span></div>'}out+=msgHtmlC(m,grp)});return out}
 function paintMsgs(keep){
   var box=document.getElementById('ch-msgs');if(!box)return;
@@ -2915,16 +2994,16 @@ function paintMsgs(keep){
   if(!keep||near)box.scrollTop=box.scrollHeight;
 }
 function openChat(k,id){
-  CH.mode='';CH.msgs=[];CH.last=0;CH.att=null;CH.mem=[];
+  CH.mode='';CH.msgs=[];CH.last=0;CH.att=null;CH.mem=[];CH.rc={};
   var g=k==='g'?CH.ov.groups.filter(function(x){return x.id===+id})[0]:null;
   CH.sel={k:k,id:id,read:k==='u'||(g&&g.member)};
   renderApp();
   if(k==='g')uApi('admin_group_members',{p_group:+id}).then(function(m){CH.mem=m||[];if(ui.tab==='chat')renderApp()},function(){});
-  if(CH.sel.read)uApi('admin_chat_get',{p_to:k==='u'?id:null,p_group:k==='g'?+id:null,p_after:0}).then(function(m){CH.msgs=m||[];CH.last=CH.msgs.length?CH.msgs[CH.msgs.length-1].id:0;paintMsgs();uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()},function(){})},function(e){flash(fail(e),'err')});
+  if(CH.sel.read)uApi('admin_chat_get',{p_to:k==='u'?id:null,p_group:k==='g'?+id:null,p_after:0}).then(function(m){CH.msgs=m||[];CH.last=CH.msgs.length?CH.msgs[CH.msgs.length-1].id:0;paintMsgs();chRcLoad();uApi('admin_chat_overview').then(function(o){CH.ov=o;var l=document.getElementById('ch-list');if(l)l.innerHTML=chatList()},function(){})},function(e){flash(fail(e),'err')});
 }
 function chatPane(){
   if(CH.mode==='new'){
-    return '<form id="ch-newform" class="ch-pane ch-form"><h3>New group</h3><label class="f">Group name<input type="text" id="ch-gname" maxlength="40" placeholder="For example: Design team"></label>'+
+    return '<form id="ch-newform" class="ch-pane ch-form"><h3>New group</h3><label class="f">Group name<input type="text" id="ch-gname" maxlength="40" placeholder="For example: Design team"></label><label class="f">Group photo (optional)<input type="file" id="ch-gph" accept="image/*"></label><div id="ch-gpv">'+(CH.gph?'<img class="ch-gpi" src="'+esc(CH.gph)+'" alt="">':'')+'</div>'+
       '<p class="ad-muted">Choose who to add. You can add more people later.</p><div class="ch-pick">'+CH.people.filter(function(p){return !p.me}).map(function(p){return '<label class="vf-chipl"><input type="checkbox" value="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(RANKN[p.rank])+'</span></label>'}).join('')+'</div>'+
       '<p class="ad-msg err" id="ch-err" hidden></p><div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="submit">Make group</button><button class="btn btn-ghost btn-sm" type="button" data-act="ch-cancel">Cancel</button></div></form>';
   }
@@ -2932,15 +3011,17 @@ function chatPane(){
   var s=CH.sel,isG=s.k==='g',g=isG?CH.ov.groups.filter(function(x){return x.id===+s.id})[0]:null;
   if(isG&&!g)return '<div class="ch-pane ch-none"><p>This group is gone.</p></div>';
   var meP=CH.people.filter(function(p){return p.me})[0]||{},creator=isG&&g.created_by===meP.id,owner=rankOf()==='owner';
-  var head='<header class="ch-h">'+(isG?'<span class="av av-g">#</span><div><b>'+esc(g.name)+'</b><i>'+g.members+' member'+(g.members===1?'':'s')+'</i></div>':avatarHtml((CH.people.filter(function(p){return p.id===s.id})[0]||{}).avatar,pName(s.id))+'<div><b>'+esc(pName(s.id))+'</b><i>Direct chat</i></div>')+
-    (isG?'<div class="ch-hb">'+((creator||owner)?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-gdel" data-id="'+g.id+'">'+(creator?'Delete group':'Dismiss group')+'</button>':'')+(g.member&&!creator?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-leave" data-id="'+g.id+'">Leave</button>':'')+'</div>':'')+'</header>';
+  var peerId=isG?null:s.id,blk=!isG&&chBlocked(peerId);
+  var head='<header class="ch-h">'+(isG?chGAv(g)+'<div><b>'+esc(g.name)+'</b><i>'+g.members+' member'+(g.members===1?'':'s')+'</i></div>':avatarHtml((CH.people.filter(function(p){return p.id===s.id})[0]||{}).avatar,pName(s.id))+'<div><b>'+esc(pName(s.id))+'</b><i>'+(blk?'Blocked':'Direct chat')+'</i></div>')+
+    (!isG?'<div class="ch-hb">'+(chPeerRank(peerId)!=='owner'?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-blk" data-id="'+esc(peerId)+'">'+(blk?'Unblock':'Block')+'</button>':'')+'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-hrep" data-id="'+esc(peerId)+'">Report</button></div>':'')+
+    (isG?'<div class="ch-hb">'+((creator||owner)?'<label class="btn btn-ghost btn-sm ch-ph">Photo<input type="file" id="ch-gphoto" accept="image/*" hidden></label>':'')+((creator||owner)?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-gdel" data-id="'+g.id+'">'+(creator?'Delete group':'Dismiss group')+'</button>':'')+(g.member&&!creator?'<button class="btn btn-ghost btn-sm" type="button" data-act="ch-leave" data-id="'+g.id+'">Leave</button>':'')+'</div>':'')+'</header>';
   var mem='';
   if(isG){
     mem='<div class="ch-mem"><b>Members</b>'+CH.mem.map(function(m){return '<span class="ch-mm">'+esc(m.name)+(m.creator?' <em>creator</em>':'')+((creator||owner)&&!m.creator?' <button type="button" data-act="ch-rm" data-id="'+esc(m.id)+'" title="Remove" aria-label="Remove '+esc(m.name)+'">&times;</button>':'')+'</span>'}).join('')+
       (creator?'<span class="ch-add"><select id="ch-addsel"><option value="">Add someone</option>'+CH.people.filter(function(p){return !p.me&&!CH.mem.some(function(m){return m.id===p.id})}).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('')+'</select><button class="btn btn-ghost btn-sm" type="button" data-act="ch-add">Add</button></span>':'')+'</div>';
     if(!g.member)return '<div class="ch-pane">'+head+mem+'<div class="ch-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><p>You can see who is in this group, but not what they write. You can read it only if a member adds you.</p></div></div>';
   }
-  return '<div class="ch-pane">'+head+mem+'<div class="ch-msgs" id="ch-msgs"></div><form id="ch-send" class="ch-c"><label class="ch-att" title="Share a file (about 250 KB at most)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/></svg><input type="file" id="ch-file" hidden></label>'+
+  return '<div class="ch-pane">'+head+mem+'<div class="ch-msgs" id="ch-msgs"></div><form id="ch-send" class="ch-c"><label class="ch-att" title="Photo, audio or file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/></svg><input type="file" id="ch-file" accept="image/*,audio/*,.pdf,.txt,.zip" hidden></label><button type="button" class="ch-att ch-mic" id="ch-mic" data-act="ch-mic" title="Voice note" aria-label="Voice note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>'+
     '<textarea id="ch-text" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Message"></textarea><button class="btn btn-solid btn-sm" type="submit">Send</button></form><p class="ch-fn" id="ch-fn" hidden></p><p class="ad-msg err" id="ch-err" hidden></p></div>';
 }
 function tabChat(){
@@ -2996,7 +3077,20 @@ function showTips(kind){
 
 /* ---------- clicks for everything above ---------- */
 function teamClick(e){
+  if(!e.target.closest('#ch-pop'))chClosePop();
   var t=e.target.closest('[data-act]');if(!t)return;var a=t.dataset.act;
+  if(a==='ch-set'){chSettings();return}
+  if(a==='ch-reps'){chReports();return}
+  if(a==='ch-view'){chView(t.dataset.m);return}
+  if(a==='ch-info'){chInfo(t.dataset.m);return}
+  if(a==='ch-mic'){chMic();return}
+  if(a==='ch-hrep'){chReport(t.dataset.id,null);return}
+  if(a==='ch-blk'){var bid=t.dataset.id,on=!chBlocked(bid);ask(on?'Block this person? They will not be able to message you.':'Unblock this person?',on?'Block':'Unblock',on).then(function(ok){if(ok)uApi('admin_chat_block',{p_user:bid,p_on:on}).then(function(){return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;flash(on?'Blocked.':'Unblocked.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(a==='ch-mm'){var mid=t.dataset.m,m=chMsg(mid);if(!m)return;chClosePop();var mine=CH.people.some(function(p){return p.me&&p.id===m.from_id});
+    var pop=document.createElement('div');pop.id='ch-pop';pop.className='ch-pop';
+    pop.innerHTML='<button type="button" data-p="fwd">Forward</button>'+(mine?'<button type="button" data-p="info">Message info</button>':'<button type="button" data-p="rep">Report</button>');
+    var r=t.getBoundingClientRect();document.body.appendChild(pop);pop.style.top=Math.min(r.bottom+4,innerHeight-120)+'px';pop.style.left=Math.max(8,Math.min(r.left-110,innerWidth-170))+'px';
+    pop.addEventListener('click',function(ev){var b=ev.target.closest('[data-p]');if(!b)return;chClosePop();if(b.dataset.p==='fwd')chFwd(mid);else if(b.dataset.p==='info')chInfo(mid);else chReport(m.from_id,m.id)});return}
   if(a==='bell'){bellPanel(t);return}
   if(a==='tips-panel'){showTips('panel');return}
   if(a==='tips-ide'){showTips('ide');return}
@@ -3029,18 +3123,24 @@ function teamSubmit(e){
     uApi('admin_profile_set',{p_username:document.getElementById('pf-user').value,p_bio:document.getElementById('pf-bio').value,p_avatar:av}).then(function(){PRF.state='idle';PRF.av=undefined;flash('Profile saved.');renderApp()},function(x){er.textContent=fail(x);er.hidden=false});return}
   if(f.id==='ch-newform'){e.preventDefault();var ce=document.getElementById('ch-err');ce.hidden=true;
     var ids=[].map.call(f.querySelectorAll('.ch-pick input:checked'),function(i){return i.value});
-    uApi('admin_group_create',{p_name:document.getElementById('ch-gname').value,p_members:ids}).then(function(gid){CH.mode='';return uApi('admin_chat_overview').then(function(o){CH.ov=o;openChat('g',String(gid))})},function(x){ce.textContent=fail(x);ce.hidden=false});return}
+    uApi('admin_group_create',{p_name:document.getElementById('ch-gname').value,p_members:ids}).then(function(gid){CH.mode='';var ph=CH.gph;CH.gph=null;
+      return (ph?uApi('admin_group_photo_set',{p_group:+gid,p_photo:ph}).catch(function(){}):Promise.resolve()).then(function(){return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;openChat('g',String(gid))})},function(x){ce.textContent=fail(x);ce.hidden=false});return}
   if(f.id==='ch-send'){e.preventDefault();var tx=document.getElementById('ch-text'),se=document.getElementById('ch-err');se.hidden=true;
     var body=tx.value.trim();if(!body&&!CH.att)return;
     var s=CH.sel;uApi('admin_chat_send',{p_to:s.k==='u'?s.id:null,p_group:s.k==='g'?+s.id:null,p_body:body,p_attach:CH.att}).then(function(){tx.value='';CH.att=null;var fn=document.getElementById('ch-fn');if(fn)fn.hidden=true;
-      return uApi('admin_chat_get',{p_to:s.k==='u'?s.id:null,p_group:s.k==='g'?+s.id:null,p_after:CH.last})}).then(function(m){if(m&&m.length){CH.msgs=CH.msgs.concat(m);CH.last=m[m.length-1].id}paintMsgs()},function(x){se.textContent=fail(x);se.hidden=false});return}
+      return uApi('admin_chat_get',{p_to:s.k==='u'?s.id:null,p_group:s.k==='g'?+s.id:null,p_after:CH.last})}).then(function(m){if(m&&m.length){CH.msgs=CH.msgs.concat(m);CH.last=m[m.length-1].id}paintMsgs();chRcLoad()},function(x){se.textContent=fail(x);se.hidden=false});return}
 }
 function teamChange(e){
   var f=e.target;
   if(f.id==='pf-file'&&f.files&&f.files[0]){shrink(f.files[0],function(u){if(!u){flash('That picture could not be read.','err');renderApp();return}PRF.av=u;renderApp()});return}
-  if(f.id==='ch-file'&&f.files&&f.files[0]){var file=f.files[0],er=document.getElementById('ch-err');
-    if(file.size>260000){er.textContent='That file is too big. Choose one under 250 KB.';er.hidden=false;f.value='';return}
-    var fr=new FileReader();fr.onload=function(){CH.att={name:file.name.slice(0,80),type:file.type,data:fr.result};er.hidden=true;var fn=document.getElementById('ch-fn');fn.textContent='Attached: '+file.name+' ('+sizeOf(file.size)+')';fn.hidden=false};fr.readAsDataURL(file)}
+  if(f.id==='ch-gph'&&f.files&&f.files[0]){chGroupImg(f.files[0],function(u){CH.gph=u;var pv=document.getElementById('ch-gpv');if(pv)pv.innerHTML=u?'<img class="ch-gpi" src="'+esc(u)+'" alt="">':''});return}
+  if(f.id==='ch-gphoto'&&f.files&&f.files[0]&&CH.sel&&CH.sel.k==='g'){chGroupImg(f.files[0],function(u){if(!u)return;uApi('admin_group_photo_set',{p_group:+CH.sel.id,p_photo:u}).then(function(){return uApi('admin_chat_overview')}).then(function(o){CH.ov=o;flash('Group photo changed.');renderApp()},function(x){flash(fail(x),'err');renderApp()})});return}
+  if(f.id==='ch-file'&&f.files&&f.files[0]){var file=f.files[0],er=document.getElementById('ch-err'),fn=document.getElementById('ch-fn');
+    function got(d,nm,ty,sz){CH.att={name:nm.slice(0,80),type:ty,data:d};er.hidden=true;fn.textContent='Attached: '+nm+' ('+sizeOf(sz)+')';fn.hidden=false}
+    if(/^image\//.test(file.type)){chImg(file,function(d){if(!d){er.textContent='That picture could not be used.';er.hidden=false;f.value='';return}got(d,file.name.replace(/\.\w+$/,'')+'.jpg','image/jpeg',Math.round(d.length*.75))});return}
+    var lim=/^audio\//.test(file.type)?1300000:260000;
+    if(file.size>lim){er.textContent='That file is too big. Choose one under '+sizeOf(lim)+'.';er.hidden=false;f.value='';return}
+    var fr=new FileReader();fr.onload=function(){got(fr.result,file.name,file.type,file.size)};fr.readAsDataURL(file)}
 }
 app.addEventListener('click',teamClick);acts.addEventListener('click',teamClick);
 app.addEventListener('submit',teamSubmit);app.addEventListener('change',teamChange);
