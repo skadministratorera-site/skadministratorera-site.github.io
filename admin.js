@@ -125,37 +125,22 @@ function bdLine(x){
   return 'Suspended until '+uWhen(x.blocked_until)+' (about '+l+(x.block_biz?' business days':' days')+' left)';
 }
 function copyTxt(t,ok){try{navigator.clipboard.writeText(t).then(function(){flash(ok||'Copied.');renderApp()})}catch(e){}}
-function blockInfo(id){
-  var x=U.list.filter(function(z){return z.id===id})[0];if(!x)return;
-  var n=nameOf(x),fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage');
-  var b=mdOpen('<h3>Block details: '+esc(n)+'</h3><dl class="bd-dl"><dt>Status</dt><dd>'+esc(bdLine(x))+'</dd><dt>Block code</dt><dd><b>'+esc(x.block_code||'none')+'</b></dd><dt>Message the person sees</dt><dd>'+esc(x.block_reason?bkText(x.block_reason):'No message (simple block)')+'</dd><dt>Email</dt><dd>'+esc(x.email||'')+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd></dl>'+
-    (fixed?'':'<div class="bd-sec"><b>Unblock timer</b><p class="ad-muted">The person only sees "you will be unblocked in about N days". It is not a countdown clock.</p><div class="bd-row"><input type="number" id="bd-days" min="1" max="3650" value="'+(bdLeft(x)||7)+'" aria-label="Days"><select id="bd-biz" aria-label="Day type"><option value="0">Calendar days</option><option value="1"'+(x.block_biz?' selected':'')+'>Business days (Mon to Fri)</option></select><button class="btn btn-solid btn-sm" type="button" data-bd="set">Set timer</button></div><button class="btn btn-ghost btn-sm" type="button" data-bd="none">No timer (until I unblock)</button></div>')+
-    '<div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd="cc">Copy code</button><button class="btn btn-ghost btn-sm" type="button" data-bd="ci">Copy user ID</button><button class="btn btn-ghost btn-sm" type="button" data-bd="ap">Open appeals</button>'+
-    (fixed?'':(x.blocked?'<button class="btn btn-solid btn-sm" type="button" data-bd="un">Unblock now</button>':'')+(!x.is_admin&&!x.is_owner?'<button class="btn btn-danger btn-sm" type="button" data-bd="del">Delete account</button>':''))+'<button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Close</button></div>');
-  b.addEventListener('click',function(e){
-    var k=e.target.dataset&&e.target.dataset.bd;if(!k)return;
-    function done(p,m){p.then(function(){b.shut();flash(m);return loadUsersQuiet()},function(er){flash(fail(er),'err');renderApp()})}
-    if(k==='cc'){copyTxt(x.block_code||'','Code copied.');return}
-    if(k==='ci'){copyTxt(x.id,'User ID copied.');return}
-    if(k==='ap'){b.shut();F.kind='appeal';ui.tab='feedback';renderApp();return}
-    if(k==='set'){var dd=Math.round(+$('#bd-days',b).value);if(!(dd>=1&&dd<=3650)){flash('Type days from 1 to 3650.','err');renderApp();return}done(uApi('admin_block_days',{p_uid:id,p_days:dd,p_biz:$('#bd-biz',b).value==='1'}),'Timer set.');return}
-    if(k==='none'){done(uApi('admin_block_days',{p_uid:id,p_days:0,p_biz:false}),'Timer removed.');return}
-    if(k==='un'){ask(x.blocked_until?'Unblock this person now?':'This account was terminated. If you unblock it, the person can enter the website again only after 60 days. Continue?','Unblock').then(function(ok){if(ok)done(uApi('admin_set_blocked',{uid:id,flag:false}),'User unblocked.')});return}
-    if(k==='del'){ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)done(uApi('admin_delete_user',{uid:id}),'Deleted.')});return}
-  });
-}
-function blockCodes(){
-  var L=U.list.filter(function(x){return x.blocked||x.block_code});
-  function rows(q){return L.filter(function(x){return !q||[nameOf(x),x.email,x.username,x.block_code].join(' ').toLowerCase().indexOf(q)>-1}).map(function(x){
-    return '<tr><td><b>'+esc(nameOf(x))+'</b><span>'+esc(x.email||'')+'</span></td><td><b>'+esc(x.block_code||'-')+'</b></td><td>'+esc(x.blocked?(x.blocked_until?'Suspended':'Terminated'):'Unblocked')+'</td><td>'+esc(x.blocked?bdLine(x):'')+'</td><td>'+esc((x.block_reason?bkText(x.block_reason):'').slice(0,70))+'</td><td><button class="ad-link" type="button" data-bd-open="'+esc(x.id)+'">Details</button></td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">No blocks yet.</td></tr>'}
-  var b=mdOpen('<h3>All block codes</h3><p class="ad-muted">Every account block with its code. Points and Orders blocks have their own codes in Points &gt; People.</p><input id="bc-q" type="text" placeholder="Search name, email or code"><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Code</th><th>Type</th><th>Timer</th><th>Message</th><th></th></tr></thead><tbody id="bc-b">'+rows('')+'</tbody></table></div><div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Close</button></div>',true);
-  $('#bc-q',b).addEventListener('input',function(e){$('#bc-b',b).innerHTML=rows(e.target.value.trim().toLowerCase())});
-  b.addEventListener('click',function(e){var o=e.target.dataset&&e.target.dataset.bdOpen;if(o){b.shut();blockInfo(o)}});
-}
+var PN_PRE=[['We could not verify this number. Please enter your real, working number.','Fake or not working number'],['This number does not match your country. Please choose the right country and enter your own number.','Wrong country'],['This number belongs to someone else. Please enter your own number.','Not your number']];
+var PN_DIAL={'92':'🇵🇰','91':'🇮🇳','1':'🇺🇸','44':'🇬🇧','971':'🇦🇪','966':'🇸🇦','880':'🇧🇩','93':'🇦🇫','98':'🇮🇷','90':'🇹🇷','49':'🇩🇪','33':'🇫🇷','39':'🇮🇹','34':'🇪🇸','61':'🇦🇺','86':'🇨🇳','81':'🇯🇵','82':'🇰🇷','60':'🇲🇾','65':'🇸🇬','20':'🇪🇬','234':'🇳🇬','27':'🇿🇦','55':'🇧🇷','52':'🇲🇽','7':'🇷🇺','974':'🇶🇦','968':'🇴🇲','965':'🇰🇼','973':'🇧🇭','94':'🇱🇰','977':'🇳🇵','62':'🇮🇩','63':'🇵🇭','84':'🇻🇳','66':'🇹🇭','31':'🇳🇱','46':'🇸🇪','47':'🇳🇴','353':'🇮🇪','48':'🇵🇱','351':'🇵🇹','30':'🇬🇷','964':'🇮🇶','962':'🇯🇴','961':'🇱🇧','212':'🇲🇦','213':'🇩🇿','254':'🇰🇪'};
+function pnFlag(ph){var d=String(ph||'').replace(/[^\d]/g,'');for(var n=3;n>=1;n--){if(PN_DIAL[d.slice(0,n)])return PN_DIAL[d.slice(0,n)]}return ''}
 function phoneNo(who){
-  var b=mdOpen('<h3>Mark number as not verified</h3><p class="ad-muted">The person gets a notification with your note, so they stop waiting and can enter a real number.</p><textarea id="pn-t" rows="3" maxlength="300">We could not verify this number. Please enter your real, working number.</textarea><div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Cancel</button><button class="btn btn-danger btn-sm" type="button" data-pn="1">Not verified</button></div>');
+  var row=(PT.ph||[]).filter(function(z){return (z.email||z.user_id)===who})[0]||{},ph=row.phone||'',fl=pnFlag(ph),def='';
+  try{def=localStorage.getItem('sk_pn_def')||''}catch(e){}
+  var opts=(def?[[def,'My default text']]:[]).concat(PN_PRE).concat([['','Write my own']]);
+  var b=mdOpen('<h3>Mark number as not verified</h3><div class="pn-num">'+esc((fl?fl+' ':'')+(ph||'No number'))+'</div><p class="pn-p">The person gets a notification showing this number and your note, so they stop waiting and can enter a real number.</p>'+
+    '<label class="pn-l">Note<select id="pn-s">'+opts.map(function(o,i){return '<option value="'+i+'">'+esc(o[1])+'</option>'}).join('')+'</select></label>'+
+    '<textarea id="pn-t" rows="3" maxlength="300">'+esc(opts[0][0])+'</textarea>'+
+    '<label class="pn-c"><input type="checkbox" id="pn-d"> Remember this note as my default text</label>'+
+    '<div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Cancel</button><button class="btn btn-danger btn-sm" type="button" data-pn="1">Not verified</button></div>');
+  $('#pn-s',b).addEventListener('change',function(e){$('#pn-t',b).value=opts[+e.target.value][0]});
   b.addEventListener('click',function(e){if(!(e.target.dataset&&e.target.dataset.pn))return;
-    uApi('admin_phone_reject',{p_who:who,p_note:$('#pn-t',b).value}).then(function(){b.shut();flash('Marked as not verified. The person was told.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(fail(er),'err');renderApp()})});
+    var note=$('#pn-t',b).value.trim();if($('#pn-d',b).checked&&note){try{localStorage.setItem('sk_pn_def',note)}catch(x){}}
+    uApi('admin_phone_reject',{p_who:who,p_note:note,p_flag:fl}).then(function(){b.shut();flash('Marked as not verified. The person was told.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(fail(er),'err');renderApp()})});
 }
 
 /* ---------------- block dialog: what to block, a title, and a message with bold / colours / links ---------------- */
@@ -643,19 +628,36 @@ function nameOf(x){return x.display_name||(x.email||'').split('@')[0]||'User'}
 function badges(x){return (x.is_owner?' '+VB+'<em class="chip dark">Owner</em>':x.is_admin?' '+VB+'<em class="chip dark">Admin</em>':'')}
 function uRows(){
   var q=U.q.trim().toLowerCase();
-  var L=U.list.filter(function(x){return (!q||[x.email,x.username,x.display_name,x.phone].join(' ').toLowerCase().indexOf(q)>-1)&&(U.who==='all'||(U.who==='admins'?x.is_admin:!x.is_admin))&&(U.st==='all'||(U.st==='online'?isOnline(x):U.st==='offline'?!isOnline(x):U.st==='blocked'?x.blocked:!x.blocked))});
+  var L=U.list.filter(function(x){return (!q||[x.email,x.username,x.display_name,x.phone,x.block_code].join(' ').toLowerCase().indexOf(q)>-1)&&(U.who==='all'||(U.who==='blocked'?x.blocked:U.who==='admins'?x.is_admin:!x.is_admin))&&(U.st==='all'||(U.st==='online'?isOnline(x):U.st==='offline'?!isOnline(x):U.st==='blocked'?x.blocked:!x.blocked))});
   var nm=function(x){return nameOf(x).toLowerCase()};
   L=L.slice().sort(U.sort==='old'?cmpDate('created_at','old'):U.sort==='az'?function(a,b){return nm(a)<nm(b)?-1:nm(a)>nm(b)?1:0}:U.sort==='za'?function(a,b){return nm(a)<nm(b)?1:nm(a)>nm(b)?-1:0}:U.sort==='seen'?function(a,b){return new Date(b.last_seen||b.last_sign_in_at||0)-new Date(a.last_seen||a.last_sign_in_at||0)}:cmpDate('created_at','new'));
-  if(!L.length)return '<tr><td colspan="6" class="ad-muted">No users match.</td></tr>';
+  if(!L.length)return '<tr><td colspan="'+(U.who==='blocked'?5:6)+'" class="ad-muted">No users match.</td></tr>';
+  if(U.who==='blocked')return L.map(bkRow).join('');
   return L.map(function(x){
     var n=nameOf(x),open=U.open===x.id,fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage');
     return '<tr><td><div class="u-who">'+avatarHtml(x.photo,n)+'<div><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></div></div></td><td><div class="u-mail">'+provTag(x.provider)+'<span>'+esc(x.email)+'</span></div></td><td>'+esc(uWhen(x.created_at))+'</td>'+
       '<td class="u-st">'+uStatus(x)+'</td>'+
       '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+(can('umanage')?'':' disabled')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
-      '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(!fixed&&(x.blocked||x.block_code)?'<button class="ad-link" type="button" data-act="u-bi" data-id="'+esc(x.id)+'">Block details</button>':'')+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
+      '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
       (open?'<tr class="u-det"><td colspan="6"><dl><dt>Phone</dt><dd>'+esc(x.phone||'Not given')+'</dd><dt>Location</dt><dd>'+esc(x.location||'Not given')+'</dd><dt>Website</dt><dd>'+esc(x.website||'Not given')+'</dd><dt>Bio</dt><dd>'+esc(x.bio||'Not given')+'</dd><dt>Signed in with</dt><dd>'+esc(x.provider||'')+'</dd><dt>Last seen</dt><dd>'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</dd><dt>Last sign-in</dt><dd>'+esc(uWhen(x.last_sign_in_at))+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd>'+(x.blocked&&x.block_reason?'<dt>Block message</dt><dd>'+esc(bkText(x.block_reason))+'</dd>':'')+(x.blocked&&x.block_code?'<dt>Block code</dt><dd>'+esc(x.block_code)+'</dd>':'')+'</dl>'+
         (can('umanage')&&!x.is_admin&&!x.is_owner?'<button class="ad-link u-danger" type="button" data-act="u-del" data-id="'+esc(x.id)+'">Delete user</button>':'')+(ME.is_owner&&!x.is_owner?'<button class="ad-link" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="'+(x.is_admin?'0':'1')+'">'+(x.is_admin?'Remove admin rights':'Make admin')+'</button>':'')+'</td></tr>':'');
   }).join('');
+}
+var AU;
+var AU_INFO={phone_rejects:['Fake phone numbers','Block the account after this many phone numbers you marked "Not verified". The person lands in Blocked Users and can appeal.'],order_rejects:['Rejected orders','Stop a person from sending orders after you reject (cancel) this many of their orders.']};
+function loadAuto(){AU=null;uApi('admin_auto_get').then(function(r){AU=r||[];renderApp()},function(){AU=[];renderApp()})}
+function autoCardUsers(){
+  if(AU===undefined){loadAuto();return ''}
+  if(!AU||!AU.length)return AU===null?'':'';
+  return '<div class="ad-card au-card"><h2>Automatic blocking</h2><p class="ad-muted">Rules that work by themselves while you are busy. Change the numbers or switch a rule off.</p>'+AU.map(function(r){var i=AU_INFO[r.key]||[r.key,''];
+    return '<div class="au-row"><div><b>'+esc(i[0])+'</b><span class="ad-muted">'+esc(i[1])+'</span></div><label class="au-n">After <input type="number" min="1" max="50" id="au-l-'+r.key+'" value="'+r.lim+'"> times</label><label class="na-chk"><input type="checkbox" id="au-e-'+r.key+'"'+(r.enabled?' checked':'')+'> On</label><button class="btn btn-solid btn-sm" type="button" data-act="au-save" data-k="'+r.key+'">Save</button></div>'}).join('')+'</div>'}
+function bdAuto(k){var l=Math.round(+(document.getElementById('au-l-'+k)||{}).value),e=!!(document.getElementById('au-e-'+k)||{}).checked;if(!(l>=1&&l<=50)){flash('Type a number from 1 to 50.','err');renderApp();return}
+  uApi('admin_auto_set',{p_key:k,p_lim:l,p_enabled:e}).then(function(){flash('Saved.');loadAuto()},function(er){flash(fail(er),'err');renderApp()})}
+function bkRow(x){
+  var n=nameOf(x),fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage'),l=bdLeft(x);
+  return '<tr><td><div class="u-who">'+avatarHtml(x.photo,n)+'<div><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'')+' '+esc(x.email||'')+'</span></div></div></td>'+
+    '<td><b>'+esc(x.block_code||'-')+'</b></td><td>'+esc(bdLine(x))+'</td><td class="bk-msg">'+esc((x.block_reason?bkText(x.block_reason):'No message').slice(0,140))+'</td>'+
+    '<td class="u-act bk-act">'+(fixed?'':'<div class="bk-ctl"><input type="number" id="bk-d-'+esc(x.id)+'" min="1" max="3650" value="'+(l||7)+'" aria-label="Days"><select id="bk-t-'+esc(x.id)+'" aria-label="Day type"><option value="0">Days</option><option value="1"'+(x.block_biz?' selected':'')+'>Business days</option></select><button class="ad-link" type="button" data-act="bk-set" data-id="'+esc(x.id)+'">Set timer</button><button class="ad-link" type="button" data-act="bk-none" data-id="'+esc(x.id)+'">No timer</button><button class="ad-link" type="button" data-act="bk-un" data-id="'+esc(x.id)+'">Unblock</button><button class="ad-link u-danger" type="button" data-act="bk-del" data-id="'+esc(x.id)+'">Delete</button></div>')+'</td></tr>';
 }
 function connectCard(h){
   return h+'<div class="ad-card ad-narrow"><h2>Signed out</h2><p>Your admin session ended. Please log in again.</p><button class="ad-black ad-pill" type="button" data-act="relogin"><span>Log in</span></button></div>';
@@ -673,13 +675,13 @@ function tabUsers(){
   if(U.state!=='ready')return stateCard(h,U.state,U.err,'The user list','u-refresh');
   var tot=U.list.length,bl=U.list.filter(function(x){return x.blocked}).length,on=U.list.filter(isOnline).length,ad=U.list.filter(function(x){return x.is_admin}).length;
   return h+'<div class="ad-kpis">'+[['Total users',tot],['Online now',on],['Blocked',bl],['Admins',ad]].map(function(k){return '<div class="ad-kpi"><div><span>'+k[0]+'</span><b>'+k[1]+'</b></div></div>'}).join('')+'</div>'+
-    '<div class="ad-card"><div class="seg" role="tablist" aria-label="Who">'+[['all','All',tot],['users','Users',tot-ad],['admins','Admins',ad]].map(function(s){return '<button type="button" role="tab" data-act="u-who" data-v="'+s[0]+'"'+(U.who===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(U.who===s[0],s[2])+'</button>'}).join('')+'</div>'+
+    '<div class="ad-card"><div class="seg" role="tablist" aria-label="Who">'+[['all','All',tot],['users','Users',tot-ad],['admins','Admins',ad],['blocked','Blocked Users',bl]].map(function(s){return '<button type="button" role="tab" data-act="u-who" data-v="'+s[0]+'"'+(U.who===s[0]?' aria-current="true"':'')+'>'+s[1]+cnt(U.who===s[0],s[2])+'</button>'}).join('')+'</div>'+
     '<div class="u-bar"><input id="u-q" type="text" placeholder="Search by name, username, email or phone" value="'+esc(U.q)+'" aria-label="Search users">'+
       sortSel('u-st',U.st,[['all','Any status'],['online','Online'],['offline','Offline'],['blocked','Blocked'],['active','Not blocked']],'Filter by status')+
       sortSel('u-sort',U.sort,[['new','Newest first'],['old','Oldest first'],['az','Name A to Z'],['za','Name Z to A'],['seen','Last seen']],'Sort users')+
-      '<button class="btn btn-ghost btn-sm" type="button" data-act="u-codes">Block codes</button><button class="btn btn-solid btn-sm" type="button" data-act="u-refresh">Refresh</button></div>'+
-    '<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Email</th><th>Joined</th><th>Status</th><th>Access</th><th></th></tr></thead><tbody id="u-body">'+uRows()+'</tbody></table></div>'+
-    '<p class="ad-muted note">Access: <b>Member</b> is a normal account. <b>Trusted</b> and <b>Editor</b> are extra levels you can use to unlock members-only parts of the site. Blocking takes effect at once for logging in.</p></div>';
+      '<button class="btn btn-solid btn-sm" type="button" data-act="u-refresh">Refresh</button></div>'+
+    '<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr>'+(U.who==='blocked'?'<th>User</th><th>Code</th><th>Status</th><th>Message</th><th></th>':'<th>User</th><th>Email</th><th>Joined</th><th>Status</th><th>Access</th><th></th>')+'</tr></thead><tbody id="u-body">'+uRows()+'</tbody></table></div>'+
+    '<p class="ad-muted note">Access: <b>Member</b> is a normal account. <b>Trusted</b> and <b>Editor</b> are extra levels you can use to unlock members-only parts of the site. Blocking takes effect at once for logging in.</p></div>'+autoCardUsers();
 }
 function uAct(p,ok){return p.then(function(){flash(ok);return loadUsersQuiet()},function(e){flash(e.message||'Something went wrong.','err');renderApp()})}
 
@@ -2171,8 +2173,13 @@ function onClick(e){
   if(a==='o-st'){O.st=t.dataset.v;renderApp();return}
   if(a==='o-ty'){O.ty=t.dataset.v;O.st='all';O.open=null;renderApp();return}
   if(a==='o-set'){uApi('admin_set_order',{p_id:+t.dataset.id,p_status:t.dataset.s}).then(function(){flash('Order updated.');loadOrders(1)},function(er){flash(er.message||'Failed.','err');renderApp()});return}
-  if(a==='u-bi'){blockInfo(t.dataset.id);return}
-  if(a==='u-codes'){blockCodes();return}
+  if(a==='bk-set'||a==='bk-none'||a==='bk-un'||a==='bk-del'){var bid=t.dataset.id,bu2=U.list.filter(function(z){return z.id===bid})[0]||{};
+    var bd=function(p,m){p.then(function(){flash(m);return loadUsersQuiet()},function(er){flash(fail(er),'err');renderApp()})};
+    if(a==='bk-set'){var bdd=Math.round(+(document.getElementById('bk-d-'+bid)||{}).value);if(!(bdd>=1&&bdd<=3650)){flash('Type days from 1 to 3650.','err');renderApp();return}bd(uApi('admin_block_days',{p_uid:bid,p_days:bdd,p_biz:(document.getElementById('bk-t-'+bid)||{}).value==='1'}),'Timer set.');return}
+    if(a==='bk-none'){bd(uApi('admin_block_days',{p_uid:bid,p_days:0,p_biz:false}),'Timer removed.');return}
+    if(a==='bk-un'){ask(bu2.blocked_until?'Unblock this person now?':'This account was terminated. If you unblock it, the person can enter the website again only after 60 days. Continue?','Unblock').then(function(ok){if(ok)bd(uApi('admin_set_blocked',{uid:bid,flag:false}),'User unblocked.')});return}
+    ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)bd(uApi('admin_delete_user',{uid:bid}),'Deleted.')});return}
+  if(a==='au-save'){var ak=t.dataset.k;bdAuto(ak);return}
   if(a==='pt-phone-no'){phoneNo(t.dataset.who);return}
   if(a==='u-open'){U.open=U.open===t.dataset.id?null:t.dataset.id;renderApp();return}
   if(a==='u-block'){var f=t.dataset.flag==='1',id=t.dataset.id;
@@ -3422,13 +3429,12 @@ function upSlot(s,i,n,pub){
       '<div class="up-g4"><label>"Details" heading<span>'+upSel('hMon',[[1,'Shown'],[0,'Hidden']],s.hMon==='0'?0:1)+'</span></label><label>Heading text<input type="text" data-up="hMt" maxlength="60" value="'+esc(s.hMt==null?'Details':s.hMt)+'"></label><label>Size<span>'+upSel('hMl',[1,2,3,4,5,6].map(function(n){return [n,'H'+n]}),s.hMl||3)+'</span></label><span></span></div>'+
       '<span class="ad-muted">Your own headings inside the detailed text: put the cursor on a line and press a button, or start a line with # (H1) to ###### (H6).</span>'+
       '<div class="ad-btns" style="justify-content:flex-start">'+[1,2,3,4,5,6].map(function(n){return '<button type="button" class="btn btn-ghost btn-sm" data-act="up-hd" data-id="'+s.id+'" data-l="'+n+'">H'+n+'</button>'}).join('')+'</div></div>'+
-     '<div class="up-g2"><label>Category (shown on the home site)<input type="text" data-up="cat" value="'+esc(s.cat||'')+'" maxlength="30" placeholder="Logo design"></label><label>Sub category<input type="text" data-up="sub" value="'+esc(s.sub||'')+'" maxlength="30" placeholder="Restaurant"></label></div>'+
-     '<div class="up-gal"><span class="up-lb">More pictures (the customer sees them when they open the project)</span><div class="up-galr">'+(Array.isArray(s.gallery)?s.gallery:[]).map(function(u,gi){return '<span class="up-gt"><span class="up-th" style="background-image:url('+esc(u)+')"></span><button type="button" class="btn btn-ghost btn-sm" data-act="up-galrm" data-id="'+s.id+'" data-gi="'+gi+'">Remove</button></span>'}).join('')+'</div><label class="btn btn-ghost up-file">Add more pictures<input type="file" accept="image/*" data-up-file="'+s.id+'" data-gal="1" hidden></label></div>'+
+     upCatFields(s)+
      '<div class="up-g2"><label>Tags (comma between)<input type="text" data-up="tags" value="'+esc(s.tags)+'" maxlength="120" placeholder="Logo, Branding"></label><label>Year (original card look)<input type="text" data-up="year" value="'+esc(s.year||'')+'" maxlength="12" placeholder="2026"></label></div>'+
      '<label>Tag colour (border, soft fill and text)<span class="up-lbl"><input type="color" data-up="tagCol" value="'+esc(/^#[0-9a-f]{6}$/i.test(s.tagCol||'')?s.tagCol:'#111111')+'" style="width:56px;height:38px;padding:2px;flex:none"><small class="ad-muted">The tags use this colour</small></span></label>'+
      '<label>Small label on the card (pick a dot, then type the text)<span class="up-lbl"><select data-up="labelDot" aria-label="Dot colour" style="color:'+(UP_DOT.filter(function(o){return o[0]===(s.labelDot||'')})[0]||UP_DOT[0])[2]+'">'+UP_DOT.map(function(o){return '<option value="'+o[0]+'" style="color:'+o[2]+'"'+(o[0]===(s.labelDot||'')?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><input type="text" data-up="label" value="'+esc(s.label)+'" maxlength="30" placeholder="ledger.app"></span></label>'+
      '<div class="up-img"><div class="up-th big" style="'+(s.img?'background-image:url('+esc(s.img)+')':'')+'"></div><div class="up-imf"><label>Picture link<input type="text" data-up="img" value="'+esc(s.img)+'" placeholder="https://..."></label>'+
-       '<div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-ghost up-file">Upload a picture<input type="file" accept="image/*" data-up-file="'+s.id+'" hidden></label>'+(s.img?'<button class="btn btn-ghost" type="button" data-act="up-noimg" data-id="'+s.id+'">Remove picture</button>':'')+'</div>'+
+       '<div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-ghost up-file">Upload a picture<input type="file" accept="image/*" data-up-file="'+s.id+'" hidden></label><label class="btn btn-ghost up-file">Add many pictures<input type="file" accept="image/*" multiple data-up-many="'+s.id+'" hidden></label><button class="btn btn-ghost" type="button" data-act="up-pics" data-id="'+s.id+'">Edit pictures ('+upPics(s).length+')</button>'+(s.img?'<button class="btn btn-ghost" type="button" data-act="up-noimg" data-id="'+s.id+'">Remove picture</button>':'')+'</div>'+
        '<label>Background (colour or CSS gradient, shown when there is no picture)<input type="text" data-up="bg" value="'+esc(s.bg)+'" placeholder="#222244 or a gradient"></label></div></div>'+
      '<div class="up-g2"><label>Width on the page<span>'+upSel('sw',UP_SW,sw)+'</span></label><label>Height (rows)<span>'+upSel('h',[1,2,3,4].map(function(n){return [n,n+(n===1?' row':' rows')]}),s.h||1)+'</span></label></div>'+
      '<div class="up-g2"><label>Hover effect<span>'+upSel('hoverMode',[['','Same as all cards'],['pop','Netflix pop'],['none','Stay in place (no effect)']],s.hoverMode||'')+'</span></label><label>Hover size (1 to 1.6)<input type="number" step="0.02" min="1" max="1.6" data-up="hoverScale" value="'+esc(s.hoverScale)+'" placeholder="same as all"></label></div>'+
@@ -3465,6 +3471,8 @@ function tabUploads(){
      '<h3 style="margin:.4rem 0 0">Full preview window (applies to all cards)</h3><div class="up-g2"><label>Picture fit<span><select data-upc="previewFit"><option value="contain"'+(c.previewFit==='contain'?' selected':'')+'>Show the whole picture (full preview)</option><option value="cover"'+(c.previewFit==='cover'?' selected':'')+'>Fill the area (crop edges)</option></select></span></label>'+
      '<label>Preview layout<span><select data-upc="previewLayout"><option value="side"'+(c.previewLayout!=='stack'?' selected':'')+'>Picture left, text right</option><option value="stack"'+(c.previewLayout==='stack'?' selected':'')+'>Picture on top, text below</option></select></span></label>'+
      '<label>Preview shape<span><select data-upc="previewRatio">'+[['16/10','Wide 16:10 (default)'],['16/9','Wide 16:9'],['4/3','4:3'],['1/1','Square'],['3/4','Tall 3:4']].map(function(o){return '<option value="'+o[0]+'"'+(c.previewRatio===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></span></label></div>'+
+     '<h3 style="margin:.4rem 0 0">Categories (graphics, video and code pages)</h3><p class="ad-muted" style="margin:0">One main category per line. After a colon write its sub categories, with commas between. Example: <b>Logo: Premium, Classic, Aesthetic</b>. Visitors see All, then your main categories, then the sub categories of the one they tap. The Home page shows no categories on the cards.</p>'+
+       [['graphics','Graphics page'],['video','Video page'],['code','Code page']].map(function(pg){return '<label>'+pg[1]+'<textarea data-upc="cats_'+pg[0]+'" rows="3" placeholder="Logo: Premium, Classic, Aesthetic&#10;Banner&#10;Ads style">'+esc(c['cats_'+pg[0]]||'')+'</textarea></label>'}).join('')+
      '<h3 style="margin:.4rem 0 0">Watermark (default for all cards)</h3><p class="ad-muted" style="margin:0">Used by the picture editor. Any card can use its own instead.</p>'+upWmFields(c.wm,'cfg')+
      '<div class="up-foot"><button class="btn btn-solid" type="button" data-act="up-savecfg"'+(upCfgDirty(pub)?'':' disabled')+'>Save and publish these settings</button></div></div>'+
    '<div class="ad-card"><div class="up-bar"><h2>Slots</h2><div class="up-tabs">'+[['all','All']].concat(UP_PAGES).map(function(p){return '<button type="button" class="up-tb" data-act="up-pg" data-v="'+p[0]+'"'+(UP.pg===p[0]?' aria-current="true"':'')+'>'+p[1]+'</button>'}).join('')+'</div></div>'+
@@ -3487,7 +3495,8 @@ function upClick(e){
     L.forEach(function(p){d.slots.push(upNew({page:'home',title:p.title||'Project',text:p.text||'',tags:Array.isArray(p.tags)?p.tags.join(', '):(p.tags||''),year:p.year||'',label:p.label||'',bg:p.bg||'',img:p.img||'',sw:p.wide?66:33,h:2,buyOn:false,viewOn:true}))});upStore();renderApp();lvNote('Copied '+L.length+' projects with their original look. Open a card and press Save and publish to put it on the website.');return}
   if(a==='up-mv'&&i>-1){var j=i+(+t.dataset.d);if(j<0||j>=d.slots.length)return;var x=d.slots.splice(i,1)[0];d.slots.splice(j,0,x);upStore();renderApp();return}
   if(a==='up-dup'&&i>-1){var c=JSON.parse(JSON.stringify(d.slots[i]));c.id=upId();c.title=d.slots[i].title+' copy';d.slots.splice(i+1,0,c);UP.open[c.id]=true;upStore();renderApp();return}
-  if(a==='up-galrm'&&i>-1){var g=d.slots[i].gallery||[];g.splice(+t.dataset.gi,1);d.slots[i].gallery=g;upMark();renderApp();return}
+  if(a==='up-pics'){upPicsModal(t.dataset.id);return}
+  if(a==='up-galrm'&&i>-1){var gg=d.slots[i].gallery||[];gg.splice(+t.dataset.gi,1);d.slots[i].gallery=gg;upMark();renderApp();return}
   if(a==='up-noimg'&&i>-1){d.slots[i].img='';upMark();renderApp();return}
   if(a==='up-wmrm'){var ctx=t.dataset.id;if(ctx==='cfg')d.cfg.wm.img='';else{var k=upFind(ctx);if(k>-1&&d.slots[k].wm)d.slots[k].wm.img=''}upMark();renderApp();return}
   if(a==='up-discard'&&i>-1){var pub=upPub(),pi=upFindIn(pub,d.slots[i].id);if(pi>-1)d.slots[i]=JSON.parse(JSON.stringify(pub.slots[pi]));upStore();renderApp();return}
@@ -3521,20 +3530,61 @@ function upInput(e){
   upMark();
   if(k==='title'){var tb=box.querySelector('.up-st b');if(tb)tb.textContent=s.title||'Untitled'}
   if(k==='img'){[].forEach.call(box.querySelectorAll('.up-th'),function(x){x.style.backgroundImage=s.img?'url('+s.img.replace(/[()"\\]/g,'')+')':''})}
-  if(e.type==='change'&&/^(page|on|sw|h|labelDot)$/.test(k))renderApp();
+  if(k==='cat'){s.sub='';upMark()}
+  if(e.type==='change'&&/^(page|on|sw|h|labelDot|cat)$/.test(k))renderApp();
 }
 /* ---- picture editor: crop, size, rotate, watermark, then upload to the public "uploads" storage bucket ---- */
 function pwSvg(col){return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100"><g transform="translate(6 0)" fill="none" stroke="'+col+'" stroke-width="9.75" stroke-linejoin="round" stroke-linecap="round"><polyline points="60.4,8 24.4,8 16.6,47 52.6,47 43.6,92 7.6,92"/><polyline points="84.4,8 67.6,92"/><polyline points="126.4,8 87.8,41"/><polyline points="76.8,51 107.6,92"/></g></svg>')}
 var PE=null;
 function upFile(e){
   var f=e.target.files&&e.target.files[0],id=e.target.getAttribute('data-up-file'),gl=e.target.hasAttribute('data-gal');e.target.value='';if(!f||!id)return;
+  upOpenFile(f,id,gl,null);
+}
+function upOpenFile(f,id,gl,gi){
   if(!/^image\//.test(f.type)){lvNote('Please choose a picture file.',true);return}
   var u=URL.createObjectURL(f),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(u);lvNote('That picture could not be read.',true)};
   img.onload=function(){var r=Math.min(1,1600/Math.max(img.width,img.height));
-    PE={gal:gl,file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
+    PE={gi:gi,gal:gl,file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
     peOpen()};
   img.src=u;
+}
+function upCats(txt){return String(txt||'').split('\n').map(function(l){var m=l.split(':'),n=m[0].trim();return n?{n:n,s:(m.slice(1).join(':')||'').split(',').map(function(x){return x.trim()}).filter(Boolean)}:null}).filter(Boolean)}
+function upCatFields(s){
+  var d=upGet(),tree=(s.page&&s.page!=='home')?upCats(d.cfg['cats_'+s.page]):null;
+  if(!tree||!tree.length){
+    return '<div class="up-g2"><label>Category (shown inside the project details)<input type="text" data-up="cat" value="'+esc(s.cat||'')+'" maxlength="30"></label><label>Sub category<input type="text" data-up="sub" value="'+esc(s.sub||'')+'" maxlength="30"></label></div>'+(s.page&&s.page!=='home'?'<p class="ad-muted" style="margin:0">Make main categories for this page in the Categories box above (settings).</p>':'')}
+  var cur=tree.filter(function(t){return t.n===s.cat})[0],subs=cur?cur.s:[];
+  return '<div class="up-g2"><label>Category<span><select data-up="cat"><option value="">No category</option>'+tree.map(function(t){return '<option'+(t.n===s.cat?' selected':'')+'>'+esc(t.n)+'</option>'}).join('')+'</select></span></label><label>Sub category<span><select data-up="sub"'+(subs.length?'':' disabled')+'><option value="">None</option>'+subs.map(function(x){return '<option'+(x===s.sub?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select></span></label></div>'}
+function upPics(s){return [s.img].concat(Array.isArray(s.gallery)?s.gallery:[]).filter(Boolean)}
+function upSetPics(s,a){s.img=a[0]||'';s.gallery=a.slice(1)}
+function upPicsModal(id){
+  var d=upGet(),i=upFindIn(d,id);if(i<0)return;var s=d.slots[i],a=upPics(s);
+  var b=mdOpen('<h3>Pictures of this project</h3><p class="pn-p">The first picture is the main one. On the website the pictures slide like a social post.</p><div class="pp-grid">'+(a.map(function(u,k){return '<div class="pp-i"><span class="pp-th" style="background-image:url('+esc(u)+')"></span><b>'+(k?('Picture '+(k+1)):'Main')+'</b><div class="pp-b"><button type="button" class="btn btn-ghost btn-sm" data-pp="edit" data-k="'+k+'">Edit</button>'+(k?'<button type="button" class="btn btn-ghost btn-sm" data-pp="main" data-k="'+k+'">Make main</button>':'')+'<button type="button" class="btn btn-ghost btn-sm" data-pp="rm" data-k="'+k+'">Remove</button></div></div>'}).join('')||'<p class="ad-muted">No pictures yet.</p>')+'</div><div class="bd-btns"><button class="btn btn-solid btn-sm" type="button" data-bd-x="1">Done</button></div>',true);
+  b.addEventListener('click',function(e){var k=e.target.dataset&&e.target.dataset.pp;if(!k)return;var n=+e.target.dataset.k,arr=upPics(s);
+    if(k==='rm'){arr.splice(n,1);upSetPics(s,arr);upMark();b.shut();renderApp();upPicsModal(id);return}
+    if(k==='main'){var m=arr.splice(n,1)[0];arr.unshift(m);upSetPics(s,arr);upMark();b.shut();renderApp();upPicsModal(id);return}
+    if(k==='edit'){b.shut();upEditPic(id,n)}});
+}
+function upEditPic(id,gi){
+  var d=upGet(),i=upFindIn(d,id);if(i<0)return;var u=upPics(d.slots[i])[gi];if(!u)return;
+  lvNote('Opening the picture…');
+  fetch(u,{mode:'cors'}).then(function(r){if(!r.ok)throw new Error('x');return r.blob()}).then(function(bl){upOpenFile(new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),id,false,gi)},function(){lvNote('This picture could not be opened for editing. Remove it and upload it again.',true)});
+}
+function upMany(e){
+  var fs=[].slice.call(e.target.files||[]).filter(function(f){return /^image\//.test(f.type)}),id=e.target.getAttribute('data-up-many');e.target.value='';if(!fs.length||!id)return;
+  var C=window.SK_CFG||{},S=window.skUser,base=(C.url||'').replace(/\/+$/,''),n=0,out=[];
+  if(!S||!C.url){lvNote('Not signed in.',true);return}
+  lvNote('Uploading '+fs.length+' pictures…');
+  function one(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read '+f.name))};
+    im.onload=function(){var r=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*r);cv.height=Math.round(im.height*r);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+      cv.toBlob(function(bl){if(!bl||bl.size>5*1024*1024){rej(new Error(f.name+' is too big'));return}
+        var path=id+'-'+Date.now().toString(36)+(n++)+'.jpg';
+        S.token().then(function(t){return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'image/jpeg','x-upsert':'true'},body:bl})}).then(function(r2){if(!r2.ok)throw new Error('Upload failed ('+r2.status+')');res(base+'/storage/v1/object/public/uploads/'+path)},rej)},'image/jpeg',.85)};
+    im.src=u})}
+  fs.reduce(function(p,f){return p.then(function(){return one(f).then(function(u){out.push(u)})})},Promise.resolve()).then(function(){
+    var i=upFind(id);if(i>-1){var sl=UP.draft.slots[i];upSetPics(sl,upPics(sl).concat(out))}upMark();renderApp();lvNote(out.length+' pictures added. Edit them below, then press Save.');upPicsModal(id)},
+    function(er){lvNote(er.message||'Upload failed.',true);if(out.length){var i=upFind(id);if(i>-1){upSetPics(UP.draft.slots[i],upPics(UP.draft.slots[i]).concat(out));upMark();renderApp()}}})
 }
 function upEffWm(id){var d=upGet(),i=upFindIn(d,id),w=(i>-1&&d.slots[i].wm)?d.slots[i].wm:d.cfg.wm;return {on:!!w.on,col:'#ffffff',pos:w.pos||'br',size:+w.size||18,op:+w.op||60,img:w.img||''}}
 function peLogo(cb){var P=PE,key=P.wm.img||P.wm.col;if(P.logo[key]){cb(P.logo[key]);return}var im=new Image();im.onload=function(){P.logo[key]=im;cb(im)};im.onerror=function(){if(P.wm.img){P.wm.img='';var n=P.box&&P.box.querySelector('#pe-wc');if(n)n.parentNode.hidden=false;peDraw()}};if(P.wm.img){im.crossOrigin='anonymous';im.src=P.wm.img}else im.src=pwSvg(P.wm.col)}
@@ -3607,7 +3657,7 @@ function peSend(done,fail){
       return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':bl.type,'x-upsert':'true'},body:bl})
     }).then(function(r){
       if(!r.ok)throw new Error(r.status===404||r.status===400?'The picture storage is not installed yet. Run supabase-uploads.sql in the Supabase SQL Editor, or paste a picture link instead.':'Upload failed ('+r.status+').');
-      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){if(P.gal){var sg=UP.draft.slots[i];sg.gallery=(sg.gallery||[]).concat([pu])}else UP.draft.slots[i].img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
+      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){var sg=UP.draft.slots[i];if(P.gi!=null){var pa=upPics(sg);pa[P.gi]=pu;upSetPics(sg,pa)}else if(P.gal){sg.gallery=(sg.gallery||[]).concat([pu])}else sg.img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&P.gi==null&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
     }).catch(function(er){btn.disabled=false;btn.textContent='Use and upload';fail(er.message||'Upload failed.')});
   },P.png?'image/png':'image/jpeg',P.q/100);
 }
@@ -3626,7 +3676,7 @@ function upWmFile(e){
         upMark();renderApp();lvNote('Watermark picture uploaded. Press Save and publish to keep it.')}).catch(function(er){lvNote(er.message||'Upload failed.',true)})},'image/png')};
   im.src=u;
 }
-document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#up-bk,#up-pv'))upClick(e)});app.addEventListener('click',upClick);app.addEventListener('input',upInput);app.addEventListener('change',function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute('data-up-file'))upFile(e);else if(t.hasAttribute&&t.hasAttribute('data-up-wmf'))upWmFile(e);else upInput(e)});
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#up-bk,#up-pv'))upClick(e)});app.addEventListener('click',upClick);app.addEventListener('input',upInput);app.addEventListener('change',function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute('data-up-many'))upMany(e);else if(t.hasAttribute&&t.hasAttribute('data-up-file'))upFile(e);else if(t.hasAttribute&&t.hasAttribute('data-up-wmf'))upWmFile(e);else upInput(e)});
 
 /* ---------- IDE: real site code in a VS Code style editor. CSS files are replaced live; scripts and pages are shown, extras run on top ---------- */
 var IDE_FILES={css:['about.css', 'account.css', 'ads.css', 'appeal.css', 'apps.css', 'auth.css', 'checkout.css', 'code.css', 'flow.css', 'graphics-size.css', 'graphics.css', 'home.css', 'points.css', 'polish.css', 'portfolio.css', 'redesign.css', 'site.css', 'skaiya.css', 'style.css', 'sx.css', 'theme2.css', 'uploads.css', 'video.css'],js:['a11y.js', 'about.js', 'account.js', 'appeal.js', 'apps.js', 'auth.js', 'bgmove.js', 'checkout.js', 'code.js', 'config.js', 'currency.js', 'feedback.js', 'graphics.js', 'intro.js', 'live.js', 'maint.js', 'pay-done.js', 'points.js', 'script.js', 'signup.js', 'site-data.js', 'sk-data.js', 'sk-defaults.js', 'skaiya-config.js', 'skaiya.js', 'skrich.js', 'social.js', 'supabase-auth.js', 'sx.js', 'track.js', 'uploads.js', 'video.js', 'welcome.js'],html:['about.html', 'account.html', 'ads.html', 'appeal.html', 'apps.html', 'checkout.html', 'code.html', 'graphics.html', 'index.html', 'login.html', 'pay-done.html', 'points.html', 'portfolio.html', 'skaiya-app.html', 'skaiya-info.html', 'skaiya-login.html', 'skaiya.html', 'terms.html', 'video.html']};
