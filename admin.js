@@ -1018,7 +1018,7 @@ function ordRow(o){
   var x=O.extra&&O.extra[o.id],p=ppl(o),b=orgBits(o),isC=o.item==='CCO',key=okey(o,x),title=isC?(x&&x.title?x.title:'Custom order'):o.item;
   return '<tr class="od-row" tabindex="0" data-act="o-open" data-id="'+o.id+'">'+
     '<td><b>#'+o.id+'</b>'+(key?'<small class="od-real">'+esc(key)+'</small>':'')+'</td>'+
-    '<td><div class="u-who">'+avatarHtml((p.email&&String(p.email).toLowerCase()!==String(o.email||'').toLowerCase())?'':p.photo,o.name)+'<div><b class="u-name">'+esc(o.name)+'</b><span>'+esc(o.email)+'</span>'+(p.email?'<small class="od-real" title="The e-mail of his account (the one above was typed at checkout)">Account: '+esc(p.email)+'</small>':'')+'</div></div></td>'+
+    '<td><div class="u-who">'+avatarHtml(p.photo,o.name)+'<div><b class="u-name">'+esc(o.name)+'</b><span>'+esc(o.email)+'</span>'+(p.email?'<small class="od-real" title="The e-mail of his account (the one above was typed at checkout)">Account: '+esc(p.email)+'</small>':'')+'</div></div></td>'+
     '<td><div class="od-prod"><b>'+esc(title)+'</b><small>'+esc(o.plan||'')+'</small>'+(p.chat_n?'<em class="od-chat">Chat · '+p.chat_n+'</em>':'')+'</div></td>'+
     '<td><b>PKR '+Number(o.amount).toLocaleString('en-US')+'</b>'+(b.name?'<small class="od-real">'+b.flag+' '+esc(b.sub?'about '+b.sub:b.name)+'</small>':'')+'</td>'+
     '<td>'+chipText(o.status)+'</td><td class="od-when">'+esc(uAgo(o.created_at))+'</td><td><button class="btn btn-ghost btn-sm" type="button" data-act="o-open" data-id="'+o.id+'">Details</button></td></tr>';
