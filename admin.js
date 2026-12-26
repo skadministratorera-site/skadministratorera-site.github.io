@@ -106,6 +106,58 @@ function ask(text,okLabel,danger){
   });
 }
 
+/* ---------------- block details, all block codes, phone "not verified" ---------------- */
+function mdOpen(html,wide){
+  var b=document.createElement('div');b.className='md-back';b.innerHTML='<div class="md-box bd-box'+(wide?' wide':'')+'" role="dialog" aria-modal="true">'+html+'</div>';
+  function shut(){document.removeEventListener('keydown',key);b.remove()}
+  function key(e){if(e.key==='Escape')shut()}
+  b.addEventListener('click',function(e){if(e.target===b||(e.target.closest&&e.target.closest('[data-bd-x]')))shut()});
+  document.addEventListener('keydown',key);document.body.appendChild(b);b.shut=shut;return b;
+}
+function bdLeft(x){
+  if(!x.blocked_until)return null;var u=new Date(x.blocked_until),n=new Date();if(u<=n)return 0;
+  if(x.block_biz){var c=0,d=new Date(n);d.setHours(12,0,0,0);while(d<u){d.setDate(d.getDate()+1);var w=d.getDay();if(w!==0&&w!==6)c++}return c}
+  return Math.ceil((u-n)/864e5);
+}
+function bdLine(x){
+  if(!x.blocked)return 'Not blocked';var l=bdLeft(x);
+  if(l==null)return 'Terminated. No timer: stays blocked until you unblock.';
+  return 'Suspended until '+uWhen(x.blocked_until)+' (about '+l+(x.block_biz?' business days':' days')+' left)';
+}
+function copyTxt(t,ok){try{navigator.clipboard.writeText(t).then(function(){flash(ok||'Copied.');renderApp()})}catch(e){}}
+function blockInfo(id){
+  var x=U.list.filter(function(z){return z.id===id})[0];if(!x)return;
+  var n=nameOf(x),fixed=x.is_owner||(x.is_admin&&!ME.is_owner)||!can('umanage');
+  var b=mdOpen('<h3>Block details: '+esc(n)+'</h3><dl class="bd-dl"><dt>Status</dt><dd>'+esc(bdLine(x))+'</dd><dt>Block code</dt><dd><b>'+esc(x.block_code||'none')+'</b></dd><dt>Message the person sees</dt><dd>'+esc(x.block_reason?bkText(x.block_reason):'No message (simple block)')+'</dd><dt>Email</dt><dd>'+esc(x.email||'')+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd></dl>'+
+    (fixed?'':'<div class="bd-sec"><b>Unblock timer</b><p class="ad-muted">The person only sees "you will be unblocked in about N days". It is not a countdown clock.</p><div class="bd-row"><input type="number" id="bd-days" min="1" max="3650" value="'+(bdLeft(x)||7)+'" aria-label="Days"><select id="bd-biz" aria-label="Day type"><option value="0">Calendar days</option><option value="1"'+(x.block_biz?' selected':'')+'>Business days (Mon to Fri)</option></select><button class="btn btn-solid btn-sm" type="button" data-bd="set">Set timer</button></div><button class="btn btn-ghost btn-sm" type="button" data-bd="none">No timer (until I unblock)</button></div>')+
+    '<div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd="cc">Copy code</button><button class="btn btn-ghost btn-sm" type="button" data-bd="ci">Copy user ID</button><button class="btn btn-ghost btn-sm" type="button" data-bd="ap">Open appeals</button>'+
+    (fixed?'':(x.blocked?'<button class="btn btn-solid btn-sm" type="button" data-bd="un">Unblock now</button>':'')+(!x.is_admin&&!x.is_owner?'<button class="btn btn-danger btn-sm" type="button" data-bd="del">Delete account</button>':''))+'<button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Close</button></div>');
+  b.addEventListener('click',function(e){
+    var k=e.target.dataset&&e.target.dataset.bd;if(!k)return;
+    function done(p,m){p.then(function(){b.shut();flash(m);return loadUsersQuiet()},function(er){flash(fail(er),'err');renderApp()})}
+    if(k==='cc'){copyTxt(x.block_code||'','Code copied.');return}
+    if(k==='ci'){copyTxt(x.id,'User ID copied.');return}
+    if(k==='ap'){b.shut();F.kind='appeal';ui.tab='feedback';renderApp();return}
+    if(k==='set'){var dd=Math.round(+$('#bd-days',b).value);if(!(dd>=1&&dd<=3650)){flash('Type days from 1 to 3650.','err');renderApp();return}done(uApi('admin_block_days',{p_uid:id,p_days:dd,p_biz:$('#bd-biz',b).value==='1'}),'Timer set.');return}
+    if(k==='none'){done(uApi('admin_block_days',{p_uid:id,p_days:0,p_biz:false}),'Timer removed.');return}
+    if(k==='un'){ask(x.blocked_until?'Unblock this person now?':'This account was terminated. If you unblock it, the person can enter the website again only after 60 days. Continue?','Unblock').then(function(ok){if(ok)done(uApi('admin_set_blocked',{uid:id,flag:false}),'User unblocked.')});return}
+    if(k==='del'){ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)done(uApi('admin_delete_user',{uid:id}),'Deleted.')});return}
+  });
+}
+function blockCodes(){
+  var L=U.list.filter(function(x){return x.blocked||x.block_code});
+  function rows(q){return L.filter(function(x){return !q||[nameOf(x),x.email,x.username,x.block_code].join(' ').toLowerCase().indexOf(q)>-1}).map(function(x){
+    return '<tr><td><b>'+esc(nameOf(x))+'</b><span>'+esc(x.email||'')+'</span></td><td><b>'+esc(x.block_code||'-')+'</b></td><td>'+esc(x.blocked?(x.blocked_until?'Suspended':'Terminated'):'Unblocked')+'</td><td>'+esc(x.blocked?bdLine(x):'')+'</td><td>'+esc((x.block_reason?bkText(x.block_reason):'').slice(0,70))+'</td><td><button class="ad-link" type="button" data-bd-open="'+esc(x.id)+'">Details</button></td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">No blocks yet.</td></tr>'}
+  var b=mdOpen('<h3>All block codes</h3><p class="ad-muted">Every account block with its code. Points and Orders blocks have their own codes in Points &gt; People.</p><input id="bc-q" type="text" placeholder="Search name, email or code"><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Code</th><th>Type</th><th>Timer</th><th>Message</th><th></th></tr></thead><tbody id="bc-b">'+rows('')+'</tbody></table></div><div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Close</button></div>',true);
+  $('#bc-q',b).addEventListener('input',function(e){$('#bc-b',b).innerHTML=rows(e.target.value.trim().toLowerCase())});
+  b.addEventListener('click',function(e){var o=e.target.dataset&&e.target.dataset.bdOpen;if(o){b.shut();blockInfo(o)}});
+}
+function phoneNo(who){
+  var b=mdOpen('<h3>Mark number as not verified</h3><p class="ad-muted">The person gets a notification with your note, so they stop waiting and can enter a real number.</p><textarea id="pn-t" rows="3" maxlength="300">We could not verify this number. Please enter your real, working number.</textarea><div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Cancel</button><button class="btn btn-danger btn-sm" type="button" data-pn="1">Not verified</button></div>');
+  b.addEventListener('click',function(e){if(!(e.target.dataset&&e.target.dataset.pn))return;
+    uApi('admin_phone_reject',{p_who:who,p_note:$('#pn-t',b).value}).then(function(){b.shut();flash('Marked as not verified. The person was told.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(fail(er),'err');renderApp()})});
+}
+
 /* ---------------- block dialog: what to block, a title, and a message with bold / colours / links ---------------- */
 var BLOCK_TITLES=['Fraud','Abuse','Suspicious activity','Fake information','Spam','Payment dispute (chargeback)','Breaking the rules','Other'];
 var BK_COLORS=[['#dc2626','Red'],['#ea580c','Orange'],['#16a34a','Green'],['#2563eb','Blue'],['#7c3aed','Purple'],['#475569','Grey']];
@@ -600,7 +652,7 @@ function uRows(){
     return '<tr><td><div class="u-who">'+avatarHtml(x.photo,n)+'<div><b class="u-name">'+esc(n)+badges(x)+'</b><span>'+(x.username?'@'+esc(x.username):'No username yet')+'</span></div></div></td><td><div class="u-mail">'+provTag(x.provider)+'<span>'+esc(x.email)+'</span></div></td><td>'+esc(uWhen(x.created_at))+'</td>'+
       '<td class="u-st">'+uStatus(x)+'</td>'+
       '<td><select class="u-role" data-dd data-id="'+esc(x.id)+'" aria-label="Access for '+esc(n)+'"'+(x.is_admin?' disabled':'')+(can('umanage')?'':' disabled')+'>'+['member','trusted','editor'].map(function(r){return '<option value="'+r+'"'+(x.role===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'}).join('')+'</select></td>'+
-      '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
+      '<td class="u-act"><button class="ad-link" type="button" data-act="u-open" data-id="'+esc(x.id)+'">'+(open?'Hide':'Details')+'</button>'+(!fixed&&(x.blocked||x.block_code)?'<button class="ad-link" type="button" data-act="u-bi" data-id="'+esc(x.id)+'">Block details</button>':'')+(fixed?'':'<button class="ad-link'+(x.blocked?'':' u-danger')+'" type="button" data-act="u-block" data-id="'+esc(x.id)+'" data-flag="'+(x.blocked?'0':'1')+'">'+(x.blocked?'Unblock':'Block')+'</button>')+(!fixed&&x.orders_blocked?'<button class="ad-link" type="button" data-act="u-unorders" data-id="'+esc(x.id)+'">Unblock orders</button>':'')+(!fixed&&x.points_blocked?'<button class="ad-link" type="button" data-act="u-unpoints" data-id="'+esc(x.id)+'">Unblock Points</button>':'')+'</td></tr>'+
       (open?'<tr class="u-det"><td colspan="6"><dl><dt>Phone</dt><dd>'+esc(x.phone||'Not given')+'</dd><dt>Location</dt><dd>'+esc(x.location||'Not given')+'</dd><dt>Website</dt><dd>'+esc(x.website||'Not given')+'</dd><dt>Bio</dt><dd>'+esc(x.bio||'Not given')+'</dd><dt>Signed in with</dt><dd>'+esc(x.provider||'')+'</dd><dt>Last seen</dt><dd>'+esc(uAgo(x.last_seen||x.last_sign_in_at))+'</dd><dt>Last sign-in</dt><dd>'+esc(uWhen(x.last_sign_in_at))+'</dd><dt>User ID</dt><dd>'+esc(x.id)+'</dd>'+(x.blocked&&x.block_reason?'<dt>Block message</dt><dd>'+esc(bkText(x.block_reason))+'</dd>':'')+(x.blocked&&x.block_code?'<dt>Block code</dt><dd>'+esc(x.block_code)+'</dd>':'')+'</dl>'+
         (can('umanage')&&!x.is_admin&&!x.is_owner?'<button class="ad-link u-danger" type="button" data-act="u-del" data-id="'+esc(x.id)+'">Delete user</button>':'')+(ME.is_owner&&!x.is_owner?'<button class="ad-link" type="button" data-act="u-admin" data-id="'+esc(x.id)+'" data-flag="'+(x.is_admin?'0':'1')+'">'+(x.is_admin?'Remove admin rights':'Make admin')+'</button>':'')+'</td></tr>':'');
   }).join('');
@@ -625,7 +677,7 @@ function tabUsers(){
     '<div class="u-bar"><input id="u-q" type="text" placeholder="Search by name, username, email or phone" value="'+esc(U.q)+'" aria-label="Search users">'+
       sortSel('u-st',U.st,[['all','Any status'],['online','Online'],['offline','Offline'],['blocked','Blocked'],['active','Not blocked']],'Filter by status')+
       sortSel('u-sort',U.sort,[['new','Newest first'],['old','Oldest first'],['az','Name A to Z'],['za','Name Z to A'],['seen','Last seen']],'Sort users')+
-      '<button class="btn btn-solid btn-sm" type="button" data-act="u-refresh">Refresh</button></div>'+
+      '<button class="btn btn-ghost btn-sm" type="button" data-act="u-codes">Block codes</button><button class="btn btn-solid btn-sm" type="button" data-act="u-refresh">Refresh</button></div>'+
     '<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Email</th><th>Joined</th><th>Status</th><th>Access</th><th></th></tr></thead><tbody id="u-body">'+uRows()+'</tbody></table></div>'+
     '<p class="ad-muted note">Access: <b>Member</b> is a normal account. <b>Trusted</b> and <b>Editor</b> are extra levels you can use to unlock members-only parts of the site. Blocking takes effect at once for logging in.</p></div>';
 }
@@ -924,7 +976,7 @@ function tabPoints(){
   if(PT.view==='bal')body='<div class="pt-blk"><input id="pg-who" placeholder="Email or user ID" autocomplete="off"><input id="pg-n" placeholder="Points" inputmode="numeric" style="max-width:110px"><input id="pg-note" placeholder="Note shown to the user (optional)" maxlength="200" autocomplete="off"><button class="btn btn-solid btn-sm" type="button" data-act="pt-grant">Give points</button></div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Usable now</th><th>Earned</th><th>Spent</th></tr></thead><tbody>'+(bal.map(function(b){return '<tr><td>'+esc(b.name||'-')+'<span>'+esc(b.email||'')+'</span></td><td><b>'+(b.balance||0)+'</b></td><td>'+b.earned+'</td><td>'+b.spent+'</td></tr>'}).join('')||'<tr><td colspan="4" class="ad-muted">No points earned yet.</td></tr>')+'</tbody></table></div>';
   if(PT.view==='phones'){var ph=PT.ph;
     body='<p class="ad-muted pt-hint">Only people who pressed Verify in their profile appear here. Check the number (for example by calling or messaging it), then press Verify. They get a notification and can use Points. If a person changes the number, it needs a new request.</p>'+
-    (ph===undefined?'<p class="ad-muted">Loading…</p>':'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Phone</th><th>Email</th><th>Asked</th><th>Status</th><th></th></tr></thead><tbody>'+(ph.map(function(x){return '<tr><td>'+esc(x.name||'-')+'<span>'+esc(x.email||'')+'</span></td><td><b>'+esc(x.phone)+'</b></td><td><em class="chip'+(x.email_ok?' ok':'')+'">'+(x.email_ok?'Confirmed':'Not confirmed')+'</em></td><td>'+(x.asked_at?esc(new Date(x.asked_at).toLocaleString()):'-')+'</td><td><em class="chip'+(x.verified?' ok':'')+'">'+(x.verified?'Verified':'Waiting')+'</em></td><td><button class="btn btn-ghost btn-sm" type="button" data-act="pt-phone" data-who="'+esc(x.email||x.user_id)+'" data-b="'+(x.verified?0:1)+'">'+(x.verified?'Remove':'Verify')+'</button></td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">Nobody has asked for phone verification yet.</td></tr>')+'</tbody></table></div>')}
+    (ph===undefined?'<p class="ad-muted">Loading…</p>':'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Phone</th><th>Email</th><th>Asked</th><th>Status</th><th></th></tr></thead><tbody>'+(ph.map(function(x){return '<tr><td>'+esc(x.name||'-')+'<span>'+esc(x.email||'')+'</span></td><td><b>'+esc(x.phone)+'</b></td><td><em class="chip'+(x.email_ok?' ok':'')+'">'+(x.email_ok?'Confirmed':'Not confirmed')+'</em></td><td>'+(x.asked_at?esc(new Date(x.asked_at).toLocaleString()):'-')+'</td><td><em class="chip'+(x.verified?' ok':'')+'">'+(x.verified?'Verified':'Waiting')+'</em></td><td><button class="btn btn-ghost btn-sm" type="button" data-act="pt-phone" data-who="'+esc(x.email||x.user_id)+'" data-b="'+(x.verified?0:1)+'">'+(x.verified?'Remove':'Verify')+'</button>'+(x.verified?'':'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="pt-phone-no" data-who="'+esc(x.email||x.user_id)+'">Not verified</button>')+'</td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">Nobody has asked for phone verification yet.</td></tr>')+'</tbody></table></div>')}
   if(PT.view==='people'){var pp=d.people||[];
     body='<div class="pt-blk"><input id="pt-who" placeholder="Email or user ID" autocomplete="off"><button class="btn btn-solid btn-sm" type="button" data-act="pt-blockbox" data-b="1">Block points</button><button class="btn btn-ghost btn-sm" type="button" data-act="pt-blockbox" data-b="0">Unblock</button></div>'+
     '<p class="ad-muted pt-hint">Blocking is always temporary: the user sees "You can\'t use Points features right now. Code:2XC5T" with no reason, the time left on their active code is paused, and you can switch it on and off here. Going over the code limit blocks automatically (code 3CFYO; after you unblock, Points wait 60 days). A second time terminates the account (code 5PB60); if you unblock it, the person can enter the website again only after 60 days.</p>'+
@@ -1153,6 +1205,20 @@ function loadFeedback(quiet){
   Promise.all([uApi('admin_list_feedback'),uApi('admin_list_appeals').catch(function(){return []}),uApi('admin_feedback_x').catch(function(){return []})]).then(function(r){F.list=r[0]||[];var fx={};(r[2]||[]).forEach(function(z){fx[z.id]=z.rating_x});F.list.forEach(function(f){if(fx[f.id]!=null)f.rating=+fx[f.id]});F.ap=r[1]||[];F.state='ready';renderApp()},
     function(e){F.state=(e.status===404?'nosql':(e.message==='noauth'?'noauth':'error'));F.err=e.message||'';renderApp()});
 }
+function fbStamp(){var m=0;F.list.concat(F.ap.filter(function(x){return x.status==='open'})).forEach(function(z){var t=+new Date(z.created_at)||0;if(t>m)m=t});return m}
+function fbNew(){var s;try{s=localStorage.getItem('sk_fb_seen')}catch(e){}if(s==null)return false;s=+s||0;return fbStamp()>s}
+function fbSeen(){try{localStorage.setItem('sk_fb_seen',String(fbStamp()||Date.now()))}catch(e){}}
+function fbPoll(){
+  if(!ME||ME.review||document.hidden||!canTab('feedback')||!loggedIn())return;
+  var was=fbNew();
+  Promise.all([uApi('admin_list_feedback'),uApi('admin_list_appeals').catch(function(){return []})]).then(function(r){
+    F.list=r[0]||[];F.ap=r[1]||[];if(F.state==='idle')F.state='ready';
+    try{if(localStorage.getItem('sk_fb_seen')==null)fbSeen()}catch(e){}
+    if(ui.tab==='feedback')fbSeen();
+    if(fbNew()!==was&&ui.tab!=='feedback'&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))renderApp()
+  },function(){})
+}
+setTimeout(fbPoll,5000);setInterval(fbPoll,60000);
 function fsize(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(n>=10485760?0:1)+' MB':Math.max(1,Math.round(n/1024))+' KB'}
 function openFile(path,name){
   var S=window.skUser;if(!S)return;
@@ -1176,6 +1242,7 @@ function appealCard(x){
     (open?'<div class="u-act"><button class="ad-link" type="button" data-act="u-appeal-ok" data-id="'+esc(x.id)+'" data-uid="'+esc(x.user_id)+'" data-kind="'+esc(x.kind||'account')+'" data-code="'+esc(x.code||'')+'">'+({points:'Unblock Points and close',orders:'Unblock orders and close',email:'Verify email and close'}[x.kind]||'Unblock and close')+'</button><button class="ad-link u-danger" type="button" data-act="u-appeal-no" data-id="'+esc(x.id)+'">Reject</button></div>':'')+'</div>';
 }
 function tabFeedback(){
+  fbSeen();
   var h='<div class="ad-head"><div><h1>Feedback</h1><p class="ad-muted">Comments with a rating, complaints and appeals from the website.</p></div></div>';
   if(F.state==='idle'){loadFeedback();return stateCard(h,'loading')}
   if(F.state!=='ready')return stateCard(h,F.state,F.err,'Feedback','f-refresh');
@@ -1291,7 +1358,7 @@ function renderApp(){
   acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-pal" aria-label="Admin colours" title="Admin colours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
   var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security','reset']]];
-  var navBadge=function(id){var cn=id==='chat'?chatUnread():0;if(cn)return '<em class="cn">'+cn+'</em>';return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
+  var navBadge=function(id){var cn=id==='chat'?chatUnread():0;if(cn)return '<em class="cn">'+cn+'</em>';if(id==='feedback'&&ui.tab!=='feedback'&&fbNew())return '<em class="dot">•</em>';return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
   var logoSvg=(document.querySelector('.ad-logo svg')||{outerHTML:''}).outerHTML;
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="sb-top"><a class="sb-logo" href="#" data-tab="overview" aria-label="SK, home">'+logoSvg+'<span class="sb-name"><b>SkillsKnowledge</b><small>Admin</small></span></a>'+
     '<button type="button" class="sb-tg" data-act="v-nav" aria-label="'+(VW.nav?'Hide the side panel':'Show the side panel')+'" title="'+(VW.nav?'Hide the side panel':'Show the side panel')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>'+
@@ -2104,6 +2171,9 @@ function onClick(e){
   if(a==='o-st'){O.st=t.dataset.v;renderApp();return}
   if(a==='o-ty'){O.ty=t.dataset.v;O.st='all';O.open=null;renderApp();return}
   if(a==='o-set'){uApi('admin_set_order',{p_id:+t.dataset.id,p_status:t.dataset.s}).then(function(){flash('Order updated.');loadOrders(1)},function(er){flash(er.message||'Failed.','err');renderApp()});return}
+  if(a==='u-bi'){blockInfo(t.dataset.id);return}
+  if(a==='u-codes'){blockCodes();return}
+  if(a==='pt-phone-no'){phoneNo(t.dataset.who);return}
   if(a==='u-open'){U.open=U.open===t.dataset.id?null:t.dataset.id;renderApp();return}
   if(a==='u-block'){var f=t.dataset.flag==='1',id=t.dataset.id;
     if(!f){uAct(uApi('admin_set_blocked',{uid:id,flag:false}),'User unblocked.');return}

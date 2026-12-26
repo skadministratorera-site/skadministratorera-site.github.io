@@ -1303,3 +1303,7 @@ body.nav-off .sb-i em.cn{position:absolute;top:2px;right:4px;width:auto;height:a
 .na-top{cursor:pointer;display:flex;align-items:center;gap:10px}.na-top>div:not(.na-sw){flex:1;min-width:0;display:grid}.na-top>div>span{color:var(--muted);font-size:.8rem}.na-card.open>.na-body{margin-top:10px}
 .ch-pop button.dng{color:#d6283a}
 .up-gal{display:grid;gap:8px}.up-galr{display:flex;flex-wrap:wrap;gap:10px}.up-gt{display:grid;gap:4px;justify-items:center}
+.bd-box{max-height:88vh;overflow:auto}.bd-box.wide{width:min(100%,860px)}
+.bd-dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}.bd-dl dt{opacity:.65;font-size:.82rem}.bd-dl dd{margin:0;word-break:break-word}
+.bd-sec{display:grid;gap:.5rem;padding:.8rem;border:1px solid rgba(128,128,128,.25);border-radius:12px}.bd-row{display:flex;gap:8px;flex-wrap:wrap}.bd-row input{width:90px}
+.bd-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.bd-box textarea{width:100%}
