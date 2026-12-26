@@ -934,7 +934,7 @@ function tabPoints(){
   return h+'<div class="ad-kpis">'+k+'</div><div class="ad-card">'+tabs+body+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="pt-refresh">Refresh</button></div></div>';
 }
 /* ---------------- notifications (the bell on the website): post website updates ---------------- */
-var NA_INFO={welcome:['Welcome message','Sent once, when a person first opens the website after joining.'],verify_email:['Verify-email reminder','Sent when someone joins and their email is not verified yet.'],reply:['Reply notice','Sent when you answer someone\'s comment or complaint. {kind} becomes comment or complaint.'],after_join:['Message after joining','Sent to people who join after you save it, this many hours after they join.']};
+var NA_INFO={welcome:['Welcome message','Sent once, when a person first opens the website after joining.'],verify_email:['Verify-email reminder','Sent when someone joins and their email is not verified yet.'],reply:['Reply notice','Sent when you answer someone\'s comment or complaint. {kind} becomes comment or complaint.'],order_step:['Order progress update','Sent each time you add a step to an order. The customer keeps ONE message per order and each new step is added under it with date and time. {label} becomes the step name.'],delivered:['Order delivered','Sent when the order is marked delivered.'],files_ready:['Files ready to download','Sent when the finished files are uploaded for download.'],order_chat:['New order chat message','Sent when you write to the customer in the order chat. {order} becomes the order number.'],order_cancelled:['Order cancelled','Sent when an order is cancelled. {order} becomes the order number.'],eco_paid:['Edit request paid','Sent when the payment for an edit request arrives.'],eco_closed:['Edit request closed','Sent when an edit request is closed.'],phone_verified:['Phone number verified','Sent when a customer verifies their phone number.'],after_join:['Message after joining','Sent to people who join after you save it, this many hours after they join.']};
 function naOpenSet(){try{return JSON.parse(localStorage.getItem('sk_na_cards')||'{}')||{}}catch(e){return {}}}
 function autoCard(r){
   var id=r.id==null?'new':r.id,i=NA_INFO[r.ev]||NA_INFO.after_join,op=naOpenSet()[id]||id==='new';
@@ -3352,6 +3352,8 @@ function upSlot(s,i,n,pub){
       '<div class="up-g4"><label>"Details" heading<span>'+upSel('hMon',[[1,'Shown'],[0,'Hidden']],s.hMon==='0'?0:1)+'</span></label><label>Heading text<input type="text" data-up="hMt" maxlength="60" value="'+esc(s.hMt==null?'Details':s.hMt)+'"></label><label>Size<span>'+upSel('hMl',[1,2,3,4,5,6].map(function(n){return [n,'H'+n]}),s.hMl||3)+'</span></label><span></span></div>'+
       '<span class="ad-muted">Your own headings inside the detailed text: put the cursor on a line and press a button, or start a line with # (H1) to ###### (H6).</span>'+
       '<div class="ad-btns" style="justify-content:flex-start">'+[1,2,3,4,5,6].map(function(n){return '<button type="button" class="btn btn-ghost btn-sm" data-act="up-hd" data-id="'+s.id+'" data-l="'+n+'">H'+n+'</button>'}).join('')+'</div></div>'+
+     '<div class="up-g2"><label>Category (shown on the home site)<input type="text" data-up="cat" value="'+esc(s.cat||'')+'" maxlength="30" placeholder="Logo design"></label><label>Sub category<input type="text" data-up="sub" value="'+esc(s.sub||'')+'" maxlength="30" placeholder="Restaurant"></label></div>'+
+     '<div class="up-gal"><span class="up-lb">More pictures (the customer sees them when they open the project)</span><div class="up-galr">'+(Array.isArray(s.gallery)?s.gallery:[]).map(function(u,gi){return '<span class="up-gt"><span class="up-th" style="background-image:url('+esc(u)+')"></span><button type="button" class="btn btn-ghost btn-sm" data-act="up-galrm" data-id="'+s.id+'" data-gi="'+gi+'">Remove</button></span>'}).join('')+'</div><label class="btn btn-ghost up-file">Add more pictures<input type="file" accept="image/*" data-up-file="'+s.id+'" data-gal="1" hidden></label></div>'+
      '<div class="up-g2"><label>Tags (comma between)<input type="text" data-up="tags" value="'+esc(s.tags)+'" maxlength="120" placeholder="Logo, Branding"></label><label>Year (original card look)<input type="text" data-up="year" value="'+esc(s.year||'')+'" maxlength="12" placeholder="2026"></label></div>'+
      '<label>Tag colour (border, soft fill and text)<span class="up-lbl"><input type="color" data-up="tagCol" value="'+esc(/^#[0-9a-f]{6}$/i.test(s.tagCol||'')?s.tagCol:'#111111')+'" style="width:56px;height:38px;padding:2px;flex:none"><small class="ad-muted">The tags use this colour</small></span></label>'+
      '<label>Small label on the card (pick a dot, then type the text)<span class="up-lbl"><select data-up="labelDot" aria-label="Dot colour" style="color:'+(UP_DOT.filter(function(o){return o[0]===(s.labelDot||'')})[0]||UP_DOT[0])[2]+'">'+UP_DOT.map(function(o){return '<option value="'+o[0]+'" style="color:'+o[2]+'"'+(o[0]===(s.labelDot||'')?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><input type="text" data-up="label" value="'+esc(s.label)+'" maxlength="30" placeholder="ledger.app"></span></label>'+
@@ -3415,6 +3417,7 @@ function upClick(e){
     L.forEach(function(p){d.slots.push(upNew({page:'home',title:p.title||'Project',text:p.text||'',tags:Array.isArray(p.tags)?p.tags.join(', '):(p.tags||''),year:p.year||'',label:p.label||'',bg:p.bg||'',img:p.img||'',sw:p.wide?66:33,h:2,buyOn:false,viewOn:true}))});upStore();renderApp();lvNote('Copied '+L.length+' projects with their original look. Open a card and press Save and publish to put it on the website.');return}
   if(a==='up-mv'&&i>-1){var j=i+(+t.dataset.d);if(j<0||j>=d.slots.length)return;var x=d.slots.splice(i,1)[0];d.slots.splice(j,0,x);upStore();renderApp();return}
   if(a==='up-dup'&&i>-1){var c=JSON.parse(JSON.stringify(d.slots[i]));c.id=upId();c.title=d.slots[i].title+' copy';d.slots.splice(i+1,0,c);UP.open[c.id]=true;upStore();renderApp();return}
+  if(a==='up-galrm'&&i>-1){var g=d.slots[i].gallery||[];g.splice(+t.dataset.gi,1);d.slots[i].gallery=g;upMark();renderApp();return}
   if(a==='up-noimg'&&i>-1){d.slots[i].img='';upMark();renderApp();return}
   if(a==='up-wmrm'){var ctx=t.dataset.id;if(ctx==='cfg')d.cfg.wm.img='';else{var k=upFind(ctx);if(k>-1&&d.slots[k].wm)d.slots[k].wm.img=''}upMark();renderApp();return}
   if(a==='up-discard'&&i>-1){var pub=upPub(),pi=upFindIn(pub,d.slots[i].id);if(pi>-1)d.slots[i]=JSON.parse(JSON.stringify(pub.slots[pi]));upStore();renderApp();return}
@@ -3454,12 +3457,12 @@ function upInput(e){
 function pwSvg(col){return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100"><g transform="translate(6 0)" fill="none" stroke="'+col+'" stroke-width="9.75" stroke-linejoin="round" stroke-linecap="round"><polyline points="60.4,8 24.4,8 16.6,47 52.6,47 43.6,92 7.6,92"/><polyline points="84.4,8 67.6,92"/><polyline points="126.4,8 87.8,41"/><polyline points="76.8,51 107.6,92"/></g></svg>')}
 var PE=null;
 function upFile(e){
-  var f=e.target.files&&e.target.files[0],id=e.target.getAttribute('data-up-file');e.target.value='';if(!f||!id)return;
+  var f=e.target.files&&e.target.files[0],id=e.target.getAttribute('data-up-file'),gl=e.target.hasAttribute('data-gal');e.target.value='';if(!f||!id)return;
   if(!/^image\//.test(f.type)){lvNote('Please choose a picture file.',true);return}
   var u=URL.createObjectURL(f),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(u);lvNote('That picture could not be read.',true)};
   img.onload=function(){var r=Math.min(1,1600/Math.max(img.width,img.height));
-    PE={file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
+    PE={gal:gl,file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
     peOpen()};
   img.src=u;
 }
@@ -3534,7 +3537,7 @@ function peSend(done,fail){
       return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':bl.type,'x-upsert':'true'},body:bl})
     }).then(function(r){
       if(!r.ok)throw new Error(r.status===404||r.status===400?'The picture storage is not installed yet. Run supabase-uploads.sql in the Supabase SQL Editor, or paste a picture link instead.':'Upload failed ('+r.status+').');
-      var i=upFind(id);if(i>-1)UP.draft.slots[i].img=base+'/storage/v1/object/public/uploads/'+path;upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
+      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){if(P.gal){var sg=UP.draft.slots[i];sg.gallery=(sg.gallery||[]).concat([pu])}else UP.draft.slots[i].img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
     }).catch(function(er){btn.disabled=false;btn.textContent='Use and upload';fail(er.message||'Upload failed.')});
   },P.png?'image/png':'image/jpeg',P.q/100);
 }
