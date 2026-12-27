@@ -994,7 +994,9 @@ function tabPoints(){
 /* ---------------- notifications (the bell on the website): post website updates ---------------- */
 var NA_INFO={welcome:['Welcome message','Sent once, when a person first opens the website after joining.'],verify_email:['Verify-email reminder','Sent when someone joins and their email is not verified yet.'],reply:['Reply notice','Sent when you answer someone\'s comment or complaint. {kind} becomes comment or complaint.'],order_step:['Order progress update','Sent each time you add a step to an order. The customer keeps ONE message per order and each new step is added under it with date and time. {label} becomes the step name.'],delivered:['Order delivered','Sent when the order is marked delivered.'],files_ready:['Files ready to download','Sent when the finished files are uploaded for download.'],order_chat:['New order chat message','Sent when you write to the customer in the order chat. {order} becomes the order number.'],order_cancelled:['Order cancelled','Sent when an order is cancelled. {order} becomes the order number.'],eco_paid:['Edit request paid','Sent when the payment for an edit request arrives.'],eco_closed:['Edit request closed','Sent when an edit request is closed.'],phone_verified:['Phone number verified','Sent when a customer verifies their phone number.'],after_join:['Message after joining','Sent to people who join after you save it, this many hours after they join.']};
 function naOpenSet(){try{return JSON.parse(localStorage.getItem('sk_na_cards')||'{}')||{}}catch(e){return {}}}
+function naBtn(b){var m=/\[btn:([^\]]*)\]\s*$/.exec(b||''),p=m?m[1].split('|'):[];return {see:(p[0]||'').trim(),del:(p[1]||'').trim(),close:(p[2]||'').trim(),text:String(b||'').replace(/\s*\[btn:[^\]]*\]\s*$/,'')}}
 function autoCard(r){
+  var nb=naBtn(r.body);
   var id=r.id==null?'new':r.id,i=NA_INFO[r.ev]||NA_INFO.after_join,op=naOpenSet()[id]||id==='new';
   return '<div class="na-card'+(op?' open':'')+'" data-na="'+id+'"><div class="na-top" data-act="na-ct" role="button" tabindex="0" aria-expanded="'+(op?'true':'false')+'"><svg class="na-ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg><div><b>'+esc(r.title||i[0])+'</b><span>'+esc(i[0])+' &middot; '+esc(i[1])+'</span></div>'+
     '<div class="na-sw"><label class="na-chk"><input type="checkbox" id="na-on-'+id+'"'+(r.enabled?' checked':'')+'> Send</label>'+
@@ -1002,7 +1004,8 @@ function autoCard(r){
     '<div class="na-body"><div class="na-bi"><div class="na-grid"><label class="f">Title<input id="na-t-'+id+'" maxlength="80" value="'+esc(r.title||'')+'" placeholder="Title"></label>'+
     '<label class="f">Link (optional)<input id="na-l-'+id+'" maxlength="200" value="'+esc(r.link||'')+'" placeholder="account.html, points, or https://..."></label>'+
     (r.ev==='after_join'?'<label class="f">Hours after joining<input id="na-d-'+id+'" type="number" min="0" max="8760" value="'+(r.delay_hours||0)+'"></label>':'')+
-    '<label class="f na-wide">Message<textarea id="na-b-'+id+'" maxlength="400" rows="2" placeholder="Short message. {name} becomes the person\'s name.">'+esc(r.body||'')+'</textarea></label></div>'+
+    '<label class="f na-wide">Message<textarea id="na-b-'+id+'" maxlength="400" rows="2" placeholder="Short message. {name} becomes the person\'s name.">'+esc(nb.text)+'</textarea></label>'+
+    '<label class="f">Button 1 text<input id="na-bs-'+id+'" maxlength="20" value="'+esc(nb.see)+'" placeholder="See"></label><label class="f">Button 2 text<input id="na-bd-'+id+'" maxlength="20" value="'+esc(nb.del)+'" placeholder="Delete"></label><label class="f">Button 3 text<input id="na-bc-'+id+'" maxlength="20" value="'+esc(nb.close)+'" placeholder="Close"></label></div>'+
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="na-save" data-id="'+id+'" data-ev="'+esc(r.ev||'after_join')+'">Save</button>'+(r.ev==='after_join'?'<button class="btn btn-ghost btn-sm" type="button" data-act="na-del" data-id="'+id+'">Delete</button>':'')+'</div></div></div></div>';
 }
 function autoBlock(){
@@ -2148,8 +2151,14 @@ function onClick(e){
   if(a==='na-tg'){var bx=t.closest('.na-box'),o2=!bx.classList.contains('open');bx.classList.toggle('open',o2);t.setAttribute('aria-expanded',o2?'true':'false');try{localStorage.setItem('sk_na_open',o2?'1':'0')}catch(e){}return}
   if(a==='na-ct'){if(e.target.closest('.na-sw'))return;var cd=t.closest('.na-card'),o3=!cd.classList.contains('open');cd.classList.toggle('open',o3);t.setAttribute('aria-expanded',o3?'true':'false');var m3=naOpenSet();m3[cd.dataset.na]=o3?1:0;try{localStorage.setItem('sk_na_cards',JSON.stringify(m3))}catch(x){}return}
   if(a==='na-del'){var did=+t.dataset.id;if(!did){NT.draft=false;renderApp();return}ask('Delete this automatic message? People who already got it keep it.','Delete',true).then(function(ok){if(ok)uApi('admin_notify_auto_delete',{p_id:did}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
+  if(a==='fee-add'){FEE.draft=true;renderApp();return}
+  if(a==='fee-reload'){FEE.list=undefined;FEE.err='';renderApp();return}
+  if(a==='fee-save'){var fi=t.dataset.id,fg=function(p){return document.getElementById('fe-'+p+'-'+fi)};
+    var fa=Number(fg('a').value);if(!(fa>=0)||!fg('b').value.trim()){flash('Write a heading and a number.','err');return}
+    uApi('admin_fees_save',{p_id:fi==='new'?null:+fi,p_kind:fg('k').value,p_big:fg('b').value.trim(),p_small:fg('s').value.trim(),p_amount:fa,p_pct:fg('t').value==='1',p_on:!!fg('o').checked}).then(function(){FEE.draft=false;FEE.list=undefined;flash('Saved.');renderApp()},function(er){flash(fail(er),'err')});return}
+  if(a==='fee-del'){var fd=t.dataset.id;if(fd==='new'){FEE.draft=false;renderApp();return}ask('Remove this charge? New orders will not have it.','Remove',true).then(function(ok){if(!ok)return;uApi('admin_fees_del',{p_id:+fd}).then(function(){FEE.list=undefined;renderApp()},function(er){flash(fail(er),'err')})});return}
   if(a==='na-save'){var ni=t.dataset.id,g=function(p){return document.getElementById('na-'+p+'-'+ni)},ev=t.dataset.ev;
-    var args={p_id:ni==='new'?null:+ni,p_enabled:!!g('on').checked,p_important:!!g('im').checked,p_title:g('t').value.trim(),p_body:g('b').value.trim(),p_link:g('l').value.trim(),p_delay:ev==='after_join'&&g('d')?Math.round(+g('d').value||0):0};
+    var args={p_id:ni==='new'?null:+ni,p_enabled:!!g('on').checked,p_important:!!g('im').checked,p_title:g('t').value.trim(),p_body:(function(){var cl=function(x){return (g(x)?g(x).value:'').replace(/[|\[\]]/g,' ').trim()},a=cl('bs'),b=cl('bd'),c=cl('bc'),t=g('b').value.trim();return (a||b||c)?(t||'{detail}')+'\n[btn:'+a+'|'+b+'|'+c+']':t})(),p_link:g('l').value.trim(),p_delay:ev==='after_join'&&g('d')?Math.round(+g('d').value||0):0};
     if(!args.p_title){flash('Write a title first.','err');return}
     uApi('admin_notify_auto_save',args).then(function(){NT.draft=false;flash('Saved.');loadNotify()},function(er){flash(/Bad link/.test(er.message||'')?'The link must be a page name like points, or start with https://':(er.message||'Failed.'),'err')});return}
   if(a==='nt-del'){var nid=+t.dataset.id;ask('Delete this update for everyone?','Delete',true).then(function(ok){if(ok)uApi('admin_notify_delete',{p_id:nid}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
@@ -2730,13 +2739,28 @@ function lvHidden(page,sel){return (LV.d.hide||[]).some(function(h){return h.sel
 function lvPageName(p){for(var i=0;i<LV_PAGES.length;i++)if(LV_PAGES[i][0]===p)return LV_PAGES[i][1];return p}
 function lvBlobs(){var b=LV.d.blobs;return (b&&b.list&&b.list.length)?b.list:LV_BLOBS.map(function(x){return Object.assign({},x)})}
 function lvGrad(list){return list.map(function(x){var n=parseInt((x.c||'#9b5cff').slice(1),16),s=+x.s||380;return 'radial-gradient('+s+'px '+Math.round(s*.86)+'px at '+x.x+'% '+x.y+'px,rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+((+x.b||0)/100)+'),transparent 70%)'}).join(',')}
-var LV_ICON={cco:'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/>',show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',lists:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
+var LV_ICON={fees:'<path d="M12 3v18M16.5 7.5c-.8-1.4-2.4-2-4.5-2-2.6 0-4 1.1-4 2.8 0 4 9 1.700 9 6 0 1.800-1.600 3-4.500 3-2.300 0-4-.8-4.800-2.400"/>',cco:'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/>',show:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',texts:'<path d="M5 6h14M12 6v13M8 19h8"/>',lists:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',editor:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',colours:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3.5 3.5 0 0 0 3.5-3.5C20.5 7 16.5 3 12 3z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',code:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',intro:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',ntf:'<path d="M4 5h16v11H9l-5 4z"/>',publish:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',shutdown:'<path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/>'};
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['fees','Charges / Fees',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
+}
+var FEE={list:undefined,draft:false};
+function feeLoad(){FEE.list=null;uApi('admin_fees_get').then(function(r){FEE.list=r||[];renderApp()},function(e){FEE.list=[];FEE.err=e.status===404?'Run the update 36 fees SQL first.':(e.message||'Failed');renderApp()})}
+function feeCard(r){
+  var id=r.id==null?'new':r.id;
+  return '<div class="ad-card fee-card"><div class="na-grid"><label class="f">Big heading<input id="fe-b-'+id+'" maxlength="60" value="'+esc(r.big||'')+'" placeholder="Service fee"></label><label class="f">Small text under it<input id="fe-s-'+id+'" maxlength="160" value="'+esc(r.small||'')+'" placeholder="What this charge is for"></label>'+
+    '<label class="f">Amount<input id="fe-a-'+id+'" type="number" min="0" step="any" value="'+(r.amount==null?'':r.amount)+'"></label><label class="f">Type<select id="fe-t-'+id+'"><option value="0"'+(r.pct?'':' selected')+'>PKR (fixed)</option><option value="1"'+(r.pct?' selected':'')+'>Percent of the price</option></select></label>'+
+    '<label class="f">Applies to<select id="fe-k-'+id+'"><option value="both"'+(r.kind==='both'||!r.kind?' selected':'')+'>Common orders and CCO</option><option value="common"'+(r.kind==='common'?' selected':'')+'>Common orders (CO)</option><option value="cco"'+(r.kind==='cco'?' selected':'')+'>CCO only</option></select></label>'+
+    '<label class="na-chk"><input type="checkbox" id="fe-o-'+id+'"'+(r.enabled===false?'':' checked')+'> Switched on</label></div>'+
+    '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="fee-save" data-id="'+id+'">Save</button><button class="btn btn-ghost btn-sm u-danger" type="button" data-act="fee-del" data-id="'+id+'">Remove</button></div></div>';
+}
+function lvFees(){
+  if(FEE.list===undefined)feeLoad();
+  var L=FEE.list;
+  return '<div class="ad-card"><h3>Charges / Fees</h3><p class="ad-muted">Extra charges that are added to every <b>new</b> order. The customer sees each one in the checkout summary with its big heading and small text. The server adds them itself, so the browser cannot remove them. Orders that already exist do not change. Always test with one small order after you change something.</p>'+(FEE.err?'<p class="ad-msg warn">'+esc(FEE.err)+'</p>':'')+'</div>'+(L===undefined||L===null?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':(L.map(feeCard).join('')+(FEE.draft?feeCard({id:null,kind:'both',enabled:true}):'')+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="fee-add">+ Add a charge</button><button class="btn btn-ghost btn-sm" type="button" data-act="fee-reload">Refresh</button></div>'));
 }
 var LV_NEEDS={show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
@@ -2747,7 +2771,7 @@ function tabLive(){
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
   if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
     if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
-  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown,fees:lvFees})[LV.sub]();
   return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
 }
 function lvShow(){return tabPages()+lvParts()}
@@ -3516,7 +3540,7 @@ function tabUploads(){
 }
 function upPublish(pub,msg){return lvSave('uploads',pub,msg||'Published. Visitors see it within about a minute.').then(function(){renderApp()})}
 function upClick(e){
-  var t=e.target.closest('[data-act]');if(!t||t.dataset.act.indexOf('up-')!==0)return;var a=t.dataset.act,d=upGet(),i=upFind(t.dataset.id);
+  var t=e.target.closest('[data-act]');if(!t||(t.dataset.act.indexOf('up-')!==0&&t.dataset.act.indexOf('cat-')!==0))return;var a=t.dataset.act,d=upGet(),i=upFind(t.dataset.id);
   if(a==='up-pg'){UP.pg=t.dataset.v;renderApp();return}
   if(a==='up-closeall'){UP.open={};renderApp();return}
   if(a==='up-pvr'){var pf=document.getElementById('up-pvf');if(pf){pf.dataset.pg='';upPvSync(true)}return}
