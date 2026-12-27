@@ -125,22 +125,16 @@ function bdLine(x){
   return 'Suspended until '+uWhen(x.blocked_until)+' (about '+l+(x.block_biz?' business days':' days')+' left)';
 }
 function copyTxt(t,ok){try{navigator.clipboard.writeText(t).then(function(){flash(ok||'Copied.');renderApp()})}catch(e){}}
-var PN_PRE=[['We could not verify this number. Please enter your real, working number.','Fake or not working number'],['This number does not match your country. Please choose the right country and enter your own number.','Wrong country'],['This number belongs to someone else. Please enter your own number.','Not your number']];
-var PN_DIAL={'92':'🇵🇰','91':'🇮🇳','1':'🇺🇸','44':'🇬🇧','971':'🇦🇪','966':'🇸🇦','880':'🇧🇩','93':'🇦🇫','98':'🇮🇷','90':'🇹🇷','49':'🇩🇪','33':'🇫🇷','39':'🇮🇹','34':'🇪🇸','61':'🇦🇺','86':'🇨🇳','81':'🇯🇵','82':'🇰🇷','60':'🇲🇾','65':'🇸🇬','20':'🇪🇬','234':'🇳🇬','27':'🇿🇦','55':'🇧🇷','52':'🇲🇽','7':'🇷🇺','974':'🇶🇦','968':'🇴🇲','965':'🇰🇼','973':'🇧🇭','94':'🇱🇰','977':'🇳🇵','62':'🇮🇩','63':'🇵🇭','84':'🇻🇳','66':'🇹🇭','31':'🇳🇱','46':'🇸🇪','47':'🇳🇴','353':'🇮🇪','48':'🇵🇱','351':'🇵🇹','30':'🇬🇷','964':'🇮🇶','962':'🇯🇴','961':'🇱🇧','212':'🇲🇦','213':'🇩🇿','254':'🇰🇪'};
+var PN_DIAL={'92':'pk','91':'in','1':'us','44':'gb','971':'ae','966':'sa','880':'bd','93':'af','98':'ir','90':'tr','49':'de','33':'fr','39':'it','34':'es','61':'au','86':'cn','81':'jp','82':'kr','60':'my','65':'sg','20':'eg','234':'ng','27':'za','55':'br','52':'mx','7':'ru','974':'qa','968':'om','965':'kw','973':'bh','94':'lk','977':'np','62':'id','63':'ph','84':'vn','66':'th','31':'nl','46':'se','47':'no','353':'ie','48':'pl','351':'pt','30':'gr','964':'iq','962':'jo','961':'lb','212':'ma','213':'dz','254':'ke'};
 function pnFlag(ph){var d=String(ph||'').replace(/[^\d]/g,'');for(var n=3;n>=1;n--){if(PN_DIAL[d.slice(0,n)])return PN_DIAL[d.slice(0,n)]}return ''}
+var PN_DEF='We could not verify this number. Please enter your real, working number.';
+function pnDefault(){try{return localStorage.getItem('sk_pn_def')||PN_DEF}catch(e){return PN_DEF}}
 function phoneNo(who){
-  var row=(PT.ph||[]).filter(function(z){return (z.email||z.user_id)===who})[0]||{},ph=row.phone||'',fl=pnFlag(ph),def='';
-  try{def=localStorage.getItem('sk_pn_def')||''}catch(e){}
-  var opts=(def?[[def,'My default text']]:[]).concat(PN_PRE).concat([['','Write my own']]);
-  var b=mdOpen('<h3>Mark number as not verified</h3><div class="pn-num">'+esc((fl?fl+' ':'')+(ph||'No number'))+'</div><p class="pn-p">The person gets a notification showing this number and your note, so they stop waiting and can enter a real number.</p>'+
-    '<label class="pn-l">Note<select id="pn-s">'+opts.map(function(o,i){return '<option value="'+i+'">'+esc(o[1])+'</option>'}).join('')+'</select></label>'+
-    '<textarea id="pn-t" rows="3" maxlength="300">'+esc(opts[0][0])+'</textarea>'+
-    '<label class="pn-c"><input type="checkbox" id="pn-d"> Remember this note as my default text</label>'+
+  var row=(PT.ph||[]).filter(function(z){return (z.email||z.user_id)===who})[0]||{},ph=row.phone||'',cc=pnFlag(ph);
+  var b=mdOpen('<h3>Number not verified</h3><div class="pn-num">'+flagOf(cc)+'<span>'+esc(ph||'No number')+'</span></div><label class="pn-l">Message for the person<textarea id="pn-t" rows="4" maxlength="300">'+esc(pnDefault())+'</textarea></label><p class="pn-p">They get a notification with this number and your message, so they stop waiting. Your default message is set above the list in Phones.</p>'+
     '<div class="bd-btns"><button class="btn btn-ghost btn-sm" type="button" data-bd-x="1">Cancel</button><button class="btn btn-danger btn-sm" type="button" data-pn="1">Not verified</button></div>');
-  $('#pn-s',b).addEventListener('change',function(e){$('#pn-t',b).value=opts[+e.target.value][0]});
   b.addEventListener('click',function(e){if(!(e.target.dataset&&e.target.dataset.pn))return;
-    var note=$('#pn-t',b).value.trim();if($('#pn-d',b).checked&&note){try{localStorage.setItem('sk_pn_def',note)}catch(x){}}
-    uApi('admin_phone_reject',{p_who:who,p_note:note,p_flag:fl}).then(function(){b.shut();flash('Marked as not verified. The person was told.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(fail(er),'err');renderApp()})});
+    uApi('admin_phone_reject',{p_who:who,p_note:$('#pn-t',b).value.trim(),p_flag:cc}).then(function(){b.shut();flash('Marked as not verified. The person was told.');return uApi('admin_phone_list')}).then(function(r){PT.ph=r||[];renderApp()},function(er){flash(fail(er),'err');renderApp()})});
 }
 
 /* ---------------- block dialog: what to block, a title, and a message with bold / colours / links ---------------- */
@@ -651,6 +645,15 @@ function autoCardUsers(){
   if(!AU||!AU.length)return AU===null?'':'';
   return '<div class="ad-card au-card"><h2>Automatic blocking</h2><p class="ad-muted">Rules that work by themselves while you are busy. Change the numbers or switch a rule off.</p>'+AU.map(function(r){var i=AU_INFO[r.key]||[r.key,''];
     return '<div class="au-row"><div><b>'+esc(i[0])+'</b><span class="ad-muted">'+esc(i[1])+'</span></div><label class="au-n">After <input type="number" min="1" max="50" id="au-l-'+r.key+'" value="'+r.lim+'"> times</label><label class="na-chk"><input type="checkbox" id="au-e-'+r.key+'"'+(r.enabled?' checked':'')+'> On</label><button class="btn btn-solid btn-sm" type="button" data-act="au-save" data-k="'+r.key+'">Save</button></div>'}).join('')+'</div>'}
+var DV;
+function loadDev(){DV=null;uApi('admin_devices_list').then(function(r){DV=r||[];renderApp()},function(){DV=[];renderApp()})}
+function devCard(){
+  if(DV===undefined){loadDev();return ''}
+  if(DV===null)return '';
+  return '<div class="ad-card au-card"><h2>Blocked devices</h2><p class="ad-muted">A device is blocked when 5 different accounts log in from it within 5 minutes. First 1 hour, then 1, 2, 4, 8 and 16 days, then forever. A same-account log in/out spam (3 times in 5 minutes) blocks that account with code ECC00SMKDKE. You can free or block any device here.</p>'+
+    (DV.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Device or address</th><th>Type</th><th>Times blocked</th><th>Status</th><th></th></tr></thead><tbody>'+DV.map(function(x){
+      var st=x.forever?'Blocked forever':(x.active?'Blocked until '+uWhen(x.until):'Free now');
+      return '<tr><td><b>'+esc(String(x.key).slice(0,28))+'</b></td><td>'+(x.kind==='ip'?'Address (IP)':'Device')+'</td><td>'+x.level+'</td><td>'+esc(st)+'</td><td class="u-act bk-act"><div class="bk-ctl">'+(x.active?'<button class="ad-link" type="button" data-act="dv-set" data-a="unblock" data-k="'+esc(x.key)+'">Unblock</button>':'')+(x.forever?'':'<button class="ad-link u-danger" type="button" data-act="dv-set" data-a="forever" data-k="'+esc(x.key)+'">Block forever</button>')+'<button class="ad-link" type="button" data-act="dv-set" data-a="reset" data-k="'+esc(x.key)+'">Start over</button><button class="ad-link" type="button" data-act="dv-set" data-a="delete" data-k="'+esc(x.key)+'">Delete</button></div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No device has been blocked yet.</p>')+'</div>'}
 function bdAuto(k){var l=Math.round(+(document.getElementById('au-l-'+k)||{}).value),e=!!(document.getElementById('au-e-'+k)||{}).checked;if(!(l>=1&&l<=50)){flash('Type a number from 1 to 50.','err');renderApp();return}
   uApi('admin_auto_set',{p_key:k,p_lim:l,p_enabled:e}).then(function(){flash('Saved.');loadAuto()},function(er){flash(fail(er),'err');renderApp()})}
 function bkRow(x){
@@ -681,7 +684,7 @@ function tabUsers(){
       sortSel('u-sort',U.sort,[['new','Newest first'],['old','Oldest first'],['az','Name A to Z'],['za','Name Z to A'],['seen','Last seen']],'Sort users')+
       '<button class="btn btn-solid btn-sm" type="button" data-act="u-refresh">Refresh</button></div>'+
     '<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr>'+(U.who==='blocked'?'<th>User</th><th>Code</th><th>Status</th><th>Message</th><th></th>':'<th>User</th><th>Email</th><th>Joined</th><th>Status</th><th>Access</th><th></th>')+'</tr></thead><tbody id="u-body">'+uRows()+'</tbody></table></div>'+
-    '<p class="ad-muted note">Access: <b>Member</b> is a normal account. <b>Trusted</b> and <b>Editor</b> are extra levels you can use to unlock members-only parts of the site. Blocking takes effect at once for logging in.</p></div>'+autoCardUsers();
+    '<p class="ad-muted note">Access: <b>Member</b> is a normal account. <b>Trusted</b> and <b>Editor</b> are extra levels you can use to unlock members-only parts of the site. Blocking takes effect at once for logging in.</p></div>'+autoCardUsers()+devCard();
 }
 function uAct(p,ok){return p.then(function(){flash(ok);return loadUsersQuiet()},function(e){flash(e.message||'Something went wrong.','err');renderApp()})}
 
@@ -977,7 +980,8 @@ function tabPoints(){
   if(PT.view==='codes')body=codesByPerson(codes,refs,dt);
   if(PT.view==='bal')body='<div class="pt-blk"><input id="pg-who" placeholder="Email or user ID" autocomplete="off"><input id="pg-n" placeholder="Points" inputmode="numeric" style="max-width:110px"><input id="pg-note" placeholder="Note shown to the user (optional)" maxlength="200" autocomplete="off"><button class="btn btn-solid btn-sm" type="button" data-act="pt-grant">Give points</button></div><div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Usable now</th><th>Earned</th><th>Spent</th></tr></thead><tbody>'+(bal.map(function(b){return '<tr><td>'+esc(b.name||'-')+'<span>'+esc(b.email||'')+'</span></td><td><b>'+(b.balance||0)+'</b></td><td>'+b.earned+'</td><td>'+b.spent+'</td></tr>'}).join('')||'<tr><td colspan="4" class="ad-muted">No points earned yet.</td></tr>')+'</tbody></table></div>';
   if(PT.view==='phones'){var ph=PT.ph;
-    body='<p class="ad-muted pt-hint">Only people who pressed Verify in their profile appear here. Check the number (for example by calling or messaging it), then press Verify. They get a notification and can use Points. If a person changes the number, it needs a new request.</p>'+
+    body='<div class="pn-set"><label>Default message when a number is not verified<textarea id="pt-def" rows="2" maxlength="300">'+esc(pnDefault())+'</textarea></label><button class="btn btn-solid btn-sm" type="button" data-act="pt-def-save">Save default</button></div>'+
+    '<p class="ad-muted pt-hint">Only people who pressed Verify in their profile appear here. Check the number (for example by calling or messaging it), then press Verify. They get a notification and can use Points. If a person changes the number, it needs a new request.</p>'+
     (ph===undefined?'<p class="ad-muted">Loading…</p>':'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>User</th><th>Phone</th><th>Email</th><th>Asked</th><th>Status</th><th></th></tr></thead><tbody>'+(ph.map(function(x){return '<tr><td>'+esc(x.name||'-')+'<span>'+esc(x.email||'')+'</span></td><td><b>'+esc(x.phone)+'</b></td><td><em class="chip'+(x.email_ok?' ok':'')+'">'+(x.email_ok?'Confirmed':'Not confirmed')+'</em></td><td>'+(x.asked_at?esc(new Date(x.asked_at).toLocaleString()):'-')+'</td><td><em class="chip'+(x.verified?' ok':'')+'">'+(x.verified?'Verified':'Waiting')+'</em></td><td><button class="btn btn-ghost btn-sm" type="button" data-act="pt-phone" data-who="'+esc(x.email||x.user_id)+'" data-b="'+(x.verified?0:1)+'">'+(x.verified?'Remove':'Verify')+'</button>'+(x.verified?'':'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="pt-phone-no" data-who="'+esc(x.email||x.user_id)+'">Not verified</button>')+'</td></tr>'}).join('')||'<tr><td colspan="6" class="ad-muted">Nobody has asked for phone verification yet.</td></tr>')+'</tbody></table></div>')}
   if(PT.view==='people'){var pp=d.people||[];
     body='<div class="pt-blk"><input id="pt-who" placeholder="Email or user ID" autocomplete="off"><button class="btn btn-solid btn-sm" type="button" data-act="pt-blockbox" data-b="1">Block points</button><button class="btn btn-ghost btn-sm" type="button" data-act="pt-blockbox" data-b="0">Unblock</button></div>'+
@@ -1095,7 +1099,7 @@ function chipC2(st){return '<em class="chip'+(st==='paid'?' ok':st==='cancelled'
 /* where the customer ordered from: flag + country on the left, his own currency (live rate) on the right when it differs from PKR */
 var FX=null;
 function fxLoad(){if(FX!==null)return;FX=false;try{fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.rates&&j.rates.PKR){FX=j.rates;if(ui.tab==='orders')renderApp()}}).catch(function(){})}catch(e){}}
-function flagOf(cc){cc=String(cc||'').toUpperCase();return /^[A-Z]{2}$/.test(cc)?String.fromCodePoint(127397+cc.charCodeAt(0),127397+cc.charCodeAt(1)):''}
+function flagOf(cc){cc=String(cc||'').toLowerCase();return /^[a-z]{2}$/.test(cc)?'<img class="flg" src="https://flagcdn.com/w40/'+cc+'.png" srcset="https://flagcdn.com/w80/'+cc+'.png 2x" alt="" loading="lazy" onerror="this.remove()">':''}
 function cName(cc){try{return new Intl.DisplayNames(['en'],{type:'region'}).of(String(cc).toUpperCase())||cc}catch(e){return cc}}
 function originLine(o){var b=orgBits(o);
   return '<div class="op-org"><span>'+(b.name?b.flag+' '+esc(b.name):'<i class="ad-muted">Country not recorded</i>')+'</span><small>'+(b.sub?'about '+esc(b.sub):'')+'</small></div>';
@@ -2057,6 +2061,28 @@ function tabSecurity(){
 }
 
 /* ---------------- events ---------------- */
+/* every Refresh button: throw away what is loaded for the open page and fetch it fresh from the server */
+function refreshNow(){
+  var T=ui.tab,safe=function(f){try{f()}catch(e){}};
+  AU=undefined;DV=undefined;
+  if(T==='users'||T==='admins'){safe(function(){U.state='idle'});safe(function(){ACC.state='idle'});if(T==='users')safe(loadUsers)}
+  else if(T==='orders')safe(loadOrders);
+  else if(T==='analysis'||T==='overview')safe(function(){A.state='idle'});
+  else if(T==='points')safe(loadPoints);
+  else if(T==='notify')safe(loadNotify);
+  else if(T==='feedback')safe(loadFeedback);
+  else if(T==='app')safe(loadAppConfig);
+  else if(T==='store')safe(loadStore);
+  else if(T==='chat')safe(function(){CH.state='idle'});
+  else if(T==='requests')safe(function(){RQ.state='idle'});
+  else if(T==='team')safe(function(){TM.state='idle'});
+  else if(T==='activity')safe(function(){AC.state='idle'});
+  else if(T==='security')safe(function(){SG.state='idle';SG.sbState='idle';SG.msg=''});
+  else if(T==='live'||T==='uploads'||T==='content'){if(!dirty())safe(lvLoad)}
+  else safe(function(){U.state='idle'});
+  flash('Updated.');renderApp();
+}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-act$="-refresh"]');if(!t)return;e.stopImmediatePropagation();e.preventDefault();refreshNow()},true);
 function onClick(e){
   var t=e.target.closest('[data-tab],[data-col],[data-act]');if(!t)return;
   if(t.classList.contains('st-back')){ideLeave(t.dataset.tab);return}
@@ -2179,7 +2205,9 @@ function onClick(e){
     if(a==='bk-none'){bd(uApi('admin_block_days',{p_uid:bid,p_days:0,p_biz:false}),'Timer removed.');return}
     if(a==='bk-un'){ask(bu2.blocked_until?'Unblock this person now?':'This account was terminated. If you unblock it, the person can enter the website again only after 60 days. Continue?','Unblock').then(function(ok){if(ok)bd(uApi('admin_set_blocked',{uid:bid,flag:false}),'User unblocked.')});return}
     ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)bd(uApi('admin_delete_user',{uid:bid}),'Deleted.')});return}
+  if(a==='dv-set'){uApi('admin_device_set',{p_key:t.dataset.k,p_action:t.dataset.a}).then(function(){flash('Done.');loadDev()},function(er){flash(fail(er),'err');renderApp()});return}
   if(a==='au-save'){var ak=t.dataset.k;bdAuto(ak);return}
+  if(a==='pt-def-save'){var dv=(document.getElementById('pt-def')||{}).value||'';try{localStorage.setItem('sk_pn_def',dv.trim()||PN_DEF)}catch(x){}flash('Default message saved.');renderApp();return}
   if(a==='pt-phone-no'){phoneNo(t.dataset.who);return}
   if(a==='u-open'){U.open=U.open===t.dataset.id?null:t.dataset.id;renderApp();return}
   if(a==='u-block'){var f=t.dataset.flag==='1',id=t.dataset.id;
@@ -3430,11 +3458,12 @@ function upSlot(s,i,n,pub){
       '<span class="ad-muted">Your own headings inside the detailed text: put the cursor on a line and press a button, or start a line with # (H1) to ###### (H6).</span>'+
       '<div class="ad-btns" style="justify-content:flex-start">'+[1,2,3,4,5,6].map(function(n){return '<button type="button" class="btn btn-ghost btn-sm" data-act="up-hd" data-id="'+s.id+'" data-l="'+n+'">H'+n+'</button>'}).join('')+'</div></div>'+
      upCatFields(s)+
+     '<div class="up-gal"><span class="up-lb">More pictures for the project details only (they do not slide on the card)</span><div class="up-galr">'+(Array.isArray(s.gallery)?s.gallery:[]).map(function(u,gi){return '<span class="up-gt"><span class="up-th" style="background-image:url('+esc(u)+')"></span><button type="button" class="btn btn-ghost btn-sm" data-act="up-galrm" data-id="'+s.id+'" data-gi="'+gi+'">Remove</button></span>'}).join('')+'</div><div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-ghost up-file">Add more pictures<input type="file" accept="image/*" multiple data-up-file="'+s.id+'" data-gal="1" hidden></label>'+(upPics(s).length?'<button class="btn btn-ghost" type="button" data-act="up-galimp" data-id="'+s.id+'">Import the project pictures</button>':'')+'</div></div>'+
      '<div class="up-g2"><label>Tags (comma between)<input type="text" data-up="tags" value="'+esc(s.tags)+'" maxlength="120" placeholder="Logo, Branding"></label><label>Year (original card look)<input type="text" data-up="year" value="'+esc(s.year||'')+'" maxlength="12" placeholder="2026"></label></div>'+
      '<label>Tag colour (border, soft fill and text)<span class="up-lbl"><input type="color" data-up="tagCol" value="'+esc(/^#[0-9a-f]{6}$/i.test(s.tagCol||'')?s.tagCol:'#111111')+'" style="width:56px;height:38px;padding:2px;flex:none"><small class="ad-muted">The tags use this colour</small></span></label>'+
      '<label>Small label on the card (pick a dot, then type the text)<span class="up-lbl"><select data-up="labelDot" aria-label="Dot colour" style="color:'+(UP_DOT.filter(function(o){return o[0]===(s.labelDot||'')})[0]||UP_DOT[0])[2]+'">'+UP_DOT.map(function(o){return '<option value="'+o[0]+'" style="color:'+o[2]+'"'+(o[0]===(s.labelDot||'')?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><input type="text" data-up="label" value="'+esc(s.label)+'" maxlength="30" placeholder="ledger.app"></span></label>'+
      '<div class="up-img"><div class="up-th big" style="'+(s.img?'background-image:url('+esc(s.img)+')':'')+'"></div><div class="up-imf"><label>Picture link<input type="text" data-up="img" value="'+esc(s.img)+'" placeholder="https://..."></label>'+
-       '<div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-ghost up-file">Upload a picture<input type="file" accept="image/*" data-up-file="'+s.id+'" hidden></label><label class="btn btn-ghost up-file">Add many pictures<input type="file" accept="image/*" multiple data-up-many="'+s.id+'" hidden></label><button class="btn btn-ghost" type="button" data-act="up-pics" data-id="'+s.id+'">Edit pictures ('+upPics(s).length+')</button>'+(s.img?'<button class="btn btn-ghost" type="button" data-act="up-noimg" data-id="'+s.id+'">Remove picture</button>':'')+'</div>'+
+       '<div class="ad-btns" style="justify-content:flex-start"><label class="btn btn-ghost up-file">Upload a picture<input type="file" accept="image/*" multiple data-up-file="'+s.id+'" hidden></label>'+(upPics(s).length?'<button class="btn btn-ghost" type="button" data-act="up-pics" data-id="'+s.id+'">Edit pictures ('+upPics(s).length+')</button>':'')+'</div>'+
        '<label>Background (colour or CSS gradient, shown when there is no picture)<input type="text" data-up="bg" value="'+esc(s.bg)+'" placeholder="#222244 or a gradient"></label></div></div>'+
      '<div class="up-g2"><label>Width on the page<span>'+upSel('sw',UP_SW,sw)+'</span></label><label>Height (rows)<span>'+upSel('h',[1,2,3,4].map(function(n){return [n,n+(n===1?' row':' rows')]}),s.h||1)+'</span></label></div>'+
      '<div class="up-g2"><label>Hover effect<span>'+upSel('hoverMode',[['','Same as all cards'],['pop','Netflix pop'],['none','Stay in place (no effect)']],s.hoverMode||'')+'</span></label><label>Hover size (1 to 1.6)<input type="number" step="0.02" min="1" max="1.6" data-up="hoverScale" value="'+esc(s.hoverScale)+'" placeholder="same as all"></label></div>'+
@@ -3471,8 +3500,7 @@ function tabUploads(){
      '<h3 style="margin:.4rem 0 0">Full preview window (applies to all cards)</h3><div class="up-g2"><label>Picture fit<span><select data-upc="previewFit"><option value="contain"'+(c.previewFit==='contain'?' selected':'')+'>Show the whole picture (full preview)</option><option value="cover"'+(c.previewFit==='cover'?' selected':'')+'>Fill the area (crop edges)</option></select></span></label>'+
      '<label>Preview layout<span><select data-upc="previewLayout"><option value="side"'+(c.previewLayout!=='stack'?' selected':'')+'>Picture left, text right</option><option value="stack"'+(c.previewLayout==='stack'?' selected':'')+'>Picture on top, text below</option></select></span></label>'+
      '<label>Preview shape<span><select data-upc="previewRatio">'+[['16/10','Wide 16:10 (default)'],['16/9','Wide 16:9'],['4/3','4:3'],['1/1','Square'],['3/4','Tall 3:4']].map(function(o){return '<option value="'+o[0]+'"'+(c.previewRatio===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></span></label></div>'+
-     '<h3 style="margin:.4rem 0 0">Categories (graphics, video and code pages)</h3><p class="ad-muted" style="margin:0">One main category per line. After a colon write its sub categories, with commas between. Example: <b>Logo: Premium, Classic, Aesthetic</b>. Visitors see All, then your main categories, then the sub categories of the one they tap. The Home page shows no categories on the cards.</p>'+
-       [['graphics','Graphics page'],['video','Video page'],['code','Code page']].map(function(pg){return '<label>'+pg[1]+'<textarea data-upc="cats_'+pg[0]+'" rows="3" placeholder="Logo: Premium, Classic, Aesthetic&#10;Banner&#10;Ads style">'+esc(c['cats_'+pg[0]]||'')+'</textarea></label>'}).join('')+
+     upCatEditor(c)+
      '<h3 style="margin:.4rem 0 0">Watermark (default for all cards)</h3><p class="ad-muted" style="margin:0">Used by the picture editor. Any card can use its own instead.</p>'+upWmFields(c.wm,'cfg')+
      '<div class="up-foot"><button class="btn btn-solid" type="button" data-act="up-savecfg"'+(upCfgDirty(pub)?'':' disabled')+'>Save and publish these settings</button></div></div>'+
    '<div class="ad-card"><div class="up-bar"><h2>Slots</h2><div class="up-tabs">'+[['all','All']].concat(UP_PAGES).map(function(p){return '<button type="button" class="up-tb" data-act="up-pg" data-v="'+p[0]+'"'+(UP.pg===p[0]?' aria-current="true"':'')+'>'+p[1]+'</button>'}).join('')+'</div></div>'+
@@ -3495,6 +3523,12 @@ function upClick(e){
     L.forEach(function(p){d.slots.push(upNew({page:'home',title:p.title||'Project',text:p.text||'',tags:Array.isArray(p.tags)?p.tags.join(', '):(p.tags||''),year:p.year||'',label:p.label||'',bg:p.bg||'',img:p.img||'',sw:p.wide?66:33,h:2,buyOn:false,viewOn:true}))});upStore();renderApp();lvNote('Copied '+L.length+' projects with their original look. Open a card and press Save and publish to put it on the website.');return}
   if(a==='up-mv'&&i>-1){var j=i+(+t.dataset.d);if(j<0||j>=d.slots.length)return;var x=d.slots.splice(i,1)[0];d.slots.splice(j,0,x);upStore();renderApp();return}
   if(a==='up-dup'&&i>-1){var c=JSON.parse(JSON.stringify(d.slots[i]));c.id=upId();c.title=d.slots[i].title+' copy';d.slots.splice(i+1,0,c);UP.open[c.id]=true;upStore();renderApp();return}
+  if(a==='up-galimp'&&i>-1){var sl2=d.slots[i],gl2=Array.isArray(sl2.gallery)?sl2.gallery.slice():[];upPics(sl2).forEach(function(u){if(gl2.indexOf(u)<0)gl2.push(u)});sl2.gallery=gl2;upMark();renderApp();return}
+  if(a==='cat-pg'){UPCP=t.dataset.v;renderApp();return}
+  if(a==='cat-addmain'){var nm=ctClean((document.getElementById('ct-new')||{}).value);if(!nm)return;var tr=upCats(d.cfg['cats_'+UPCP]);if(tr.some(function(x){return x.n.toLowerCase()===nm.toLowerCase()})){lvNote('That category already exists.',true);return}tr.push({n:nm,s:[]});ctWrite(UPCP,tr);return}
+  if(a==='cat-rmmain'){var ri=+t.dataset.i,tr2=upCats(d.cfg['cats_'+UPCP]),old=tr2[ri]&&tr2[ri].n;ask('Remove the category "'+old+'" and its sub categories? Projects using it become uncategorised.','Remove',true).then(function(ok){if(!ok)return;tr2.splice(ri,1);ctFix(UPCP,function(sl){if(sl.cat===old){sl.cat='';sl.sub=''}});ctWrite(UPCP,tr2)});return}
+  if(a==='cat-addsub'){var ai=+t.dataset.i,sn=ctClean((document.getElementById('ct-s-'+ai)||{}).value);if(!sn)return;var tr3=upCats(d.cfg['cats_'+UPCP]);if(tr3[ai]&&tr3[ai].s.indexOf(sn)<0)tr3[ai].s.push(sn);ctWrite(UPCP,tr3);return}
+  if(a==='cat-rmsub'){var si=+t.dataset.i,sj=+t.dataset.j,tr4=upCats(d.cfg['cats_'+UPCP]),mn=tr4[si]&&tr4[si].n,sv2=tr4[si]&&tr4[si].s[sj];if(!tr4[si])return;tr4[si].s.splice(sj,1);ctFix(UPCP,function(sl){if(sl.cat===mn&&sl.sub===sv2)sl.sub=''});ctWrite(UPCP,tr4);return}
   if(a==='up-pics'){upPicsModal(t.dataset.id);return}
   if(a==='up-galrm'&&i>-1){var gg=d.slots[i].gallery||[];gg.splice(+t.dataset.gi,1);d.slots[i].gallery=gg;upMark();renderApp();return}
   if(a==='up-noimg'&&i>-1){d.slots[i].img='';upMark();renderApp();return}
@@ -3536,28 +3570,42 @@ function upInput(e){
 /* ---- picture editor: crop, size, rotate, watermark, then upload to the public "uploads" storage bucket ---- */
 function pwSvg(col){return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100"><g transform="translate(6 0)" fill="none" stroke="'+col+'" stroke-width="9.75" stroke-linejoin="round" stroke-linecap="round"><polyline points="60.4,8 24.4,8 16.6,47 52.6,47 43.6,92 7.6,92"/><polyline points="84.4,8 67.6,92"/><polyline points="126.4,8 87.8,41"/><polyline points="76.8,51 107.6,92"/></g></svg>')}
 var PE=null;
+var UPQ=[];
 function upFile(e){
-  var f=e.target.files&&e.target.files[0],id=e.target.getAttribute('data-up-file'),gl=e.target.hasAttribute('data-gal');e.target.value='';if(!f||!id)return;
-  upOpenFile(f,id,gl,null);
+  var fs=[].slice.call(e.target.files||[]).filter(function(f){return /^image\//.test(f.type)}),id=e.target.getAttribute('data-up-file'),gal=e.target.hasAttribute('data-gal');e.target.value='';if(!fs.length||!id)return;
+  var d=upGet(),k=upFindIn(d,id),has=k>-1&&!!d.slots[k].img;
+  fs.forEach(function(f,n){UPQ.push({f:f,id:id,mode:gal?'gal':(!has&&n===0?'main':(fs.length===1?'main':'slide'))})});
+  if(fs.length>1)lvNote(fs.length+' pictures: the editor opens for each one. Press Escape to skip a picture.');
+  upNext();
 }
-function upOpenFile(f,id,gl,gi){
+function upNext(){if(!UPQ.length||PE)return;var q=UPQ.shift();upOpenFile(q.f,q.id,q.mode,null)}
+function upOpenFile(f,id,mode,gi){
   if(!/^image\//.test(f.type)){lvNote('Please choose a picture file.',true);return}
   var u=URL.createObjectURL(f),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(u);lvNote('That picture could not be read.',true)};
   img.onload=function(){var r=Math.min(1,1600/Math.max(img.width,img.height));
-    PE={gi:gi,gal:gl,file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
+    PE={gi:gi,mode:mode,gal:mode==='gal',file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
     peOpen()};
   img.src=u;
 }
 function upCats(txt){return String(txt||'').split('\n').map(function(l){var m=l.split(':'),n=m[0].trim();return n?{n:n,s:(m.slice(1).join(':')||'').split(',').map(function(x){return x.trim()}).filter(Boolean)}:null}).filter(Boolean)}
 function upCatFields(s){
-  var d=upGet(),tree=(s.page&&s.page!=='home')?upCats(d.cfg['cats_'+s.page]):null;
-  if(!tree||!tree.length){
-    return '<div class="up-g2"><label>Category (shown inside the project details)<input type="text" data-up="cat" value="'+esc(s.cat||'')+'" maxlength="30"></label><label>Sub category<input type="text" data-up="sub" value="'+esc(s.sub||'')+'" maxlength="30"></label></div>'+(s.page&&s.page!=='home'?'<p class="ad-muted" style="margin:0">Make main categories for this page in the Categories box above (settings).</p>':'')}
+  var d=upGet(),tree=upCats(d.cfg['cats_'+(s.page||'home')]);
+  if(!tree.length)return '<p class="ad-muted" style="margin:0">No categories for this page yet. Make them in the settings above (Categories).</p>';
   var cur=tree.filter(function(t){return t.n===s.cat})[0],subs=cur?cur.s:[];
   return '<div class="up-g2"><label>Category<span><select data-up="cat"><option value="">No category</option>'+tree.map(function(t){return '<option'+(t.n===s.cat?' selected':'')+'>'+esc(t.n)+'</option>'}).join('')+'</select></span></label><label>Sub category<span><select data-up="sub"'+(subs.length?'':' disabled')+'><option value="">None</option>'+subs.map(function(x){return '<option'+(x===s.sub?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select></span></label></div>'}
-function upPics(s){return [s.img].concat(Array.isArray(s.gallery)?s.gallery:[]).filter(Boolean)}
-function upSetPics(s,a){s.img=a[0]||'';s.gallery=a.slice(1)}
+var UPCP='graphics';
+function ctClean(v){return String(v||'').replace(/[:,\n]/g,' ').replace(/\s+/g,' ').trim().slice(0,30)}
+function ctWrite(pg,tree){var d=upGet();d.cfg['cats_'+pg]=tree.map(function(t){return t.n+(t.s.length?': '+t.s.join(', '):'')}).join('\n');upMark();var sv=document.querySelector('[data-act=up-savecfg]');if(sv)sv.disabled=false;renderApp()}
+function ctFix(pg,fn){var d=upGet();d.slots.forEach(function(sl){if(sl.page===pg)fn(sl)})}
+function upCatEditor(c){
+  var tree=upCats(c['cats_'+UPCP]);
+  return '<h3 style="margin:.4rem 0 0">Categories</h3><p class="ad-muted" style="margin:0">Pick a page, then make its main categories and their sub categories. Visitors see All, then your main categories, then the sub categories of the one they tap. The Home page does not show them on the cards, only inside the project details. In a project you only choose from this list.</p>'+
+   '<div class="up-tabs ct-tabs">'+UP_PAGES.map(function(p){return '<button type="button" class="up-tb" data-act="cat-pg" data-v="'+p[0]+'"'+(UPCP===p[0]?' aria-current="true"':'')+'>'+p[1]+'</button>'}).join('')+'</div>'+
+   '<div class="ct-list">'+(tree.map(function(t,i){return '<div class="ct-main"><div class="ct-h"><input type="text" maxlength="30" value="'+esc(t.n)+'" data-ctren="'+i+'" aria-label="Main category"><button type="button" class="btn btn-ghost btn-sm" data-act="cat-rmmain" data-i="'+i+'">Remove</button></div><div class="ct-subs">'+t.s.map(function(x,j){return '<span class="ct-chip">'+esc(x)+'<button type="button" data-act="cat-rmsub" data-i="'+i+'" data-j="'+j+'" aria-label="Remove '+esc(x)+'">&times;</button></span>'}).join('')+'<span class="ct-add"><input type="text" maxlength="30" id="ct-s-'+i+'" placeholder="New sub category"><button type="button" class="btn btn-ghost btn-sm" data-act="cat-addsub" data-i="'+i+'">Add</button></span></div></div>'}).join('')||'<p class="ad-muted">No categories on this page yet.</p>')+'</div>'+
+   '<div class="ct-new"><input type="text" maxlength="30" id="ct-new" placeholder="New main category (for example Logo)"><button type="button" class="btn btn-solid btn-sm" data-act="cat-addmain">Add main category</button></div>'}
+function upPics(s){return [s.img].concat(Array.isArray(s.slides)?s.slides:[]).filter(Boolean)}
+function upSetPics(s,a){s.img=a[0]||'';s.slides=a.slice(1)}
 function upPicsModal(id){
   var d=upGet(),i=upFindIn(d,id);if(i<0)return;var s=d.slots[i],a=upPics(s);
   var b=mdOpen('<h3>Pictures of this project</h3><p class="pn-p">The first picture is the main one. On the website the pictures slide like a social post.</p><div class="pp-grid">'+(a.map(function(u,k){return '<div class="pp-i"><span class="pp-th" style="background-image:url('+esc(u)+')"></span><b>'+(k?('Picture '+(k+1)):'Main')+'</b><div class="pp-b"><button type="button" class="btn btn-ghost btn-sm" data-pp="edit" data-k="'+k+'">Edit</button>'+(k?'<button type="button" class="btn btn-ghost btn-sm" data-pp="main" data-k="'+k+'">Make main</button>':'')+'<button type="button" class="btn btn-ghost btn-sm" data-pp="rm" data-k="'+k+'">Remove</button></div></div>'}).join('')||'<p class="ad-muted">No pictures yet.</p>')+'</div><div class="bd-btns"><button class="btn btn-solid btn-sm" type="button" data-bd-x="1">Done</button></div>',true);
@@ -3570,21 +3618,6 @@ function upEditPic(id,gi){
   var d=upGet(),i=upFindIn(d,id);if(i<0)return;var u=upPics(d.slots[i])[gi];if(!u)return;
   lvNote('Opening the picture…');
   fetch(u,{mode:'cors'}).then(function(r){if(!r.ok)throw new Error('x');return r.blob()}).then(function(bl){upOpenFile(new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),id,false,gi)},function(){lvNote('This picture could not be opened for editing. Remove it and upload it again.',true)});
-}
-function upMany(e){
-  var fs=[].slice.call(e.target.files||[]).filter(function(f){return /^image\//.test(f.type)}),id=e.target.getAttribute('data-up-many');e.target.value='';if(!fs.length||!id)return;
-  var C=window.SK_CFG||{},S=window.skUser,base=(C.url||'').replace(/\/+$/,''),n=0,out=[];
-  if(!S||!C.url){lvNote('Not signed in.',true);return}
-  lvNote('Uploading '+fs.length+' pictures…');
-  function one(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read '+f.name))};
-    im.onload=function(){var r=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*r);cv.height=Math.round(im.height*r);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
-      cv.toBlob(function(bl){if(!bl||bl.size>5*1024*1024){rej(new Error(f.name+' is too big'));return}
-        var path=id+'-'+Date.now().toString(36)+(n++)+'.jpg';
-        S.token().then(function(t){return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':'image/jpeg','x-upsert':'true'},body:bl})}).then(function(r2){if(!r2.ok)throw new Error('Upload failed ('+r2.status+')');res(base+'/storage/v1/object/public/uploads/'+path)},rej)},'image/jpeg',.85)};
-    im.src=u})}
-  fs.reduce(function(p,f){return p.then(function(){return one(f).then(function(u){out.push(u)})})},Promise.resolve()).then(function(){
-    var i=upFind(id);if(i>-1){var sl=UP.draft.slots[i];upSetPics(sl,upPics(sl).concat(out))}upMark();renderApp();lvNote(out.length+' pictures added. Edit them below, then press Save.');upPicsModal(id)},
-    function(er){lvNote(er.message||'Upload failed.',true);if(out.length){var i=upFind(id);if(i>-1){upSetPics(UP.draft.slots[i],upPics(UP.draft.slots[i]).concat(out));upMark();renderApp()}}})
 }
 function upEffWm(id){var d=upGet(),i=upFindIn(d,id),w=(i>-1&&d.slots[i].wm)?d.slots[i].wm:d.cfg.wm;return {on:!!w.on,col:'#ffffff',pos:w.pos||'br',size:+w.size||18,op:+w.op||60,img:w.img||''}}
 function peLogo(cb){var P=PE,key=P.wm.img||P.wm.col;if(P.logo[key]){cb(P.logo[key]);return}var im=new Image();im.onload=function(){P.logo[key]=im;cb(im)};im.onerror=function(){if(P.wm.img){P.wm.img='';var n=P.box&&P.box.querySelector('#pe-wc');if(n)n.parentNode.hidden=false;peDraw()}};if(P.wm.img){im.crossOrigin='anonymous';im.src=P.wm.img}else im.src=pwSvg(P.wm.col)}
@@ -3631,7 +3664,7 @@ function peOpen(){
   cv.onpointermove=function(ev){if(!dr)return;var k=cv.width/cv.getBoundingClientRect().width;P.ox=dr.ox+(ev.clientX-dr.x)*k;P.oy=dr.oy+(ev.clientY-dr.y)*k;peDraw()};
   cv.onpointerup=cv.onpointercancel=function(){dr=null};
   cv.onwheel=function(ev){ev.preventDefault();var z=Math.max(.3,Math.min(4,P.z*(ev.deltaY<0?1.06:.94)));P.z=z;$q('pe-z').value=Math.round(z*100);peDraw()};
-  function close(){URL.revokeObjectURL(P.url);b.remove();PE=null;document.removeEventListener('keydown',kd)}
+  function close(){URL.revokeObjectURL(P.url);b.remove();PE=null;document.removeEventListener('keydown',kd);setTimeout(upNext,80)}
   function kd(ev){if(ev.key==='Escape')close()}document.addEventListener('keydown',kd);
   b.addEventListener('click',function(ev){
     var t=ev.target.closest('[data-pe]');if(!t)return;var a=t.dataset.pe;
@@ -3657,7 +3690,7 @@ function peSend(done,fail){
       return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':bl.type,'x-upsert':'true'},body:bl})
     }).then(function(r){
       if(!r.ok)throw new Error(r.status===404||r.status===400?'The picture storage is not installed yet. Run supabase-uploads.sql in the Supabase SQL Editor, or paste a picture link instead.':'Upload failed ('+r.status+').');
-      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){var sg=UP.draft.slots[i];if(P.gi!=null){var pa=upPics(sg);pa[P.gi]=pu;upSetPics(sg,pa)}else if(P.gal){sg.gallery=(sg.gallery||[]).concat([pu])}else sg.img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&P.gi==null&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
+      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){var sg=UP.draft.slots[i];if(P.gi!=null){var pa=upPics(sg);pa[P.gi]=pu;upSetPics(sg,pa)}else if(P.mode==='gal'){sg.gallery=(sg.gallery||[]).concat([pu])}else if(P.mode==='slide'){sg.slides=(sg.slides||[]).concat([pu]);if(!sg.img){sg.img=sg.slides.shift()}}else sg.img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&P.gi==null&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
     }).catch(function(er){btn.disabled=false;btn.textContent='Use and upload';fail(er.message||'Upload failed.')});
   },P.png?'image/png':'image/jpeg',P.q/100);
 }
@@ -3676,7 +3709,7 @@ function upWmFile(e){
         upMark();renderApp();lvNote('Watermark picture uploaded. Press Save and publish to keep it.')}).catch(function(er){lvNote(er.message||'Upload failed.',true)})},'image/png')};
   im.src=u;
 }
-document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#up-bk,#up-pv'))upClick(e)});app.addEventListener('click',upClick);app.addEventListener('input',upInput);app.addEventListener('change',function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute('data-up-many'))upMany(e);else if(t.hasAttribute&&t.hasAttribute('data-up-file'))upFile(e);else if(t.hasAttribute&&t.hasAttribute('data-up-wmf'))upWmFile(e);else upInput(e)});
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#up-bk,#up-pv'))upClick(e)});app.addEventListener('click',upClick);app.addEventListener('input',upInput);app.addEventListener('change',function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute('data-ctren')){var d9=upGet(),tr9=upCats(d9.cfg['cats_'+UPCP]),ix=+t.getAttribute('data-ctren'),nn=ctClean(t.value),o9=tr9[ix]&&tr9[ix].n;if(!o9)return;if(!nn||tr9.some(function(x,k){return k!==ix&&x.n.toLowerCase()===nn.toLowerCase()})){renderApp();return}tr9[ix].n=nn;ctFix(UPCP,function(sl){if(sl.cat===o9)sl.cat=nn});ctWrite(UPCP,tr9)}else if(t.hasAttribute&&t.hasAttribute('data-up-file'))upFile(e);else if(t.hasAttribute&&t.hasAttribute('data-up-wmf'))upWmFile(e);else upInput(e)});
 
 /* ---------- IDE: real site code in a VS Code style editor. CSS files are replaced live; scripts and pages are shown, extras run on top ---------- */
 var IDE_FILES={css:['about.css', 'account.css', 'ads.css', 'appeal.css', 'apps.css', 'auth.css', 'checkout.css', 'code.css', 'flow.css', 'graphics-size.css', 'graphics.css', 'home.css', 'points.css', 'polish.css', 'portfolio.css', 'redesign.css', 'site.css', 'skaiya.css', 'style.css', 'sx.css', 'theme2.css', 'uploads.css', 'video.css'],js:['a11y.js', 'about.js', 'account.js', 'appeal.js', 'apps.js', 'auth.js', 'bgmove.js', 'checkout.js', 'code.js', 'config.js', 'currency.js', 'feedback.js', 'graphics.js', 'intro.js', 'live.js', 'maint.js', 'pay-done.js', 'points.js', 'script.js', 'signup.js', 'site-data.js', 'sk-data.js', 'sk-defaults.js', 'skaiya-config.js', 'skaiya.js', 'skrich.js', 'social.js', 'supabase-auth.js', 'sx.js', 'track.js', 'uploads.js', 'video.js', 'welcome.js'],html:['about.html', 'account.html', 'ads.html', 'appeal.html', 'apps.html', 'checkout.html', 'code.html', 'graphics.html', 'index.html', 'login.html', 'pay-done.html', 'points.html', 'portfolio.html', 'skaiya-app.html', 'skaiya-info.html', 'skaiya-login.html', 'skaiya.html', 'terms.html', 'video.html']};
