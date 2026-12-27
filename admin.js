@@ -650,10 +650,10 @@ function loadDev(){DV=null;uApi('admin_devices_list').then(function(r){DV=r||[];
 function devCard(){
   if(DV===undefined){loadDev();return ''}
   if(DV===null)return '';
-  return '<div class="ad-card au-card"><h2>Blocked devices</h2><p class="ad-muted">A device is blocked when 5 different accounts log in from it within 5 minutes. First 1 hour, then 1, 2, 4, 8 and 16 days, then forever. A same-account log in/out spam (3 times in 5 minutes) blocks that account with code ECC00SMKDKE. You can free or block any device here.</p>'+
-    (DV.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Device or address</th><th>Type</th><th>Times blocked</th><th>Status</th><th></th></tr></thead><tbody>'+DV.map(function(x){
+  return '<div class="ad-card au-card"><h2>Blocked devices</h2><p class="ad-muted">A device is blocked when 5 different accounts log in from it within 5 minutes. First 1 hour, then 1, 2, 4, 8 and 16 days, then forever. The same account logging in and out 3 times in 5 minutes blocks that account AND the device (code ECC00SMKDKE). Different accounts: only the device (code ECC00SMKDMA). Unblocking a device also frees the account it blocked.</p>'+
+    (DV.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Device or address</th><th>Type</th><th>Reason / code</th><th>Times blocked</th><th>Status</th><th></th></tr></thead><tbody>'+DV.map(function(x){
       var st=x.forever?'Blocked forever':(x.active?'Blocked until '+uWhen(x.until):'Free now');
-      return '<tr><td><b>'+esc(String(x.key).slice(0,28))+'</b></td><td>'+(x.kind==='ip'?'Address (IP)':'Device')+'</td><td>'+x.level+'</td><td>'+esc(st)+'</td><td class="u-act bk-act"><div class="bk-ctl">'+(x.active?'<button class="ad-link" type="button" data-act="dv-set" data-a="unblock" data-k="'+esc(x.key)+'">Unblock</button>':'')+(x.forever?'':'<button class="ad-link u-danger" type="button" data-act="dv-set" data-a="forever" data-k="'+esc(x.key)+'">Block forever</button>')+'<button class="ad-link" type="button" data-act="dv-set" data-a="reset" data-k="'+esc(x.key)+'">Start over</button><button class="ad-link" type="button" data-act="dv-set" data-a="delete" data-k="'+esc(x.key)+'">Delete</button></div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No device has been blocked yet.</p>')+'</div>'}
+      return '<tr><td><b>'+esc(String(x.key).slice(0,28))+'</b></td><td>'+(x.kind==='ip'?'Address (IP)':'Device')+'</td><td>'+esc(x.reason||'')+(x.code?' <b>'+esc(x.code)+'</b>':'')+(x.acct?'<br><small class="od-real">Account blocked too: '+esc(x.acct)+'</small>':'')+'</td><td>'+x.level+'</td><td>'+esc(st)+'</td><td class="u-act bk-act"><div class="bk-ctl">'+(x.active?'<button class="ad-link" type="button" data-act="dv-set" data-a="unblock" data-k="'+esc(x.key)+'">Unblock</button>':'')+(x.forever?'':'<button class="ad-link u-danger" type="button" data-act="dv-set" data-a="forever" data-k="'+esc(x.key)+'">Block forever</button>')+'<button class="ad-link" type="button" data-act="dv-set" data-a="reset" data-k="'+esc(x.key)+'">Start over</button><button class="ad-link" type="button" data-act="dv-set" data-a="delete" data-k="'+esc(x.key)+'">Delete</button></div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No device has been blocked yet.</p>')+'</div>'}
 function bdAuto(k){var l=Math.round(+(document.getElementById('au-l-'+k)||{}).value),e=!!(document.getElementById('au-e-'+k)||{}).checked;if(!(l>=1&&l<=50)){flash('Type a number from 1 to 50.','err');renderApp();return}
   uApi('admin_auto_set',{p_key:k,p_lim:l,p_enabled:e}).then(function(){flash('Saved.');loadAuto()},function(er){flash(fail(er),'err');renderApp()})}
 function bkRow(x){
@@ -1138,9 +1138,14 @@ function chAct(a,t){
   }
 }
 function ordPick(cur){
+  var k=O.pk||'all';
+  return '<div class="opg-pk">'+sortSel('o-pk',k,[['all','All orders'],['common','Common orders'],['cco','CCO orders']],'Kind')+'<button class="btn btn-ghost btn-sm" type="button" data-act="o-sw">'+(O.sw?'Hide the list':'Switch order')+'</button></div>';
+}
+function ordSwitch(cur){
+  if(!O.sw)return '';
   var L=O.list.slice().sort(cmpDate('created_at','new')),k=O.pk||'all',isC=function(o){return o.item==='CCO'};
-  var f=L.filter(function(o){return k==='all'||(k==='cco')===isC(o)||o.id===cur.id});
-  return '<div class="opg-pk">'+sortSel('o-pk',k,[['all','All orders'],['common','Common orders'],['cco','CCO orders']],'Kind')+sortSel('o-pick',String(cur.id),f.map(function(o){return [String(o.id),(isC(o)?'CCO':'Common')+' #'+o.id+'  ·  '+(o.name||'')+'  ·  '+(o.plan||'')+'  ·  PKR '+Number(o.amount).toLocaleString('en-US')+'  ·  '+o.status]}),'Pick an order')+'</div>';
+  var f=L.filter(function(o){return k==='all'||(k==='cco')===isC(o)});
+  return '<div class="opg-sw ad-tablewrap"><table class="ad-table u-table od-table"><thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Amount</th><th>Status</th><th>Placed</th><th></th></tr></thead><tbody>'+f.map(function(o){return ordRow(o).replace('class="od-row"','class="od-row'+(o.id===cur.id?' od-cur':'')+'"')}).join('')+'</tbody></table></div>';
 }
 function ordSide(){
   var o=O.open&&O.list.filter(function(r){return r.id===O.open})[0];if(!o)return '';
@@ -1148,16 +1153,16 @@ function ordSide(){
   var files=x&&x.files||[],img=/\.(png|jpe?g|gif|webp|avif|svg)$/i,pics=files.filter(function(f){return img.test(f.name||'')}),oth=files.filter(function(f){return !img.test(f.name||'')});
   var mb=function(f){return Math.max(0.1,Math.round((+f.size||0)/104857.6)/10)+' MB'};
   var acts='<div class="opg-act">'+(o.status!=='paid'?'<button class="btn btn-solid btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="paid">Mark paid</button>':'')+(o.status!=='cancelled'?'<button class="btn btn-ghost btn-sm" type="button" data-act="o-set" data-id="'+o.id+'" data-s="cancelled">Cancel order</button>':'')+'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="o-del" data-id="'+o.id+'">Delete</button></div>';
-  return '<div class="opg"><div class="opg-h"><button class="btn btn-ghost btn-sm" type="button" data-act="o-close">&larr; All orders</button><div class="opg-t"><h2>Order #'+o.id+'</h2><p>'+esc(uAgo(o.created_at))+(okey(o,x)?' · '+esc(okey(o,x)):'')+'</p></div>'+chipText(o.status)+acts+ordPick(o)+'</div><div class="op-b">'+
+  return '<div class="opg"><div class="opg-h"><div class="opg-t"><h2>Order #'+o.id+'</h2><p>'+esc(uAgo(o.created_at))+(okey(o,x)?' · '+esc(okey(o,x)):'')+'</p></div>'+chipText(o.status)+acts+ordPick(o)+'</div>'+ordSwitch(o)+'<div class="op-b"><div class="op-l">'+
    '<section><h4>Customer</h4><div class="op-who">'+avatarHtml(p.photo,o.name)+'<div><b>'+esc(o.name)+'</b><small class="od-real">'+(p.email?'Account: '+esc(p.email):'Account e-mail not available')+'</small></div></div><div class="op-g">'+m('Name',esc(o.name))+m('Email (typed at checkout)',esc(o.email))+(p.email?'<div class="op-f dim"><span>Account e-mail</span><b>'+esc(p.email)+'</b></div>':'')+m('Phone',esc(o.phone))+'</div></section>'+
    '<section><h4>Payment</h4><div class="op-g">'+m('Total','PKR '+Number(o.amount).toLocaleString('en-US'))+m('Method',esc(o.method))+m('Reference',esc(o.reference))+(o.points_used?m('Points used',o.points_used+' (PKR '+Number(o.discount).toLocaleString('en-US')+' off)'):'')+'</div>'+originLine(o)+'</section>'+
    '<section><h4>Order</h4><div class="op-g">'+m('Kind',isC?'Create Custom Order':'Common order')+m('Item',esc(o.plan))+m('Order Key',okey(o,x)?'<code>'+esc(okey(o,x))+'</code>':'')+m('Note',esc(o.note))+(x&&x.cancel_reason?m('Cancelled by customer',esc(x.cancel_reason)):'')+(x&&x.rating?m('Customer rating',(window.SKRATE?SKRATE.html(x.rating,15)+' ':'')+x.rating):'')+(x&&x.rating_comment?m('Rating comment',esc(x.rating_comment)):'')+'</div></section>'+
-   estSec(o)+
+   '</div><div class="op-r">'+estSec(o)+
    (isC&&x?'<section><h4>Custom order brief</h4><p class="op-t">'+esc(x.title||'')+'</p><p class="op-d">'+esc(x.description||'')+'</p>'+
      '<h4>Uploaded files'+(files.length?' ('+files.length+')':'')+'</h4>'+(files.length?(pics.length?'<div class="op-pics">'+pics.map(function(f){return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer" title="'+esc(f.name)+'"><img src="'+esc(f.url)+'" alt="'+esc(f.name)+'" loading="lazy"></a>'}).join('')+'</div>':'')+(oth.length?'<ul class="op-files">'+oth.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(f.name)+'</b><span>'+mb(f)+'</span></a></li>'}).join('')+'</ul>':''):'<p class="ad-muted">No files were uploaded.</p>')+'</section>':'')+
    '<section><h4>Files for the customer</h4>'+(isC?'<p class="op-d">Upload the finished files here. Then press <b>Send download link</b>.</p>':'<p class="op-d">Projects bought: <span class="dl-items" data-oi="'+o.id+'">…</span>. Their files are packed into a zip automatically. You can add extra files here too.</p>')+dlBox('order',String(o.id),'Orders/order-'+((x&&x.order_key)||o.id))+(o.status==='paid'?'<div class="ad-btns" style="justify-content:flex-start;margin-top:.6rem"><button class="btn btn-solid btn-sm" type="button" data-act="o-sendfiles" data-id="'+o.id+'">Send download link</button></div>':'<p class="op-d">Mark the order paid first, then you can send the download link.</p>')+'</section>'+
    '<section><h4>Tracking steps</h4>'+trkCell(o)+'</section>'+
-   chatSec(o)+'</div></div>';
+   chatSec(o)+'</div></div></div>';
 }
 /* delivery time of one order (the customer sees "Estimated delivery") */
 function estSec(o){
@@ -1360,6 +1365,7 @@ function renderApp(){
   delete document.body.dataset.studio;
   acts.innerHTML='<a class="btn btn-ghost btn-sm" href="'+SITE+'" target="_blank" rel="noopener">Preview site</a><button class="btn btn-solid btn-sm" type="button" data-act="publish" title="Choose where to save the file that makes your changes live">'+(rankOf()==='vadmin'?'Send for approval':'Publish')+(dirty()?' •':'')+'</button><button class="btn btn-ghost btn-sm" type="button" data-act="logout">Log out</button>';
   var oldBk=document.getElementById('up-bk');if(oldBk)oldBk.remove();
+  if(ui.tab==='orders'&&O.open){var ob=document.querySelector('.ad-bar');if(ob)ob.insertAdjacentHTML('afterbegin','<button class="up-bk up-bk-t" id="up-bk" type="button" data-act="o-close" aria-label="Back to all orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>All orders</span></button>')}
   if(ui.tab==='uploads'&&LV.state==='ready'&&Object.keys(UP.open).some(function(k){return UP.open[k]})){var bb=document.querySelector('.ad-bar');if(bb)bb.insertAdjacentHTML('afterbegin','<button class="up-bk" id="up-bk" type="button" data-act="up-closeall" aria-label="Back to the card list" title="Back to the card list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>')}
   acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-pal" aria-label="Admin colours" title="Admin colours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
@@ -2191,8 +2197,9 @@ function onClick(e){
   if(a&&a.indexOf('es-')===0){estAct(a,t);return}
   if(a&&a.indexOf('rs-')===0){rsAct(a,t);return}
   if(a&&a.indexOf('oc-')===0){chAct(a,t);return}
-  if(a==='o-open'){O.open=+t.dataset.id;renderApp();return}
-  if(a==='o-close'){O.open=null;renderApp();return}
+  if(a==='o-open'){O.open=+t.dataset.id;O.sw=false;renderApp();return}
+  if(a==='o-sw'){O.sw=!O.sw;renderApp();return}
+  if(a==='o-close'){O.open=null;O.sw=false;renderApp();return}
   if(a==='o-hist'){O.hist=true;O.hl=null;renderApp();return}
   if(a==='o-hist-x'){O.hist=false;renderApp();return}
   if(a==='o-sort'){O.sort=O.sort==='old'?'new':'old';renderApp();return}
@@ -2349,8 +2356,7 @@ app.addEventListener('change',function(e){
   if(t.name==='ch-mu'&&O.open){chS(O.open).form.multi=t.value==='1';return}
   if(t.id==='o-stsel'){O.st=t.value;renderApp();return}
   if(t.id==='o-pk'){O.pk=t.value;var cc=O.list.filter(function(o){return t.value==='all'||(t.value==='cco')===(o.item==='CCO')})[0];if(cc)O.open=cc.id;renderApp();return}
-  if(t.id==='o-pick'){O.open=+t.value;renderApp();return}
-  if(t.id==='o-st'){O.st=t.value;renderApp();return}
+    if(t.id==='o-st'){O.st=t.value;renderApp();return}
   if(t.id==='o-sort'){O.sort=t.value;renderApp();return}
   var s=t.closest&&t.closest('.u-role');if(s){uAct(uApi('admin_set_role',{uid:s.dataset.id,new_role:s.value}),'Access updated.');return}
   if(t.id==='imp'&&t.files&&t.files[0]){
