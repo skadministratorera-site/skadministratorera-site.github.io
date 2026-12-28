@@ -584,7 +584,7 @@ function googleStep(code,bad,busy,close){
 
 
 /* ---------------- logged-in app ---------------- */
-var NAVI={"activity": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","store": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/>", "notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
+var NAVI={"fees": "<path d=\"M12 3v18M16.5 7.5c-.8-1.4-2.4-2-4.5-2-2.6 0-4 1.1-4 2.8 0 4 9 1.7 9 6 0 1.8-1.6 3-4.5 3-2.3 0-4-.8-4.8-2.4\"/>","activity": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","store": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"/>", "notify": "<path d=\"M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/>", "app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "analysis": "<path d=\"M4 20V10M10 20V4M16 20v-8M22 20H2\"/>", "feedback": "<path d=\"M4 4h16v12H8l-4 4z\"/>", "points": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>", "orders": "<path d=\"M6 3h12l2 5v12H4V8z\"/><path d=\"M4 8h16M9 12h6\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.6\"/><path d=\"M16 14.2c3 .1 5 2 5 5.3\"/>", "overview": "<path d=\"M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z\"/>", "content": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"6\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"18\" height=\"6\" rx=\"1\"/>", "pages": "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2\"/>", "publish": "<path d=\"M12 16V4M7 9l5-5 5 5M4 20h16\"/>", "security": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 018 0v3\"/>", "admins": "<path d=\"M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z\"/><path d=\"M8.6 12.2l2.4 2.4 4.4-4.8\"/>"};
 
 /* ---------------- users (needs Supabase + supabase-admin.sql and supabase-owner.sql) ---------------- */
 var U={state:'idle',list:[],q:'',open:null,err:'',who:'all',st:'all',sort:'new'};
@@ -1288,9 +1288,9 @@ function fbMenu(btn,id){
   });
 }
 function cnt(on,n){return on&&n>0?'<i>'+n+'</i>':''}
-var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['uploads','Uploads'],['activity','Activity'],['admins','Owner and admins'],['security','Security'],['reset','Reset and backup']];
+var TABS=[['overview','Overview'],['analysis','Analysis'],['orders','Orders'],['fees','Charges / Fees'],['points','Points'],['notify','Notifications'],['feedback','Feedback'],['app','App'],['store','Apps'],['users','Users'],['chat','Chat'],['requests','Requests'],['team','Team'],['live','Website control'],['uploads','Uploads'],['activity','Activity'],['admins','Owner and admins'],['security','Security'],['reset','Reset and backup']];
 NAVI.reset='<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>';NAVI.uploads='<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 5M12 21v-3"/>';NAVI.chat='<path d="M4 5h16v11H9l-5 4z"/>';NAVI.requests='<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>';NAVI.live='<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';NAVI.team='<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>';NAVI.profile='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>';
-var TABPERM={uploads:['content'],analysis:['analysis','orders','points'],orders:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content','pages']};
+var TABPERM={uploads:['content'],analysis:['analysis','orders','points'],orders:['orders'],fees:['orders'],points:['points'],notify:['notify'],feedback:['feedback'],content:['content'],pages:['pages'],app:['app'],store:['store'],users:['users'],settings:['pages'],publish:['content','pages'],live:['content','pages']};
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
   if(ME&&ME.is_owner)return id!=='team';
@@ -1372,7 +1372,7 @@ function renderApp(){
   if(ui.tab==='uploads'&&LV.state==='ready'&&Object.keys(UP.open).some(function(k){return UP.open[k]})){var bb=document.querySelector('.ad-bar');if(bb)bb.insertAdjacentHTML('afterbegin','<button class="up-bk" id="up-bk" type="button" data-act="up-closeall" aria-label="Back to the card list" title="Back to the card list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>')}
   acts.insertAdjacentHTML('afterbegin','<button class="th-sw" type="button" data-act="v-pal" aria-label="Admin colours" title="Admin colours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><button class="th-sw" type="button" data-act="v-theme" aria-label="Switch between light and dark" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>'+bellBtn()+'<button class="btn btn-ghost btn-sm" type="button" data-act="v-size" title="Make the admin page smaller or bigger">Size</button>');
   var ptl=document.getElementById('ad-pt');if(ptl){var tt=TABS.filter(function(t){return t[0]===ui.tab})[0];ptl.textContent=tt?tt[1]:'Profile'}
-  var GRP=[['Overview',['overview','analysis']],['Business',['orders','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security','reset']]];
+  var GRP=[['Overview',['overview','analysis']],['Business',['orders','fees','points','store','app']],['People',['users','chat','requests','feedback','notify','team']],['Website',['live','uploads']],['Account',['activity','admins','security','reset']]];
   var navBadge=function(id){var cn=id==='chat'?chatUnread():0;if(cn)return '<em class="cn">'+cn+'</em>';if(id==='feedback'&&ui.tab!=='feedback'&&fbNew())return '<em class="dot">•</em>';return (id==='live'&&dirty())?'<em class="dot">•</em>':(id==='admins'&&ME&&ME.is_owner&&accAlerts()?'<em>'+accAlerts()+'</em>':'')};
   var logoSvg=(document.querySelector('.ad-logo svg')||{outerHTML:''}).outerHTML;
   var nav='<aside class="ad-nav" aria-label="Admin sections"><div class="sb-top"><a class="sb-logo" href="#" data-tab="overview" aria-label="SK, home">'+logoSvg+'<span class="sb-name"><b>SkillsKnowledge</b><small>Admin</small></span></a>'+
@@ -1381,7 +1381,7 @@ function renderApp(){
       return '<div class="sb-g"><p class="sb-l">'+g[0]+'</p>'+items.map(function(t){return '<button type="button" class="sb-i" data-tab="'+t[0]+'" title="'+esc(t[1])+'"'+(ui.tab===t[0]?' aria-current="true"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+NAVI[t[0]]+'</svg><span>'+esc(t[1])+'</span>'+navBadge(t[0])+'</button>'}).join('')+'</div>'}).join('')+'</div>'+
     (canTab('content')?'<div class="sb-ideg"><button type="button" class="sb-i sb-ide" data-tab="content" title="IDE: lists, texts and code of the website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>IDE</span></button></div>':'')+
     '<button type="button" class="sb-me" data-tab="profile" title="'+esc(ME.last_login?'Last login '+dtFmt(ME.last_login):'First login')+'" aria-label="Profile settings">'+avatarHtml(PRF.av!==undefined?PRF.av:(PRF.d&&PRF.d.avatar)||'',meName())+'<span><b>'+esc(meName())+'</b><small>'+esc(RANKN[rankOf()])+'</small></span></button></aside>';
-  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()},orders:tabOrders,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,reset:tabReset,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
+  var main=pend?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':msgHtml()+({overview:tabOverview,content:tabContent,pages:tabPages,app:tabApp,store:tabStore,users:tabUsers,analysis:function(){return tabAnalysis()},orders:tabOrders,fees:tabFees,points:tabPoints,notify:tabNotify,feedback:tabFeedback,settings:tabSettings,publish:tabPublish,admins:tabAdmins,activity:tabActivity,security:tabSecurity,reset:tabReset,chat:tabChat,requests:tabRequests,team:tabTeam,live:tabLive,uploads:tabUploads,profile:tabProfile})[ui.tab]();
   var shell=app.querySelector('.ad-shell'),oldNav=shell&&shell.querySelector('.ad-nav'),mainEl=shell&&shell.querySelector('.ad-main');
   if(oldNav&&mainEl&&app.dataset.shell==='1'){
     /* the side panel is only touched when its own text changed, so it never jumps */
@@ -1834,10 +1834,10 @@ function tabAdmins(){
 }
 
 /* ---------------- activity: last online and important changes ---------------- */
-var AC={state:'idle',who:null,pres:[],list:[],err:''};
+var AC={state:'idle',who:null,pres:[],list:[],err:'',marks:[]};
 function loadAct(){
   AC.state='loading';
-  Promise.all([uApi('admin_presence_list'),uApi('admin_activity_list',{p_admin:AC.who||null,p_limit:150})]).then(function(r){AC.pres=r[0]||[];AC.list=r[1]||[];AC.state='ready';if(ui.tab==='activity')renderApp()},
+  Promise.all([uApi('admin_presence_list'),uApi('admin_activity_list',{p_admin:AC.who||null,p_limit:150}),uApi('admin_activity_marks').catch(function(){return []})]).then(function(r){AC.pres=r[0]||[];AC.marks=r[2]||[];var meP=AC.pres.filter(function(p){return p.me})[0],tid=AC.who||(meP&&meP.id),mk=AC.marks.filter(function(m){return m.admin===tid})[0];AC.list=(r[1]||[]).filter(function(x){return !mk||new Date(x.created_at)>new Date(mk.at)});AC.state='ready';if(ui.tab==='activity')renderApp()},
     function(e){AC.state=e.status===404||/does not exist|schema cache/i.test(e.message||'')?'nosql':'error';AC.err=e.message||'';if(ui.tab==='activity')renderApp()});
 }
 function tabActivity(){
@@ -1850,7 +1850,7 @@ function tabActivity(){
   var who=P.length>1?'<div class="ad-card"><h2>Admins</h2><ul class="ac-who">'+P.map(function(p){var on=isOnline(p),sel=(AC.who?AC.who===p.id:p.me);
     return '<li><button type="button" class="ac-p'+(sel?' sel':'')+'" data-act="ac-pick" data-id="'+(p.me?'':esc(p.id))+'"><span class="ac-av">'+esc((p.name||'?').slice(0,1).toUpperCase())+'<i class="on-dot'+(on?' on':'')+'"></i></span><span class="ac-n"><b>'+esc(p.name)+(p.me?' (you)':'')+(p.owner?' &middot; Owner':'')+'</b><small>'+(on?'Online now':'Last online '+esc(uAgo(p.last_seen)))+'</small></span></button></li>'}).join('')+'</ul></div>':'';
   var L=AC.list,rows=L.length?'<ul class="ac-tl">'+L.map(function(x){return '<li><i></i><div><b>'+esc(x.action)+'</b>'+(x.detail?'<span>'+esc(x.detail)+'</span>':'')+'<small>'+esc(dtFmt(x.created_at))+' &middot; '+esc(uAgo(x.created_at))+'</small></div></li>'}).join('')+'</ul>':'<p class="ad-muted">No important changes recorded yet.</p>';
-  return h+who+'<div class="ad-card"><h2>History'+(AC.who&&cur?' of '+esc(cur.name):'')+'</h2><p class="ad-muted">Important changes only: blocks, rights, orders, points, publishing and similar. Newest first.</p>'+rows+'</div>';
+  return h+who+'<div class="ad-card"><div class="ad-btns" style="justify-content:space-between;margin:0"><h2 style="margin:0">History'+(AC.who&&cur?' of '+esc(cur.name):'')+'</h2>'+(L.length?'<button class="btn btn-ghost btn-sm u-danger" type="button" data-act="ac-clear">Clear history</button>':'')+'</div><p class="ad-muted">Important changes only: blocks, rights, orders, points, publishing and similar. Newest first.</p>'+rows+'</div>';
 }
 
 /* ---------------- security tab (owner only): the first login screen ---------------- */
@@ -2151,6 +2151,8 @@ function onClick(e){
   if(a==='na-tg'){var bx=t.closest('.na-box'),o2=!bx.classList.contains('open');bx.classList.toggle('open',o2);t.setAttribute('aria-expanded',o2?'true':'false');try{localStorage.setItem('sk_na_open',o2?'1':'0')}catch(e){}return}
   if(a==='na-ct'){if(e.target.closest('.na-sw'))return;var cd=t.closest('.na-card'),o3=!cd.classList.contains('open');cd.classList.toggle('open',o3);t.setAttribute('aria-expanded',o3?'true':'false');var m3=naOpenSet();m3[cd.dataset.na]=o3?1:0;try{localStorage.setItem('sk_na_cards',JSON.stringify(m3))}catch(x){}return}
   if(a==='na-del'){var did=+t.dataset.id;if(!did){NT.draft=false;renderApp();return}ask('Delete this automatic message? People who already got it keep it.','Delete',true).then(function(ok){if(ok)uApi('admin_notify_auto_delete',{p_id:did}).then(function(){flash('Deleted.');loadNotify()},function(er){flash(er.message||'Failed.','err')})});return}
+  if(a==='ac-clear'){var meP=AC.pres.filter(function(p){return p.me})[0],own=!AC.who||(meP&&AC.who===meP.id),perm=own&&ME&&ME.is_owner;
+    ask(perm?'Clear your own history for good? This cannot be undone.':(own?'Clear this history on your side? The owner still keeps it.':'Clear this admin\'s history on your side only? The admin and other people still keep it.'),'Clear',true).then(function(ok){if(!ok)return;uApi('admin_activity_clear',{p_admin:own?null:AC.who}).then(function(){flash('Cleared.');loadAct()},function(er){flash(fail(er),'err')})});return}
   if(a==='fee-add'){FEE.draft=true;renderApp();return}
   if(a==='fee-reload'){FEE.list=undefined;FEE.err='';renderApp();return}
   if(a==='fee-save'){var fi=t.dataset.id,fg=function(p){return document.getElementById('fe-'+p+'-'+fi)};
@@ -2743,7 +2745,7 @@ var LV_ICON={fees:'<path d="M12 3v18M16.5 7.5c-.8-1.4-2.4-2-4.5-2-2.6 0-4 1.1-4 
 /* every website setting lives here, in groups, so nothing is edited in two places */
 function lvGroups(){
   var own=ME&&ME.is_owner,P=(ME&&ME.perms)||[],has=function(x){return own||P.indexOf(x)>-1};
-  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['fees','Charges / Fees',has('content')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
+  return [['Pages and text',[['show','Show or hide',has('pages')],['texts','Texts and numbers',has('pages')],['lists','Lists overview',has('content')],['social','Social links',has('content')],['bars','Home bars',has('content')]]],
     ['Look and feel',[['colours','Background colours',has('content')],['intro','Intro video',has('content')],['ntf','Message panel design',has('content')]]],
     ['Go live',[['publish','Publish',has('content')||has('pages')],['shutdown','Shutdown',!!own]]]].map(function(g){return [g[0],g[1].filter(function(x){return x[2]})]}).filter(function(g){return g[1].length});
 }
@@ -2757,11 +2759,30 @@ function feeCard(r){
     '<label class="na-chk"><input type="checkbox" id="fe-o-'+id+'"'+(r.enabled===false?'':' checked')+'> Switched on</label></div>'+
     '<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="fee-save" data-id="'+id+'">Save</button><button class="btn btn-ghost btn-sm u-danger" type="button" data-act="fee-del" data-id="'+id+'">Remove</button></div></div>';
 }
-function lvFees(){
-  if(FEE.list===undefined)feeLoad();
-  var L=FEE.list;
-  return '<div class="ad-card"><h3>Charges / Fees</h3><p class="ad-muted">Extra charges that are added to every <b>new</b> order. The customer sees each one in the checkout summary with its big heading and small text. The server adds them itself, so the browser cannot remove them. Orders that already exist do not change. Always test with one small order after you change something.</p>'+(FEE.err?'<p class="ad-msg warn">'+esc(FEE.err)+'</p>':'')+'</div>'+(L===undefined||L===null?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':(L.map(feeCard).join('')+(FEE.draft?feeCard({id:null,kind:'both',enabled:true}):'')+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-ghost btn-sm" type="button" data-act="fee-add">+ Add a charge</button><button class="btn btn-ghost btn-sm" type="button" data-act="fee-reload">Refresh</button></div>'));
+FEE.pk='common';FEE.pp=5000;
+function feeRows(){
+  /* what the customer would see: saved rows, with whatever is typed in the boxes right now */
+  var out=[],L=(FEE.list||[]).slice();if(FEE.draft)L.push({id:null,kind:'both',enabled:true});
+  L.forEach(function(r){var id=r.id==null?'new':r.id,g=function(p){return document.getElementById('fe-'+p+'-'+id)};
+    var big=g('b')?g('b').value:r.big,sm=g('s')?g('s').value:r.small,am=g('a')?Number(g('a').value):Number(r.amount),pc=g('t')?g('t').value==='1':!!r.pct,kd=g('k')?g('k').value:r.kind,on=g('o')?g('o').checked:r.enabled!==false;
+    if(on&&(kd==='both'||kd===(FEE.pk==='cco'?'cco':'common'))&&big)out.push({big:big,small:sm,amount:am||0,pct:pc})});
+  return out;
 }
+function feePreview(){
+  var base=Math.max(0,Math.round(+FEE.pp||0)),rows=feeRows(),tot=base,money=function(n){return 'PKR '+Math.round(n).toLocaleString('en-US')};
+  var lines=rows.map(function(f){var a=f.pct?Math.round(base*f.amount/100):Math.round(f.amount);tot+=a;return '<div class="fp-l"><span><b>'+esc(f.big)+'</b>'+(f.small?'<small>'+esc(f.small)+'</small>':'')+'</span><b>'+(f.pct?esc(f.amount)+'% · ':'')+money(a)+'</b></div>'}).join('');
+  return '<div class="fp-box"><h4>Order summary</h4><div class="fp-l"><span><b>'+(FEE.pk==='cco'?'CCO':'Sample order')+'</b></span><b>'+money(base)+'</b></div>'+lines+'<div class="fp-l fp-t"><span><b>Total</b></span><b>'+money(tot)+'</b></div></div>';
+}
+function feeRefresh(){var e=document.getElementById('fe-pv');if(e)e.innerHTML=feePreview()}
+function tabFees(){
+  var h='<header class="ad-head"><div><h1>Charges / Fees</h1><p class="ad-muted">Extra charges added to every <b>new</b> order. The customer sees each one in the checkout summary with its big heading and small text. The server adds them itself, so the browser cannot remove them. Old orders do not change. Always test with one small order after a change.</p></div></header>';
+  if(FEE.list===undefined)feeLoad();
+  var L=FEE.list,left=(FEE.err?'<p class="ad-msg warn">'+esc(FEE.err)+'</p>':'')+(L===undefined||L===null?'<div class="ad-card"><p class="ad-muted">Loading…</p></div>':(L.map(feeCard).join('')+(FEE.draft?feeCard({id:null,kind:'both',enabled:true}):'')+'<div class="ad-btns" style="justify-content:flex-start"><button class="btn btn-solid btn-sm" type="button" data-act="fee-add">+ Add a charge</button><button class="btn btn-ghost btn-sm" type="button" data-act="fee-reload">Refresh</button></div>'));
+  var right='<div class="fe-side ad-card"><h3>Live preview</h3><p class="ad-muted">This is how the checkout summary looks while you type.</p><div class="fe-ctl"><label class="f">Order kind<select id="fe-pk"><option value="common"'+(FEE.pk==='common'?' selected':'')+'>Common order (CO)</option><option value="cco"'+(FEE.pk==='cco'?' selected':'')+'>CCO</option></select></label><label class="f">Sample price (PKR)<input id="fe-pp" type="number" min="0" value="'+FEE.pp+'"></label></div><div id="fe-pv">'+feePreview()+'</div></div>';
+  return h+'<div class="fe-grid"><div class="fe-left">'+left+'</div>'+right+'</div>';
+}
+document.addEventListener('input',function(e){var i=e.target&&e.target.id;if(i&&(i.indexOf('fe-')===0)){if(i==='fe-pp')FEE.pp=+e.target.value||0;feeRefresh()}});
+document.addEventListener('change',function(e){var i=e.target&&e.target.id;if(i&&i.indexOf('fe-')===0){if(i==='fe-pk')FEE.pk=e.target.value;feeRefresh()}});
 var LV_NEEDS={show:1,colours:1,editor:1,social:1,bars:1,intro:1,ntf:1,shutdown:1};
 function tabLive(){
   var h='<header class="ad-head"><div><h1>Website control</h1><p class="ad-muted">Every setting for the website is here. Some changes are live in about a minute. Others are saved as a draft until you publish.</p></div></header>';
@@ -2771,7 +2792,7 @@ function tabLive(){
   var note='<p class="ad-msg ok" id="lv-note" role="status" hidden></p>',body;
   if(LV_NEEDS[LV.sub]&&LV.state!=='ready'){
     if(LV.state==='idle'){lvLoad();body=stateCard('','loading')}else body=stateCard('',LV.state,LV.err,'Website control','lv-refresh');
-  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown,fees:lvFees})[LV.sub]();
+  }else body=({show:lvShow,texts:tabSettings,editor:lvEditor,lists:lvLists,social:lvSocial,bars:lvBars,colours:lvColours,intro:lvIntro,ntf:lvNtf,publish:tabPublish,shutdown:lvShutdown})[LV.sub]();
   return h+nav+note+'<div class="wc-body" data-sub="'+LV.sub+'">'+body+'</div>';
 }
 function lvShow(){return tabPages()+lvParts()}
@@ -3026,7 +3047,7 @@ function dmOf(id){return CH.ov.dms.filter(function(d){return d.peer===id})[0]}
 var CHACT=null;
 function chActLoad(){if(!CHACT){try{CHACT=JSON.parse(localStorage.getItem('sk_ch_act')||'{}')||{}}catch(e){CHACT={}}}return CHACT}
 function chRow(k,id){return k==='u'?dmOf(id):CH.ov.groups.filter(function(x){return x.id===+id})[0]}
-function chAct(k,id){var r=chRow(k,id),A=chActLoad(),e=A[k+id]||{},t=r&&(r.last_at||r.last_time||r.last_created_at||r.updated_at);t=t?new Date(t).getTime():0;return Math.max(t||0,e.t||0)}
+function chTime(k,id){var r=chRow(k,id),A=chActLoad(),e=A[k+id]||{},t=r&&(r.last_at||r.last_time||r.last_created_at||r.updated_at);t=t?new Date(t).getTime():0;return Math.max(t||0,e.t||0)}
 /* remember when a conversation last changed (newest message on top, even if the server sends no time) */
 function chStamp(){var A=chActLoad(),ch=false,now=Date.now();
   ((CH.ov&&CH.ov.dms)||[]).forEach(function(d){var k='u'+d.peer,sig=(d.last_body||'')+'|'+(d.unread||0),e=A[k];if(!e){A[k]={sig:sig,t:(d.last_body?1:0)};ch=true}else if(e.sig!==sig){A[k]={sig:sig,t:now};ch=true}});
@@ -3113,9 +3134,9 @@ function chPreview(max){var file=CH.imgFile,er=document.getElementById('ch-err')
 function chatList(){
   var me=CH.people.filter(function(p){return p.me})[0];
   chStamp();
-  var ppl=CH.people.filter(function(p){return !p.me}).sort(function(a,b){return chAct('u',b.id)-chAct('u',a.id)||String(a.name).localeCompare(b.name)}).map(function(p){var d=dmOf(p.id),on=CH.sel&&CH.sel.k==='u'&&CH.sel.id===p.id;
+  var ppl=CH.people.filter(function(p){return !p.me}).sort(function(a,b){return chTime('u',b.id)-chTime('u',a.id)||String(a.name).localeCompare(b.name)}).map(function(p){var d=dmOf(p.id),on=CH.sel&&CH.sel.k==='u'&&CH.sel.id===p.id;
     return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="u" data-id="'+esc(p.id)+'">'+avatarHtml(p.avatar,p.name)+'<span><b>'+esc(p.name)+' '+vbOf(p.rank)+'</b><i>'+esc(d?d.last_body:RANKN[p.rank])+'</i></span>'+(d&&d.unread>0?'<u>'+d.unread+'</u>':'')+'</button>'}).join('');
-  var grp=CH.ov.groups.slice().sort(function(a,b){return chAct('g',b.id)-chAct('g',a.id)}).map(function(g){var on=CH.sel&&CH.sel.k==='g'&&+CH.sel.id===g.id;
+  var grp=CH.ov.groups.slice().sort(function(a,b){return chTime('g',b.id)-chTime('g',a.id)}).map(function(g){var on=CH.sel&&CH.sel.k==='g'&&+CH.sel.id===g.id;
     return '<button type="button" class="ch-i'+(on?' on':'')+'" data-act="ch-open" data-k="g" data-id="'+g.id+'">'+chGAv(g)+'<span><b>'+esc(g.name)+'</b><i>'+(g.member?esc(g.last_body||g.members+' members'):'Not a member · '+g.members+' members')+'</i></span>'+(g.unread>0?'<u>'+g.unread+'</u>':'')+'</button>'}).join('');
   return '<h4>People <span><button type="button" class="ad-link" data-act="ch-set">Settings</button>'+(rankOf()==='owner'?' <button type="button" class="ad-link" data-act="ch-reps">Reports'+((CH.ov.reports|0)?' ('+(CH.ov.reports|0)+')':'')+'</button>':'')+'</span></h4>'+(ppl||'<p class="ad-muted">No other admins yet.</p>')+'<h4>Groups <button type="button" class="ad-link" data-act="ch-new">New group</button></h4>'+(grp||'<p class="ad-muted">No groups yet.</p>');
 }
@@ -3609,15 +3630,17 @@ function upFile(e){
   upNext();
 }
 function upNext(){if(!UPQ.length||PE)return;var q=UPQ.shift();upOpenFile(q.f,q.id,q.mode,null)}
-function upOpenFile(f,id,mode,gi){
+function upOpenFile(f,id,mode,gi,saved){
   if(!/^image\//.test(f.type)){lvNote('Please choose a picture file.',true);return}
   var u=URL.createObjectURL(f),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(u);lvNote('That picture could not be read.',true)};
   img.onload=function(){var r=Math.min(1,1600/Math.max(img.width,img.height));
-    PE={gi:gi,mode:mode,gal:mode==='gal',file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{}};
+    PE={gi:gi,mode:mode,gal:mode==='gal',file:f,id:id,img:img,url:u,rot:0,flip:false,z:1,ox:0,oy:0,W:Math.round(img.width*r),H:Math.round(img.height*r),lock:true,br:100,ct:100,wm:upEffWm(id),png:false,q:85,logo:{},src:saved&&saved.src||'',oldUrl:saved&&saved.url||''};
+    if(saved&&saved.st){var S0=saved.st;['rot','flip','z','ox','oy','br','ct','W','H','png','q'].forEach(function(k){if(S0[k]!==undefined)P_set(k,S0[k])});if(S0.wm)PE.wm=Object.assign(PE.wm,S0.wm)}
     peOpen()};
   img.src=u;
 }
+function P_set(k,v){PE[k]=v}
 function upCats(txt){return String(txt||'').split('\n').map(function(l){var m=l.split(':'),n=m[0].trim();return n?{n:n,s:(m.slice(1).join(':')||'').split(',').map(function(x){return x.trim()}).filter(Boolean)}:null}).filter(Boolean)}
 function upCatFields(s){
   var d=upGet(),tree=upCats(d.cfg['cats_'+(s.page||'home')]);
@@ -3647,6 +3670,8 @@ function upPicsModal(id){
 function upEditPic(id,gi){
   var d=upGet(),i=upFindIn(d,id);if(i<0)return;var u=upPics(d.slots[i])[gi];if(!u)return;
   lvNote('Opening the picture…');
+  var sg0=d.slots[i],ed0=sg0.ed&&sg0.ed[u];
+  if(ed0&&ed0.src){fetch(ed0.src,{mode:'cors'}).then(function(r){if(!r.ok)throw new Error('x');return r.blob()}).then(function(bl){upOpenFile(new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),id,false,gi,{src:ed0.src,st:ed0.st,url:u})},function(){lvNote('The original picture is missing. Remove it and upload it again.',true)});return}
   fetch(u,{mode:'cors'}).then(function(r){if(!r.ok)throw new Error('x');return r.blob()}).then(function(bl){upOpenFile(new File([bl],'picture.jpg',{type:bl.type||'image/jpeg'}),id,false,gi)},function(){lvNote('This picture could not be opened for editing. Remove it and upload it again.',true)});
 }
 function upEffWm(id){var d=upGet(),i=upFindIn(d,id),w=(i>-1&&d.slots[i].wm)?d.slots[i].wm:d.cfg.wm;return {on:!!w.on,col:'#ffffff',pos:w.pos||'br',size:+w.size||18,op:+w.op||60,img:w.img||''}}
@@ -3658,8 +3683,14 @@ function peDraw(){
   x.save();try{x.filter='brightness('+P.br+'%) contrast('+P.ct+'%)'}catch(er){}
   x.translate(W/2+P.ox,H/2+P.oy);x.rotate(P.rot*Math.PI/2);if(P.flip)x.scale(-1,1);x.scale(s,s);x.drawImage(P.img,-P.img.width/2,-P.img.height/2);x.restore();
   if(P.wm.on)peLogo(function(lg){
-    var w=W*P.wm.size/100,h=w*lg.naturalHeight/lg.naturalWidth||w*.714,m=W*.03,p=P.wm.pos,X=p[1]==='l'?m:p[1]==='r'?W-w-m:(W-w)/2,Y=p[0]==='t'?m:p[0]==='b'?H-h-m:(H-h)/2;
-    x.save();x.globalAlpha=P.wm.op/100;x.drawImage(lg,X,Y,w,h);x.restore()});
+    var wm=P.wm,w=W*wm.size/100,h=w*lg.naturalHeight/lg.naturalWidth||w*.714,m=W*.03,p=wm.pos||'br';
+    if(wm.text){x.save();x.font='800 '+Math.round(w/Math.max(3,wm.text.length*.62))*1.0+'px Arial,sans-serif';var tw=x.measureText(wm.text).width;w=tw;h=parseInt(x.font.replace(/[^0-9]/g,''),10)*1.1;x.restore()}
+    function one(cx,cy,rot){x.save();x.globalAlpha=wm.op/100;x.translate(cx,cy);x.rotate(rot||0);
+      if(wm.text){x.font='800 '+Math.round(h/1.1)+'px Arial,sans-serif';x.fillStyle=wm.col||'#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(wm.text,0,0)}else x.drawImage(lg,-w/2,-h/2,w,h);x.restore()}
+    if(wm.tile){var gx=w*1.9,gy=h*3.2,rot=-Math.PI/6,R=Math.sqrt(W*W+H*H);
+      x.save();x.translate(W/2,H/2);x.rotate(rot);for(var yy=-R,row=0;yy<R;yy+=gy,row++)for(var xx=-R+(row%2?gx/2:0);xx<R;xx+=gx){x.save();x.globalAlpha=wm.op/100;x.translate(xx,yy);if(wm.text){x.font='800 '+Math.round(h/1.1)+'px Arial,sans-serif';x.fillStyle=wm.col||'#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(wm.text,0,0)}else x.drawImage(lg,-w/2,-h/2,w,h);x.restore()}x.restore();P.wmBox=null;return}
+    var cx=wm.x!=null?wm.x*W:(p[1]==='l'?m+w/2:p[1]==='r'?W-w/2-m:W/2),cy=wm.y!=null?wm.y*H:(p[0]==='t'?m+h/2:p[0]==='b'?H-h/2-m:H/2);
+    one(cx,cy,0);P.wmBox={cx:cx,cy:cy,w:w,h:h}});
 }
 function peOpen(){
   var P=PE,b=document.createElement('div');b.className='md-back pe-back';P.box=b;
@@ -3672,9 +3703,10 @@ function peOpen(){
    '<div class="pe-sec"><b>Crop and turn</b><label>Zoom<input type="range" id="pe-z" min="30" max="400" value="100"></label><div class="pe-ar"><button type="button" class="btn btn-ghost" data-pe="rl">Turn left</button><button type="button" class="btn btn-ghost" data-pe="rr">Turn right</button><button type="button" class="btn btn-ghost" data-pe="fl">Flip</button><button type="button" class="btn btn-ghost" data-pe="rs">Reset</button></div></div>'+
    '<div class="pe-sec"><b>Colour</b><label>Brightness<input type="range" id="pe-br" min="50" max="150" value="100"></label><label>Contrast<input type="range" id="pe-ct" min="50" max="150" value="100"></label></div>'+
    '<div class="pe-sec"><b>Watermark ('+(P.wm.img?'your own picture':'your SK logo')+')</b><label class="up-ck"><input type="checkbox" id="pe-wm"'+(P.wm.on?' checked':'')+'> Add the watermark</label><div id="pe-wmo"'+(P.wm.on?'':' hidden')+'>'+
+     '<label class="up-ck"><input type="checkbox" id="pe-wt"'+(P.wm.tile?' checked':'')+'> Repeat it over the whole picture (like a PROOF stamp)</label><label>Or write words instead of the logo<input type="text" id="pe-wx" maxlength="24" value="'+esc(P.wm.text||'')+'" placeholder="For example PROOF"></label>'+
      '<div class="up-g2"><label'+(P.wm.img?' hidden':'')+'>Logo colour<select id="pe-wc"><option value="#ffffff">White</option><option value="#000000">Black</option></select></label><label>Size: <i id="pe-wsv">'+P.wm.size+'</i>%<input type="range" id="pe-ws" min="5" max="60" value="'+P.wm.size+'"></label></div>'+
      '<label>Brightness of the logo: <i id="pe-wov">'+P.wm.op+'</i>% (100 = full)<input type="range" id="pe-wo" min="5" max="100" value="'+P.wm.op+'"></label>'+
-     '<span class="up-lb">Position</span><div class="pe-pos">'+pos.map(function(r){return r.map(function(p){return '<button type="button" data-pe="pos" data-v="'+p+'"'+(p===P.wm.pos?' aria-current="true"':'')+'></button>'}).join('')}).join('')+'</div></div></div>'+
+     '<span class="up-lb">Position: drag the watermark on the picture, or press a square</span><div class="pe-pos">'+pos.map(function(r){return r.map(function(p){return '<button type="button" data-pe="pos" data-v="'+p+'"'+(p===P.wm.pos?' aria-current="true"':'')+'></button>'}).join('')}).join('')+'</div></div></div>'+
    '<div class="pe-sec"><b>Save as</b><div class="up-g2"><label>Type<select id="pe-fm"><option value="jpg">JPEG (smaller)</option><option value="png">PNG (sharp, bigger)</option></select></label><label>Quality: <i id="pe-qv">85</i>%<input type="range" id="pe-q" min="40" max="100" value="85"></label></div></div>'+
    '<p class="ad-msg err" id="pe-err" hidden></p><div class="ad-btns"><button type="button" class="btn btn-ghost" data-pe="cancel">Cancel</button><button type="button" class="btn btn-solid" data-pe="go">Use and upload</button></div></div></div>';
   document.body.appendChild(b);peDraw();
@@ -3686,12 +3718,17 @@ function peOpen(){
   $q('pe-z').oninput=function(){P.z=this.value/100;peDraw()};$q('pe-br').oninput=function(){P.br=+this.value;peDraw()};$q('pe-ct').oninput=function(){P.ct=+this.value;peDraw()};
   $q('pe-wm').onchange=function(){P.wm.on=this.checked;$q('pe-wmo').hidden=!this.checked;peDraw()};
   $q('pe-wc').onchange=function(){P.wm.col=this.value;peDraw()};
+  $q('pe-wt').onchange=function(){P.wm.tile=this.checked;peDraw()};$q('pe-wx').oninput=function(){P.wm.text=this.value.trim();peDraw()};
   $q('pe-ws').oninput=function(){P.wm.size=+this.value;$q('pe-wsv').textContent=this.value;peDraw()};
   $q('pe-wo').oninput=function(){P.wm.op=+this.value;$q('pe-wov').textContent=this.value;peDraw()};
   $q('pe-fm').onchange=function(){P.png=this.value==='png'};$q('pe-q').oninput=function(){P.q=+this.value;$q('pe-qv').textContent=this.value};
   var cv=$q('pe-cv'),dr=null;
-  cv.onpointerdown=function(ev){dr={x:ev.clientX,y:ev.clientY,ox:P.ox,oy:P.oy};try{cv.setPointerCapture(ev.pointerId)}catch(er){}};
-  cv.onpointermove=function(ev){if(!dr)return;var k=cv.width/cv.getBoundingClientRect().width;P.ox=dr.ox+(ev.clientX-dr.x)*k;P.oy=dr.oy+(ev.clientY-dr.y)*k;peDraw()};
+  cv.onpointerdown=function(ev){var rc=cv.getBoundingClientRect(),k0=cv.width/rc.width,px=(ev.clientX-rc.left)*k0,py=(ev.clientY-rc.top)*k0,bx=P.wmBox,onLogo=P.wm.on&&!P.wm.tile&&bx&&Math.abs(px-bx.cx)<=bx.w/2+8&&Math.abs(py-bx.cy)<=bx.h/2+8;
+    dr={x:ev.clientX,y:ev.clientY,ox:P.ox,oy:P.oy,logo:onLogo,lx:bx?bx.cx:0,ly:bx?bx.cy:0};try{cv.setPointerCapture(ev.pointerId)}catch(er){}};
+  cv.onpointermove=function(ev){var rc0=cv.getBoundingClientRect();if(!dr){var k1=cv.width/rc0.width,b1=P.wmBox;cv.style.cursor=(P.wm.on&&!P.wm.tile&&b1&&Math.abs((ev.clientX-rc0.left)*k1-b1.cx)<=b1.w/2+8&&Math.abs((ev.clientY-rc0.top)*k1-b1.cy)<=b1.h/2+8)?'move':'grab';return}
+    var k=cv.width/rc0.width;
+    if(dr.logo){P.wm.x=Math.max(0,Math.min(1,(dr.lx+(ev.clientX-dr.x)*k)/cv.width));P.wm.y=Math.max(0,Math.min(1,(dr.ly+(ev.clientY-dr.y)*k)/cv.height));peDraw();return}
+    P.ox=dr.ox+(ev.clientX-dr.x)*k;P.oy=dr.oy+(ev.clientY-dr.y)*k;peDraw()};
   cv.onpointerup=cv.onpointercancel=function(){dr=null};
   cv.onwheel=function(ev){ev.preventDefault();var z=Math.max(.3,Math.min(4,P.z*(ev.deltaY<0?1.06:.94)));P.z=z;$q('pe-z').value=Math.round(z*100);peDraw()};
   function close(){URL.revokeObjectURL(P.url);b.remove();PE=null;document.removeEventListener('keydown',kd);setTimeout(upNext,80)}
@@ -3703,7 +3740,7 @@ function peOpen(){
     if(a==='rl'||a==='rr'){P.rot=(P.rot+(a==='rr'?1:3))%4;P.ox=P.oy=0;peDraw()}
     if(a==='fl'){P.flip=!P.flip;peDraw()}
     if(a==='rs'){P.rot=0;P.flip=false;P.z=1;P.ox=P.oy=0;P.br=P.ct=100;$q('pe-z').value=100;$q('pe-br').value=100;$q('pe-ct').value=100;peDraw()}
-    if(a==='pos'){P.wm.pos=t.dataset.v;[].forEach.call(b.querySelectorAll('[data-pe=pos]'),function(x){x.removeAttribute('aria-current')});t.setAttribute('aria-current','true');peDraw()}
+    if(a==='pos'){P.wm.pos=t.dataset.v;P.wm.x=null;P.wm.y=null;[].forEach.call(b.querySelectorAll('[data-pe=pos]'),function(x){x.removeAttribute('aria-current')});t.setAttribute('aria-current','true');peDraw()}
     if(a==='go')peSend(close,function(m){var er=$q('pe-err');er.textContent=m;er.hidden=false});
   });
 }
@@ -3715,12 +3752,18 @@ function peSend(done,fail){
   cv.toBlob(function(bl){
     if(!bl){btn.disabled=false;btn.textContent='Use and upload';return fail('That picture could not be prepared.')}
     if(bl.size>5*1024*1024){btn.disabled=false;btn.textContent='Use and upload';return fail('The picture is over 5 MB. Make it smaller or use JPEG with lower quality.')}
-    var path=id+'-'+Date.now().toString(36)+'.'+ext,base=C.url.replace(/\/+$/,'');
-    S.token().then(function(t){if(!t)throw new Error('Sign in again.');
+    var path=id+'-'+Date.now().toString(36)+'.'+ext,base=C.url.replace(/\/+$/,''),srcPath=id+'-src-'+Date.now().toString(36)+'.jpg',tokenV='';
+    S.token().then(function(t){if(!t)throw new Error('Sign in again.');tokenV=t;
       return fetch(base+'/storage/v1/object/uploads/'+path,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+t,'Content-Type':bl.type,'x-upsert':'true'},body:bl})
+    }).then(function(r0){
+      if(!r0.ok||P.src)return r0;
+      /* keep the untouched picture, so the editor can open it again without stacking marks on marks */
+      var oc=document.createElement('canvas'),sc=Math.min(1,2000/Math.max(P.img.width,P.img.height));oc.width=Math.round(P.img.width*sc);oc.height=Math.round(P.img.height*sc);oc.getContext('2d').drawImage(P.img,0,0,oc.width,oc.height);
+      return new Promise(function(ok){oc.toBlob(function(ob){if(!ob)return ok(r0);fetch(base+'/storage/v1/object/uploads/'+srcPath,{method:'POST',headers:{apikey:C.anon,Authorization:'Bearer '+tokenV,'Content-Type':'image/jpeg','x-upsert':'true'},body:ob}).then(function(r2){if(r2.ok)P.src=base+'/storage/v1/object/public/uploads/'+srcPath;ok(r0)},function(){ok(r0)})},'image/jpeg',.92)});
     }).then(function(r){
       if(!r.ok)throw new Error(r.status===404||r.status===400?'The picture storage is not installed yet. Run supabase-uploads.sql in the Supabase SQL Editor, or paste a picture link instead.':'Upload failed ('+r.status+').');
-      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){var sg=UP.draft.slots[i];if(P.gi!=null){var pa=upPics(sg);pa[P.gi]=pu;upSetPics(sg,pa)}else if(P.mode==='gal'){sg.gallery=(sg.gallery||[]).concat([pu])}else if(P.mode==='slide'){sg.slides=(sg.slides||[]).concat([pu]);if(!sg.img){sg.img=sg.slides.shift()}}else sg.img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&P.gi==null&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
+      var i=upFind(id),pu=base+'/storage/v1/object/public/uploads/'+path;if(i>-1){var sg=UP.draft.slots[i];
+        if(P.src){sg.ed=sg.ed||{};if(P.oldUrl)delete sg.ed[P.oldUrl];sg.ed[pu]={src:P.src,st:{rot:P.rot,flip:P.flip,z:P.z,ox:P.ox,oy:P.oy,br:P.br,ct:P.ct,W:P.W,H:P.H,png:P.png,q:P.q,wm:P.wm}}}if(P.gi!=null){var pa=upPics(sg);pa[P.gi]=pu;upSetPics(sg,pa)}else if(P.mode==='gal'){sg.gallery=(sg.gallery||[]).concat([pu])}else if(P.mode==='slide'){sg.slides=(sg.slides||[]).concat([pu]);if(!sg.img){sg.img=sg.slides.shift()}}else sg.img=pu}upMark();var orig=PE&&PE.file,sl=i>-1?UP.draft.slots[i]:null;done();renderApp();lvNote('Picture uploaded. Press Save to keep it.');if(!P.gal&&P.gi==null&&sl&&sl.deliver==='exact'&&orig)dlStoreOriginal(sl,orig);
     }).catch(function(er){btn.disabled=false;btn.textContent='Use and upload';fail(er.message||'Upload failed.')});
   },P.png?'image/png':'image/jpeg',P.q/100);
 }
