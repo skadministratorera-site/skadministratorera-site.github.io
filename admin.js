@@ -3616,12 +3616,12 @@ function tabUploads(){
 function upPvBar(c){
   var W=c.pvW||100,H=c.pvH||100,S=c.pvSplit||62;
   var rg=function(k,t,v,mn,mx){return '<label class="pv-r">'+t+' <b data-pvv="'+k+'">'+v+'%</b><input type="range" min="'+mn+'" max="'+mx+'" step="1" data-upc="'+k+'" value="'+v+'"></label>'};
-  return '<div class="pv-bar"><div class="pv-ctl">'+rg('pvW','Window width',W,50,100)+rg('pvH','Window height',H,50,100)+rg('pvSplit','Picture share',S,30,75)+'<p class="ad-muted" style="margin:0">100% and 100% = full screen (the default). Drag the bars and watch the small screen on the right.</p><button class="btn btn-ghost btn-sm" type="button" data-act="up-pvh" style="justify-self:start">'+(UP.pvHide?'Show the small screen':'Hide the small screen')+'</button></div>'+
-   (UP.pvHide?'':'<div class="pv-scr" id="pv-scr">'+upPvMock(c)+'</div>')+'</div>'
+  return '<div class="pv-bar" style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:1rem;align-items:center"><div class="pv-ctl">'+rg('pvW','Window width',W,50,100)+rg('pvH','Window height',H,50,100)+rg('pvSplit','Picture share',S,30,75)+'<p class="ad-muted" style="margin:0">100% and 100% = full screen (the default). Drag the bars and watch the small screen on the right.</p><button class="btn btn-ghost btn-sm" type="button" data-act="up-pvh" style="justify-self:start">'+(UP.pvHide?'Show the small screen':'Hide the small screen')+'</button></div>'+
+   (UP.pvHide?'':'<div class="pv-scr" id="pv-scr" style="width:260px;max-width:100%;height:162px;overflow:hidden;display:grid;place-items:center;background:#1b1d29;border-radius:10px;padding:6px;box-sizing:border-box">'+upPvMock(c)+'</div>')+'</div>'
 }
 function upPvMock(c){
   var W=c.pvW||100,H=c.pvH||100,S=c.pvSplit||62,st=c.previewLayout==='stack';
-  return '<div class="pv-win'+(st?' st':'')+'" style="width:'+W+'%;height:'+H+'%"><div class="pv-pic" style="'+(st?'height:'+S+'%':'width:'+S+'%')+'"></div><div class="pv-txt"><i></i><i></i><i style="width:60%"></i></div></div>'
+  return '<div class="pv-win'+(st?' st':'')+'" style="display:flex;flex-direction:'+(st?'column':'row')+';width:'+W+'%;height:'+H+'%;max-width:100%;max-height:100%;overflow:hidden;background:#fff;border-radius:6px"><div class="pv-pic" style="flex:none;'+(st?'width:100%;height:'+S+'%':'height:100%;width:'+S+'%')+'"></div><div class="pv-txt"><i></i><i></i><i style="width:60%"></i></div></div>'
 }
 function upPublish(pub,msg){return lvSave('uploads',pub,msg||'Published. Visitors see it within about a minute.').then(function(){renderApp()})}
 function upClick(e){
