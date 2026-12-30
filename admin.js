@@ -652,20 +652,34 @@ function loadTry(){TRY=null;uApi('auth_cfg_get').then(function(r){TRY=r||{tries:
 function tryCard(){
   if(TRY===undefined){loadTry();return ''}
   if(TRY===null)return '';
-  return '<div class="ad-card au-card"><h2>Sign-in tries</h2><p class="ad-muted">On the login page every click on Login or on the Google button counts as one try. When a visitor reaches the number below, a long red bar shows ("You can\'t login right now ..."), and after the seconds below the blocked window shows. If the page is reloaded the window shows at once. A successful login starts the count again.'+(TRY.err?' <b>Run the update 41 SQL file first, then reload this page.</b>':'')+'</p>'+
-   '<div class="au-row"><div><b>Tries that show the red bar</b><span class="ad-muted">Normal: 4</span></div><label class="au-n"><input type="number" min="1" max="50" id="tr-t" value="'+TRY.tries+'"> tries</label></div>'+
-   '<div class="au-row"><div><b>Seconds before the window shows</b><span class="ad-muted">Normal: 5 (0 = at once)</span></div><label class="au-n"><input type="number" min="0" max="120" id="tr-s" value="'+TRY.secs+'"> seconds</label></div>'+
-   '<div class="au-row"><div><b>Logouts that block an account</b><span class="ad-muted">The same account logging out this many times in 5 minutes. Normal: 5</span></div><label class="au-n"><input type="number" min="2" max="50" id="tr-o" value="'+TRY.logouts+'"> logouts</label><button class="btn btn-solid btn-sm" type="button" data-act="try-save">Save</button></div></div>'}
-function trySave(){var t=Math.round(+(document.getElementById('tr-t')||{}).value),s=Math.round(+(document.getElementById('tr-s')||{}).value),o=Math.round(+(document.getElementById('tr-o')||{}).value);
+  return '<div class="ad-card au-card"><h2>Login lock settings</h2><p class="ad-muted">The server counts log outs of the same account in the last 5 minutes. When the number below is reached, the account and the device are blocked. After that, every press on Login shows a red bar (one more bar on top for every press) and, after the seconds below, the lock window. If the page is reloaded the window shows at once.'+(TRY.err?' <b>Run the update 41 SQL file first, then reload this page.</b>':'')+'</p>'+
+   '<div class="au-row"><div><b>Seconds before the window shows</b><span class="ad-muted">Normal: 5 (0 = at once)</span></div><label class="au-n"><input type="number" min="0" max="120" id="tr-s" value="'+TRY.secs+'"> <em>seconds</em></label></div>'+
+   '<div class="au-row"><div><b>Logouts that block an account</b><span class="ad-muted">The same account logging out this many times within 5 minutes. Normal: 5</span></div><label class="au-n"><input type="number" min="2" max="50" id="tr-o" value="'+TRY.logouts+'"> <em>logouts</em></label><button class="btn btn-solid btn-sm" type="button" data-act="try-save">Save</button></div></div>'}
+function trySave(){var t=TRY.tries||4,s=Math.round(+(document.getElementById('tr-s')||{}).value),o=Math.round(+(document.getElementById('tr-o')||{}).value);
   if(!(t>=1&&t<=50&&s>=0&&s<=120&&o>=2&&o<=50)){flash('Check the numbers: tries 1-50, seconds 0-120, logouts 2-50.','err');return}
   uApi('admin_auth_cfg_set',{p_tries:t,p_secs:s,p_logouts:o}).then(function(){flash('Saved.');loadTry()},function(er){flash(fail(er),'err')})}
 function devCard(){
   if(DV===undefined){loadDev();return ''}
   if(DV===null)return '';
   return tryCard()+'<div class="ad-card au-card"><h2>Blocked devices</h2><p class="ad-muted">A device is blocked when 5 different accounts log in from it within 5 minutes. First 1 hour, then 1, 2, 4, 8 and 16 days, then forever. The same account logging out too many times in 5 minutes (see the number below) blocks that account AND the device. Different accounts: only the device. Unblocking a device also frees the account it blocked.</p>'+
-    (DV.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Device or address</th><th>Type</th><th>Reason / code</th><th>Times blocked</th><th>Status</th><th></th></tr></thead><tbody>'+DV.map(function(x){
+    (DV.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Device or address</th><th>Account</th><th>Status</th><th></th></tr></thead><tbody>'+DV.map(function(x){
       var st=x.forever?'Blocked forever':(x.active?'Blocked until '+uWhen(x.until):'Free now');
-      return '<tr><td><b>'+esc(String(x.key).slice(0,28))+'</b></td><td>'+(x.kind==='ip'?'Address (IP)':'Device')+'</td><td>'+esc(x.reason||'')+(x.acct?'<br><small class="od-real">Account blocked too: '+esc(x.acct)+'</small>':'')+'</td><td>'+x.level+'</td><td>'+esc(st)+'</td><td class="u-act bk-act"><div class="bk-ctl">'+(x.active?'<button class="ad-link" type="button" data-act="dv-set" data-a="unblock" data-k="'+esc(x.key)+'">Unblock</button>':'')+(x.forever?'':'<button class="ad-link u-danger" type="button" data-act="dv-set" data-a="forever" data-k="'+esc(x.key)+'">Block forever</button>')+'<button class="ad-link" type="button" data-act="dv-set" data-a="reset" data-k="'+esc(x.key)+'">Start over</button><button class="ad-link" type="button" data-act="dv-set" data-a="delete" data-k="'+esc(x.key)+'">Delete</button></div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No device has been blocked yet.</p>')+'</div>'}
+      return '<tr class="dv-row" data-act="dv-open" data-k="'+esc(x.key)+'" tabindex="0"><td><b>'+esc(String(x.key).slice(0,16))+(String(x.key).length>16?'…':'')+'</b><br><small class="od-real">'+(x.kind==='ip'?'Address (IP)':'Device')+'</small></td><td>'+esc(x.acct||'-')+'</td><td>'+esc(st)+'<br><small class="od-real">Blocked '+x.level+' time'+(x.level===1?'':'s')+'</small></td><td class="dv-go">Details ›</td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">No device has been blocked yet.</p>')+'</div>'}
+function dvOpen(k){
+  uApi('admin_device_detail',{p_key:k}).then(function(d){
+    if(!d){flash('Not found.','err');return}
+    var b=document.createElement('div');b.className='md-back';
+    function row(l,v){return '<div class="dv-d"><span>'+l+'</span><b>'+v+'</b></div>'}
+    var st=d.forever?'Blocked forever':((d.until&&new Date(d.until)>new Date())?'Blocked until '+uWhen(d.until):'Free now');
+    b.innerHTML='<div class="md-box dv-box" role="dialog" aria-modal="true"><button type="button" class="dv-x" data-r="0" aria-label="Close">✕</button><h3>'+(d.kind==='ip'?'Address':'Device')+' details</h3>'+
+      row('Person',d.acct_id?esc(d.acct_name||'No username')+(d.acct_email?'<br><small>'+esc(d.acct_email)+'</small>':''):'Not linked to one account')+
+      row('Account',d.acct_id?(d.acct_blocked?'Blocked too':'Not blocked'):'-')+
+      row('Why',esc(d.reason||'-'))+row('Status',esc(st))+row('Times blocked',String(d.level))+row('Last blocked',esc(uWhen(d.updated_at)))+row('Device or address','<small style="word-break:break-all">'+esc(d.key)+'</small>')+
+      '<h4>Recent activity</h4><div class="dv-ev">'+((d.events||[]).length?d.events.map(function(e){return '<div><b>'+(e.kind==='login'?'Log in':'Log out')+'</b><span>'+esc(e.who||'unknown')+'</span><small>'+esc(uWhen(e.at))+'</small></div>'}).join(''):'<p class="ad-muted">No recent activity kept.</p>')+'</div>'+
+      '<div class="dv-act">'+(d.forever||(d.until&&new Date(d.until)>new Date())?'<button class="btn btn-ghost btn-sm" type="button" data-a="unblock">Unblock</button>':'')+(d.forever?'':'<button class="btn btn-ghost btn-sm" type="button" data-a="forever">Block forever</button>')+'<button class="btn btn-ghost btn-sm" type="button" data-a="reset">Start over</button><button class="btn btn-ghost btn-sm" type="button" data-a="delete">Delete</button></div></div>';
+    b.addEventListener('click',function(e){var t=e.target.closest('button');if(e.target===b||(t&&t.dataset.r==='0')){b.remove();return}
+      if(t&&t.dataset.a){var act=t.dataset.a;uApi('admin_device_set',{p_key:k,p_action:act}).then(function(){flash('Done.');b.remove();loadDev()},function(er){flash(fail(er),'err')})}});
+    document.body.appendChild(b)},function(er){flash(fail(er),'err')})}
 function bdAuto(k){var l=Math.round(+(document.getElementById('au-l-'+k)||{}).value),e=!!(document.getElementById('au-e-'+k)||{}).checked;if(!(l>=1&&l<=50)){flash('Type a number from 1 to 50.','err');renderApp();return}
   uApi('admin_auto_set',{p_key:k,p_lim:l,p_enabled:e}).then(function(){flash('Saved.');loadAuto()},function(er){flash(fail(er),'err');renderApp()})}
 function bkRow(x){
@@ -2239,6 +2253,7 @@ function onClick(e){
     if(a==='bk-un'){ask(bu2.blocked_until?'Unblock this person now?':'This account was terminated. If you unblock it, the person can enter the website again only after 60 days. Continue?','Unblock').then(function(ok){if(ok)bd(uApi('admin_set_blocked',{uid:bid,flag:false}),'User unblocked.')});return}
     ask('Delete this person for good? Their account and its data are removed. This cannot be undone.','Delete',true).then(function(ok){if(ok)bd(uApi('admin_delete_user',{uid:bid}),'Deleted.')});return}
   if(a==='try-save'){trySave();return}
+  if(a==='dv-open'){dvOpen(t.dataset.k);return}
   if(a==='dv-set'){uApi('admin_device_set',{p_key:t.dataset.k,p_action:t.dataset.a}).then(function(){flash('Done.');loadDev()},function(er){flash(fail(er),'err');renderApp()});return}
   if(a==='au-save'){var ak=t.dataset.k;bdAuto(ak);return}
   if(a==='pt-def-save'){var dv=(document.getElementById('pt-def')||{}).value||'';try{localStorage.setItem('sk_pn_def',dv.trim()||PN_DEF)}catch(x){}flash('Default message saved.');renderApp();return}
@@ -2959,7 +2974,7 @@ function lvIntroDrop(u){var m=String(u||'').match(/\/storage\/v1\/object\/public
   return S.token().then(function(t){if(!t)return;return fetch(C.url.replace(/\/+$/,'')+'/storage/v1/object/sk-media/'+m[1].split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:C.anon,Authorization:'Bearer '+t}})}).catch(function(){})}
 
 /* ---------- full shutdown: every page of the website shows only a maintenance page (owner only) ---------- */
-function lvSd(){return Object.assign({on:false,start:0,end:0,hours:'',title:'',reason:'',desc:'',contact:''},LV.d.shutdown||{})}
+function lvSd(){return Object.assign({on:false,start:0,end:0,hours:'',title:'',reason:'',desc:'',descStyle:'num',contact:''},LV.d.shutdown||{})}
 function lvLocal(ms){var d=new Date(ms||Date.now()),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
 function lvShutdown(){
   var D=lvSd(),now=Date.now(),live=D.on&&(!D.start||now>=D.start)&&(!D.end||now<D.end),sched=D.on&&D.start&&now<D.start,when=function(ms){return new Date(ms).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})};
@@ -2974,7 +2989,8 @@ function lvShutdown(){
     f('sd-end','Opens again at (pick an exact date and time). Use this OR the hours below, the one you changed last counts','<input id="sd-end" type="datetime-local" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit" value="'+esc(D.end&&D.end>now?lvLocal(D.end):'')+'">')+
     f('sd-hours',(live?'Closed for another (hours), counted from now. Change it and press Update':'Lasts for (hours). Leave empty to stay closed until you turn it back on'),'<input id="sd-hours" type="number" min="0.01" max="720" step="any" placeholder="for example 1.5" value="'+esc(live?(D.end?(Math.max(0.1,Math.round((D.end-now)/36e5*10)/10)):''):(D.end&&D.start?(Math.round((D.end-D.start)/36e5*10)/10):''))+'">')+
     f('sd-reason','Reason (shown under "Why we are doing this")','<textarea id="sd-reason" rows="4" maxlength="2000" placeholder="Why the website is closed">'+esc(D.reason)+'</textarea>')+
-    f('sd-desc','Description (shown under "What is happening"). Leave an empty line for a new paragraph','<textarea id="sd-desc" rows="9" maxlength="6000" placeholder="Write the full story here: what you are doing, what visitors should know, what happens to orders and points…">'+esc(D.desc)+'</textarea>')+
+    f('sd-style','List style for the changes below','<select id="sd-style" style="width:100%;padding:.75rem .9rem;border:0;border-radius:12px;background:#edf0ff;font:inherit;color:inherit"><option value="num"'+((D.descStyle||'num')==='num'?' selected':'')+'>Numbered (1, 2, 3)</option><option value="dot"'+(D.descStyle==='dot'?' selected':'')+'>Bullets</option><option value="plain"'+(D.descStyle==='plain'?' selected':'')+'>Plain lines</option></select>')+
+    f('sd-desc','The changes (shown under "What is happening"). Write ONE change on each line and it becomes a list item with its number. A line that ends with a colon (:) becomes a bold heading and the numbers start again under it. An empty line makes a new paragraph.','<textarea id="sd-desc" rows="9" maxlength="6000" placeholder="Fixes:\nReset password issue\nFaster loading\n\nComing next:\nNew projects page">'+esc(D.desc)+'</textarea>')+
     f('sd-contact','Last line (optional)','<input id="sd-contact" maxlength="160" placeholder="Your account, points and orders are safe. Nothing is lost." value="'+esc(D.contact)+'" autocomplete="off">')+
     '</div><div class="ad-btns" style="justify-content:flex-start;gap:.6rem;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" type="button" data-act="lv-sd-prev">Preview the page</button>'+
     '<button class="btn btn-sm" type="button" data-act="lv-sd-on" style="background:#d93636;color:#fff;border:0">'+(live?'Update the shutdown time and texts':'Shut down the website')+'</button>'+
@@ -2986,7 +3002,7 @@ function lvSdRead(){
   var cur=lvSd(),n0=Date.now();if(cur.on&&(!cur.start||n0>=cur.start)&&(!cur.end||n0<cur.end))st=n0;   /* already closed: the new length counts from now */
   if(!(st>0))st=n0;
   var eStr=g('sd-end'),eMs=eStr?new Date(eStr).getTime():0,useEnd=eMs>0&&(LV.sdLast==='end'||!(h>0));
-  return {on:true,start:st,bad:useEnd&&!(eMs>st),end:(useEnd?(eMs>st?eMs:0):(h>0?st+Math.round(h*36e5):0)),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),contact:g('sd-contact').trim()};
+  return {on:true,start:st,bad:useEnd&&!(eMs>st),end:(useEnd?(eMs>st?eMs:0):(h>0?st+Math.round(h*36e5):0)),title:g('sd-title').trim(),reason:g('sd-reason').trim(),desc:g('sd-desc').trim(),descStyle:g('sd-style')||'num',contact:g('sd-contact').trim()};
 }
 /* line numbers beside the code box */
 function lnSync(){var ta=document.getElementById('lv-ta'),ln=document.getElementById('lv-ln');if(!ta||!ln)return;var n=ta.value.split('\n').length;if(ln.__n!==n){ln.__n=n;for(var s='',i=1;i<=n;i++)s+=i+'\n';ln.textContent=s}ln.scrollTop=ta.scrollTop}
@@ -3588,8 +3604,8 @@ function tabUploads(){
 function upPvBar(c){
   var W=c.pvW||100,H=c.pvH||100,S=c.pvSplit||62;
   var rg=function(k,t,v,mn,mx){return '<label class="pv-r">'+t+' <b data-pvv="'+k+'">'+v+'%</b><input type="range" min="'+mn+'" max="'+mx+'" step="1" data-upc="'+k+'" value="'+v+'"></label>'};
-  return '<div class="pv-bar"><div class="pv-ctl">'+rg('pvW','Window width',W,50,100)+rg('pvH','Window height',H,50,100)+rg('pvSplit','Picture share',S,30,75)+'<p class="ad-muted" style="margin:0">100% and 100% = full screen (the default). Drag the bars and watch the small screen on the right.</p></div>'+
-   '<div class="pv-scr" id="pv-scr">'+upPvMock(c)+'</div></div>'
+  return '<div class="pv-bar"><div class="pv-ctl">'+rg('pvW','Window width',W,50,100)+rg('pvH','Window height',H,50,100)+rg('pvSplit','Picture share',S,30,75)+'<p class="ad-muted" style="margin:0">100% and 100% = full screen (the default). Drag the bars and watch the small screen on the right.</p><button class="btn btn-ghost btn-sm" type="button" data-act="up-pvh" style="justify-self:start">'+(UP.pvHide?'Show the small screen':'Hide the small screen')+'</button></div>'+
+   (UP.pvHide?'':'<div class="pv-scr" id="pv-scr">'+upPvMock(c)+'</div>')+'</div>'
 }
 function upPvMock(c){
   var W=c.pvW||100,H=c.pvH||100,S=c.pvSplit||62,st=c.previewLayout==='stack';
@@ -3599,6 +3615,7 @@ function upPublish(pub,msg){return lvSave('uploads',pub,msg||'Published. Visitor
 function upClick(e){
   var t=e.target.closest('[data-act]');if(!t||(t.dataset.act.indexOf('up-')!==0&&t.dataset.act.indexOf('cat-')!==0))return;var a=t.dataset.act,d=upGet(),i=upFind(t.dataset.id);
   if(a==='up-pg'){UP.pg=t.dataset.v;renderApp();return}
+  if(a==='up-pvh'){UP.pvHide=!UP.pvHide;renderApp();return}
   if(a==='up-closeall'){UP.open={};renderApp();return}
   if(a==='up-pvr'){var pf=document.getElementById('up-pvf');if(pf){pf.dataset.pg='';upPvSync(true)}return}
   if(a==='up-hd'){var box=t.closest('[data-slot]'),ta=box&&box.querySelector('[data-up=more]');if(!ta||i<0)return;var v=ta.value,pos=ta.selectionStart||0,ls=v.lastIndexOf('\n',pos-1)+1,le=v.indexOf('\n',ls);if(le<0)le=v.length;var line=v.slice(ls,le).replace(/^#{1,6}\s*/,'');ta.value=v.slice(0,ls)+new Array(+t.dataset.l+1).join('#')+' '+line+v.slice(le);d.slots[i].more=ta.value;upMark();ta.focus();return}
