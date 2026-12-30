@@ -3617,11 +3617,14 @@ function upPvBar(c){
   var W=c.pvW||100,H=c.pvH||100,S=c.pvSplit||62;
   var rg=function(k,t,v,mn,mx){return '<label class="pv-r">'+t+' <b data-pvv="'+k+'">'+v+'%</b><input type="range" min="'+mn+'" max="'+mx+'" step="1" data-upc="'+k+'" value="'+v+'"></label>'};
   return '<div class="pv-bar" style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:1rem;align-items:center"><div class="pv-ctl">'+rg('pvW','Window width',W,50,100)+rg('pvH','Window height',H,50,100)+rg('pvSplit','Picture share',S,30,75)+'<p class="ad-muted" style="margin:0">100% and 100% = full screen (the default). Drag the bars and watch the small screen on the right.</p><button class="btn btn-ghost btn-sm" type="button" data-act="up-pvh" style="justify-self:start">'+(UP.pvHide?'Show the small screen':'Hide the small screen')+'</button></div>'+
-   (UP.pvHide?'':'<div class="pv-scr" id="pv-scr" style="width:260px;max-width:100%;height:162px;overflow:hidden;display:grid;place-items:center;background:#1b1d29;border-radius:10px;padding:6px;box-sizing:border-box">'+upPvMock(c)+'</div>')+'</div>'
+   (UP.pvHide?'':'<div class="pv-scr" id="pv-scr" style="width:260px;max-width:100%;height:162px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;background:#1b1d29;border-radius:10px;padding:6px;box-sizing:border-box">'+upPvMock(c)+'</div>')+'</div>'
 }
 function upPvMock(c){
-  var W=c.pvW||100,H=c.pvH||100,S=c.pvSplit||62,st=c.previewLayout==='stack';
-  return '<div class="pv-win'+(st?' st':'')+'" style="display:flex;flex-direction:'+(st?'column':'row')+';width:'+W+'%;height:'+H+'%;max-width:100%;max-height:100%;overflow:hidden;background:#fff;border-radius:6px"><div class="pv-pic" style="flex:none;'+(st?'width:100%;height:'+S+'%':'height:100%;width:'+S+'%')+'"></div><div class="pv-txt"><i></i><i></i><i style="width:60%"></i></div></div>'
+  /* a fixed-size picture (SVG, 244 x 150): no page style can stretch it over the screen */
+  var W=Math.min(100,Math.max(50,+c.pvW||100)),H=Math.min(100,Math.max(50,+c.pvH||100)),S=Math.min(75,Math.max(30,+c.pvSplit||62)),st=c.previewLayout==='stack';
+  var bw=244*W/100,bh=150*H/100,x=(244-bw)/2,y=(150-bh)/2,pw=st?bw:bw*S/100,ph=st?bh*S/100:bh;
+  var tx=st?x+bw*.08:x+pw+bw*.06,ty=st?y+ph+bh*.08:y+bh*.1,tw=st?bw*.84:bw-pw-bw*.12;
+  return '<svg width="244" height="150" viewBox="0 0 244 150" style="display:block;width:244px;height:150px;max-width:100%" aria-hidden="true"><defs><linearGradient id="pvg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#2563eb"/></linearGradient><clipPath id="pvc"><rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" rx="6"/></clipPath></defs><g clip-path="url(#pvc)"><rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+bh+'" fill="#fff"/><rect x="'+x+'" y="'+y+'" width="'+pw+'" height="'+ph+'" fill="url(#pvg)"/><rect x="'+tx+'" y="'+ty+'" width="'+tw+'" height="5" rx="2.5" fill="#d9dbe6"/><rect x="'+tx+'" y="'+(ty+11)+'" width="'+tw+'" height="5" rx="2.5" fill="#d9dbe6"/><rect x="'+tx+'" y="'+(ty+22)+'" width="'+tw*.6+'" height="5" rx="2.5" fill="#d9dbe6"/></g></svg>'
 }
 function upPublish(pub,msg){return lvSave('uploads',pub,msg||'Published. Visitors see it within about a minute.').then(function(){renderApp()})}
 function upClick(e){
