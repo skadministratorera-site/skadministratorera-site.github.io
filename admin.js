@@ -859,6 +859,23 @@ function ordBuckets(list,mode){
   list.forEach(function(o){var b=idx[key(new Date(o.created_at))];if(!b)return;var s=o.status==='paid'||o.status==='cancelled'?o.status:'pending';b.n++;b.v[s]++;if(s==='paid')b.rev+=Number(o.amount)||0});
   return B;
 }
+/* Custom (CCO) vs common (CO) vs edit requests (ECO): who sends what, and how each kind is going */
+function cmpPanel(){
+  var L=O.list||[],isC=function(o){return o.item==='CCO'},st=function(o){return o.status==='paid'||o.status==='cancelled'?o.status:'pending'};
+  var C=L.filter(isC),N=L.filter(function(o){return !isC(o)});
+  if(EC.state==='idle')ecoLoad();
+  var E=EC.state==='ready'?(EC.list||[]):null,eC=E?E.filter(function(e){return e.kind==='cco'}).length:0,eN=E?E.length-eC:0;
+  
+  var cnt=function(a){var r={paid:0,pending:0,cancelled:0};a.forEach(function(o){r[st(o)]++});return r},c=cnt(C),n=cnt(N);
+  var det=function(r,tl,sub){return dn([{l:'Pending',v:r.pending,c:CL.warn},{l:'Done (paid)',v:r.paid,c:CL.ok},{l:'Cancelled',v:r.cancelled,c:CL.bad}],r.pending,sub)+'<p class="an-note" style="text-align:center">'+tl+'</p>'};
+  var eo={open:0,seen:0,closed:0};if(E)E.forEach(function(e){if(e.status==='closed')eo.closed++;else if(e.changed)eo.open++;else eo.seen++});
+  var card=function(h,b){return '<div class="ad-card"><h3 class="an-sub">'+h+'</h3>'+b+'</div>'};
+  return '<div class="ad-cols2" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">'+
+    card('Custom, common and edit requests',dn([{l:'Create Custom Order (CCO)',v:C.length,c:CL.acc2},{l:'Common orders (CO)',v:N.length,c:CL.acc},{l:'Edit requests (ECO)',v:E?E.length:0,c:CL.ok}],(L.length?Math.round(C.length/L.length*100):0)+'%','ARE CCO')+(E?'':'<p class="an-note">Loading edit requests…</p>'))+
+    card('CCO orders in detail',det(c,'Waiting: '+c.pending+' of '+C.length,'PENDING'))+
+    card('Common orders: left and done',det(n,'Done: '+n.paid+' of '+N.length,'PENDING'))+
+    card('Edit requests (ECO) in detail',E?dn([{l:'Waiting for you',v:eo.open,c:CL.warn},{l:'Seen',v:eo.seen,c:CL.ok},{l:'Closed',v:eo.closed,c:'#9aa0b4'}],eo.open,'WAITING')+'<p class="an-note" style="text-align:center">CCO: '+eC+' · CO: '+eN+'</p>':'<p class="ad-muted">Loading…</p>')+'</div>';
+}
 function ordersPanel(inTab){
   var L=O.list,B=ordBuckets(L,AN.op),cur=B[B.length-1],prev=B[B.length-2],tw={day:'today',month:'this month',year:'this year'}[AN.op];
   var all={paid:0,pending:0,cancelled:0},rev=0,items={};
@@ -875,7 +892,7 @@ function ordersPanel(inTab){
     '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Orders received '+({day:'each day (last 30 days)',month:'each month (last 12 months)',year:'each year'}[AN.op])+'</h3>'+stack(B,['paid','pending','cancelled'],[CL.ok,CL.warn,CL.bad],['Completed','Pending','Cancelled'])+'</div>'+
     '<div class="ad-card"><h3 class="an-sub">All orders by status</h3>'+dn([{l:'Completed',v:all.paid,c:CL.ok},{l:'Pending',v:all.pending,c:CL.warn},{l:'Cancelled',v:all.cancelled,c:CL.bad}],num(L.length),'orders')+'<p class="an-note">Income so far: <b>PKR '+num(rev)+'</b></p></div></div>'+
     '<div class="ad-cols2"><div class="ad-card"><h3 class="an-sub">Waiting the longest (pending)</h3>'+(old.length?'<ul class="pl">'+old.map(function(o){return '<li><span><b>#'+o.id+' '+esc(o.name||'')+'</b><small>'+esc(o.item||'')+' · '+esc(uAgo(o.created_at))+'</small></span><em>PKR '+num(o.amount)+'</em></li>'}).join('')+'</ul>':'<p class="ad-muted">No pending orders. Everything is handled.</p>')+'</div>'+
-    '<div class="ad-card"><h3 class="an-sub">Best selling (by income)</h3>'+barList(top,function(v){return 'PKR '+num(v)})+'</div></div>';
+    '<div class="ad-card"><h3 class="an-sub">Best selling (by income)</h3>'+barList(top,function(v){return 'PKR '+num(v)})+'</div></div>'+cmpPanel();
 }
 function anOrders(){
   if(O.state==='idle'||O.state==='loading'){if(O.state==='idle')loadOrders();return '<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
@@ -1218,10 +1235,14 @@ var CH={};
 function chNew(){return {text:'',poll:false,opts:['',''],multi:false,files:[]}}
 function chS(id){return CH[id]||(CH[id]={list:undefined,form:chNew(),busy:'',err:''})}
 function chLoad(id){var s=chS(id);s.list=null;uApi('admin_chat_list',{p_order:id}).then(function(r){s.list=r||[];s.err='';if(O.open===id&&ui.tab==='orders')renderApp()},function(e){s.list=[];s.err=e.status===404?'Run the V2 update 11 SQL first.':(e.message||'Could not load the chat.');if(O.open===id&&ui.tab==='orders')renderApp()})}
+/* the customer's poll answers: re-read the open order's chat every 15 s (no flicker, only repaint when something changed) */
+setInterval(function(){try{if(document.hidden||!loggedIn()||ui.tab!=='orders'||!O.open)return;var id=O.open,s=chS(id);if(!s||!Array.isArray(s.list))return;
+  if(document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))return;
+  uApi('admin_chat_list',{p_order:id}).then(function(r){r=r||[];if(O.open!==id||JSON.stringify(r)===JSON.stringify(s.list))return;s.list=r;renderApp()},function(){})}catch(e){}},15000);
 function chMsg(o,m){
   var h='<div class="ch2-m"><div class="ch2-b">'+(m.body?'<p>'+esc(m.body)+'</p>':'');
   if(m.files&&m.files.length)h+='<div class="ch2-f">'+m.files.map(function(f){return '<button type="button" class="ch2-file" data-act="oc-open" data-id="'+o.id+'" data-p="'+esc(f.path)+'">'+esc(f.name)+' <small>'+fsize(f.size)+'</small></button>'}).join('')+'</div>';
-  if(m.kind==='poll'){var pk=m.picks||[];h+='<div class="ch2-poll"><small>'+(m.multi?'The customer can choose more than one answer':'The customer can choose one answer')+'</small>'+(m.options||[]).map(function(t,i){var on=pk.indexOf(i)>-1;return '<div class="ch2-o'+(on?' on':'')+'"><span>'+esc(t)+'</span><b>'+(on?'Chosen':'')+'</b></div>'}).join('')+'<small>'+(m.picks?'The customer answered.':'No answer yet.')+'</small></div>'}
+  if(m.kind==='poll'){var pk=m.picks||[];h+='<div class="ch2-poll"><small>'+(m.multi?'The customer can choose more than one answer':'The customer can choose one answer')+'</small>'+(m.options||[]).map(function(t,i){var on=pk.indexOf(i)>-1;return '<div class="ch2-o'+(on?' on':'')+'"><span>'+esc(t)+'</span><b>'+(on?'Chosen':'')+'</b></div>'}).join('')+'<small>'+(m.picks?'The customer answered: <b>'+m.picks.map(function(i){return esc((m.options||[])[i]||'')}).join(', ')+'</b>':'No answer yet. This updates by itself every few seconds.')+'</small></div>'}
   return h+'</div><footer><small>'+esc(dtFmt(m.created_at))+'</small><button class="ad-link u-danger" type="button" data-act="oc-del" data-id="'+o.id+'" data-m="'+m.id+'">Delete</button></footer></div>';
 }
 function chatSec(o){
@@ -1321,7 +1342,7 @@ var TABPERM={uploads:['content'],analysis:['analysis','orders','points'],orders:
 /* the owner sees everything; an admin sees only the sections the owner switched on; owner pages are never shown to admins */
 function canTab(id){
   if(ME&&ME.is_owner)return id!=='team';
-  if(id==='reset')return !!(RS.acc&&(RS.acc.l1||RS.acc.l2||RS.acc.l3));
+  if(id==='reset')return !!(RS.acc&&(RS.acc.l1||RS.acc.l2||RS.acc.l3||(RS.acc.sec||[]).length));
   if(id==='admins'||id==='security')return false;
   if(id==='overview'||id==='chat'||id==='requests'||id==='profile'||id==='activity')return !(ME&&ME.review);
   if(id==='team')return rankOf()==='aadmin';
@@ -1892,9 +1913,13 @@ var RSL=[
  {n:13,sec:1,t:'Reset Analysis',tag:'One part',tone:'blue',d:'Website visits and the live view records (the numbers on the Analysis page).',keep:'Everything else stays.',ic:'<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>'},
  {n:14,sec:1,t:'Reset Notifications',tag:'One part',tone:'blue',d:'All notifications, read marks, deleted marks and mutes.',keep:'Everything else stays.',ic:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7z"/><path d="M10 20a2 2 0 0 0 4 0"/>'},
  {n:15,sec:1,t:'Reset Points',tag:'One part',tone:'amber',d:'All points, bonus points, point history, referrals and reference codes.',keep:'Everything else stays.',ic:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h5a2 2 0 0 1 0 4H9"/>'},
- {n:16,sec:1,t:'Reset Projects',tag:'One part',tone:'amber',d:'Everything on the Projects pages that you published (all project cards and the Bought list).',keep:'Everything else stays. The picture files stay in storage.',ic:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 5"/>'}];
+ {n:16,sec:1,t:'Reset Projects',tag:'One part',tone:'amber',d:'Everything on the Projects pages that you published (all project cards and the Bought list).',keep:'Everything else stays. The picture files stay in storage.',ic:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 5"/>'},
+ {n:17,sec:1,t:'Reset Users',tag:'One part',tone:'red',d:'All user accounts (you stay) with their orders, custom orders, points, notifications, feedback and Skaiya profiles. Everyone has to sign up again.',keep:'Admins, site settings, prices, apps, fees and your owner account stay.',ic:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/><circle cx="17" cy="9" r="2.5"/>'},
+ {n:18,sec:1,t:'Reset Apps',tag:'One part',tone:'amber',d:'All apps in the App Store page and their files in storage.',keep:'Everything else stays.',ic:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'},
+ {n:19,sec:1,t:'Reset Chats',tag:'One part',tone:'amber',d:'All order chats and poll answers, and the admin chat messages with its blocks and reports.',keep:'Orders, users and everything else stay.',ic:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'},
+ {n:20,sec:1,t:'Reset Fees and charges',tag:'One part',tone:'amber',d:'All fee and charge rules of the Charges / Fees page. Checkout shows no fees afterwards until you add new ones.',keep:'Everything else stays.',ic:'<path d="M12 3v18"/><path d="M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8"/>'}];
 function rsFind(n){return RSL.filter(function(L){return L.n===n})[0]||RSL[0]}
-var RSW={1:'CACHE',2:'MANAGEMENT',3:'FACTORY',11:'ORDERS',12:'FEEDBACK',13:'ANALYSIS',14:'NOTIFICATIONS',15:'POINTS',16:'PROJECTS'},RSF={1:'cache',2:'management',3:'factory',11:'orders',12:'feedback',13:'analysis',14:'notifications',15:'points',16:'projects'};
+var RSW={1:'CACHE',2:'MANAGEMENT',3:'FACTORY',11:'ORDERS',12:'FEEDBACK',13:'ANALYSIS',14:'NOTIFICATIONS',15:'POINTS',16:'PROJECTS',17:'USERS',18:'APPS',19:'CHATS',20:'FEES'},RSF={1:'cache',2:'management',3:'factory',11:'orders',12:'feedback',13:'analysis',14:'notifications',15:'points',16:'projects',17:'users',18:'apps',19:'chats',20:'fees'};
 var RSN={visits:['Website visits','Traffic'],tv_view:['Live view records','Traffic'],notifications:['Notifications','Notifications'],notification_reads:['Notification read marks','Notifications'],notification_deleted:['Deleted notification marks','Notifications'],notification_item_reads:['Notification item reads','Notifications'],notification_mutes:['Notification mutes','Notifications'],admin_activity:['Admin activity log','Admin'],admin_presence:['Admins online status','Admin'],
  feedback:['Feedback and comments','Feedback'],appeals:['Appeals','Feedback'],admin_requests:['Admin requests','Admin'],admin_msgs:['Admin chat messages','Admin'],admin_notes:['Admin notes','Admin'],admin_reads:['Admin read marks','Admin'],admin_group_members:['Admin group members','Admin'],admin_groups:['Admin groups','Admin'],admin_passes:['Admin passes','Admin'],admin_tickets:['Admin tickets','Admin'],admin_tries:['Admin login tries','Admin'],admins:['Admins (rights removed)','Admin'],admin_access:['Admin access rights','Admin'],admin_profiles:['Admin profiles','Admin'],admin_sessions:['Admin sessions','Admin'],
  orders:['Orders','Orders'],order_items:['Order items','Orders'],order_steps:['Order steps','Orders'],order_history:['Order history','Orders'],order_chat:['Order chat','Orders'],order_chat_votes:['Order chat votes','Orders'],order_chat_seen:['Order chat seen marks','Orders'],order_blocks:['Order blocks','Orders'],order_cleanup:['Order cleanup','Orders'],order_ratings:['Order ratings','Orders'],order_user_hidden:['Hidden orders','Orders'],cco_orders:['Custom orders (CCO)','Orders'],cco_keys:['Custom order keys','Orders'],delivery_files:['Delivery files','Orders'],eco_grants:['ECO grants','Orders'],eco_log:['ECO log','Orders'],eco_requests:['ECO requests','Orders'],
@@ -1910,7 +1935,7 @@ function rsLoad(){
   if(ME&&ME.is_owner)uApi('reset_admins').then(function(x){RS.admins=x||[];if(ui.tab==='reset')renderApp()},function(){RS.admins=[]});
 }
 function tabReset(){
-  var h='<div class="ad-head"><div><h1>Reset and backup</h1><p class="ad-muted">Three resets. Each one first saves everything it removes: the data as a CSV file you download, and the files in your private Backblaze. A backup file can put everything back.</p></div></div>';
+  var h='<div class="ad-head"><div><h1>Reset and backup</h1><p class="ad-muted">Three big resets and one-part resets. Each one first saves everything it removes: the data as a CSV file you download, and the files in your private Backblaze. A backup file can put everything back.</p></div></div>';
   if(RS.state==='idle'){rsLoad();return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>'}
   if(RS.state==='loading')return h+'<div class="ad-card"><p class="ad-muted">Loading…</p></div>';
   if(RS.state==='error')return h+'<div class="ad-card"><p class="ad-msg warn">'+esc(RS.err)+'</p><div class="ad-btns"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-reload">Try again</button></div></div>';
@@ -1918,8 +1943,8 @@ function tabReset(){
   h+='<div class="rs-status">'+rsIc('<path d="M6 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.2 8.6 4.5 4.5 0 0 1 17 18z"/>')+'<div><b>Backblaze backup storage</b><span>'+(RS.me.b2?'Private bucket, region '+esc(RS.me.b2_region):'Add the five Backblaze secrets first (see the README). Resets stay switched off until then.')+'</span></div><em class="rs-pill '+(RS.me.b2?'ok':'warn')+'">'+(RS.me.b2?'Connected':'Not set up')+'</em></div>';
   h+='<div class="rs-grid">';
   RSL.forEach(function(L){
-    if(L.sec&&!RSS){RSS=1;h+='</div><h2 class="rs-sech">Reset one part only</h2><p class="ad-muted" style="margin:0 0 .8rem">Each one backs up first (CSV + files), then clears only that part. Needs the same access as the factory reset.</p><div class="rs-grid">'}
-    var can=!!acc[L.sec?'l3':'l'+L.n],pv=RS.pv[L.n];
+    if(L.sec&&!RSS){RSS=1;h+='</div><h2 class="rs-sech">Reset one part only</h2><p class="ad-muted" style="margin:0 0 .8rem">Each one backs up first (CSV + files), then clears only that part. The owner can give each admin single parts below.</p><div class="rs-grid">'}
+    var can=L.sec?!!(acc.owner||acc.l3||(acc.sec||[]).indexOf(L.n)>-1):!!acc['l'+L.n],pv=RS.pv[L.n];
     h+='<section class="rs-card '+L.tone+'"><div class="rs-top">'+rsIc(L.ic,'rs-big')+'<div><h3>'+esc(L.t)+'</h3><span class="rs-tag">'+esc(L.tag)+'</span></div></div><p>'+esc(L.d)+'</p><p class="rs-keep">'+rsIc('<path d="M5 12l4 4 10-10"/>','rs-sm')+esc(L.keep)+'</p>'+
       '<div class="rs-btns"><button class="btn btn-ghost btn-sm" type="button" data-act="rs-pv" data-n="'+L.n+'"'+(can?'':' disabled')+'>Preview (changes nothing)</button><button class="btn btn-danger btn-sm" type="button" data-act="rs-go" data-n="'+L.n+'"'+(can&&RS.me.b2?'':' disabled')+'>Backup and reset…</button></div>'+
       (can?'':'<p class="ad-muted">You do not have access to this reset.</p>')+(pv?rsPreview(pv):'')+'</section>';
@@ -1939,12 +1964,13 @@ function rsPreview(pv){
   return '<div class="rs-pv"><div class="rs-pvh"><b>This reset would remove</b><span>'+num(tot)+' rows'+(fl.length?' and '+num(fl.reduce(function(t,x){return t+x[1]},0))+' files':'')+'</span></div>'+(grp||fh?grp+fh:'<p class="ad-muted">Nothing to remove right now.</p>')+
     ((P.missing||[]).length?'<p class="ad-muted rs-miss">Not in your database, skipped: '+esc(P.missing.join(', '))+'</p>':'')+'<p class="rs-word">To run it you will type the word <b>'+esc(pv.word)+'</b>.</p></div>';
 }
+var RSS_N=[[11, "Orders"], [12, "Feedback"], [13, "Analysis"], [14, "Notifications"], [15, "Points"], [16, "Projects"], [17, "Users"], [18, "Apps"], [19, "Chats"], [20, "Fees"]];
 function rsAccess(){
   var A=RS.admins;
   if(A===null)return '<section class="rs-card plain"><p class="ad-muted">Loading admins…</p></section>';
   return '<section class="rs-card plain"><div class="rs-top">'+rsIc(RSI.Admin,'rs-big')+'<div><h3>Who may use the resets</h3><span class="rs-tag">Owner only setting</span></div></div><p>Only you by default. Tick what each admin may use.</p>'+
-    (A.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Admin</th><th>1 Site cache</th><th>2 Management</th><th>3 Factory</th><th></th></tr></thead><tbody>'+
-      A.map(function(x){return '<tr data-rs-u="'+esc(x.id)+'"><td>'+esc(x.email||x.id)+'</td>'+[1,2,3].map(function(n){return '<td><input type="checkbox" class="rs-ck" data-n="'+n+'"'+(x['l'+n]?' checked':'')+' aria-label="Level '+n+'"></td>'}).join('')+'<td><button class="btn btn-ghost btn-sm" type="button" data-act="rs-acc" data-id="'+esc(x.id)+'">Save</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">There are no other admins.</p>')+'</section>';
+    (A.length?'<div class="ad-tablewrap"><table class="ad-table u-table"><thead><tr><th>Admin</th><th>1 Site cache</th><th>2 Management</th><th>3 Factory</th>'+RSS_N.map(function(q){return '<th>'+q[1]+'</th>'}).join('')+'<th></th></tr></thead><tbody>'+
+      A.map(function(x){return '<tr data-rs-u="'+esc(x.id)+'"><td>'+esc(x.email||x.id)+'</td>'+[1,2,3].map(function(n){return '<td><input type="checkbox" class="rs-ck" data-n="'+n+'"'+(x['l'+n]?' checked':'')+' aria-label="Level '+n+'"></td>'}).join('')+RSS_N.map(function(q){return '<td><input type="checkbox" class="rs-ck" data-n="'+q[0]+'"'+((x.sec||[]).indexOf(q[0])>-1?' checked':'')+' aria-label="'+q[1]+'"></td>'}).join('')+'<td><button class="btn btn-ghost btn-sm" type="button" data-act="rs-acc" data-id="'+esc(x.id)+'">Save</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="ad-muted">There are no other admins.</p>')+'</section>';
 }
 /* ---- csv ---- */
 function csvq(v){v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
@@ -2041,7 +2067,7 @@ function rfRun(){
   dlPostTo('sk-reset',{a:'execute',job:RF.bk.job,word:w?w.value:''}).then(function(r){
     RF.done0=r;var total=r.total||0;
     if(RF.level>=1&&RF.level<=3){try{store.del(SK.DRAFT_KEY);draft=null;loadDraft()}catch(x){}}
-    if(RF.level===3||RF.level===16){rsCaches();try{LV.state='idle';LV.d={};UP={draft:null,open:{},busy:'',pg:'all',sold:null}}catch(x){}}
+    if(RF.level===3||RF.level===16||RF.level===17){rsCaches();try{LV.state='idle';LV.d={};UP={draft:null,open:{},busy:'',pg:'all',sold:null}}catch(x){}}
     if(!total)return rfFinish(r);
     RF.pct=0;RF.msg='Removing the files…';rfPaint();
     (function loop(from){dlPostTo('sk-reset',{a:'purge',job:RF.bk.job,from:from}).then(function(p){RF.pct=p.total?p.next/p.total*100:100;RF.msg='Removed '+p.next+' of '+p.total+' files…';rfPaint();if(p.next<p.total)loop(p.next);else rfFinish(r)},function(e){rfFail(e,'The data reset is done. Press Reset again later to finish the files; they are safe in Backblaze.')})})(0);
@@ -2095,8 +2121,8 @@ function rsAct(a,t){
   if(a==='rs-reload'){RS.state='idle';renderApp();return}
   if(a==='rs-pv'){var n=+t.dataset.n;t.disabled=true;t.textContent='Checking…';dlPostTo('sk-reset',{a:'plan',level:n}).then(function(r){RS.pv[n]=r;renderApp()},function(e){flash(e.message||'Failed.','err');renderApp()});return}
   if(a==='rs-go'){rsGo(+t.dataset.n);return}
-  if(a==='rs-acc'){var row=t.closest('tr'),v=[1,2,3].map(function(n){var c=row.querySelector('.rs-ck[data-n="'+n+'"]');return !!(c&&c.checked)});
-    uApi('reset_access_set',{p_user:t.dataset.id,p_l1:v[0],p_l2:v[1],p_l3:v[2]}).then(function(){var x=(RS.admins||[]).filter(function(q){return q.id===t.dataset.id})[0];if(x){x.l1=v[0];x.l2=v[1];x.l3=v[2]}flash('Saved.');renderApp()},function(e){flash(e.message||'Failed.','err');renderApp()})}
+  if(a==='rs-acc'){var row=t.closest('tr'),on=function(n){var c=row.querySelector('.rs-ck[data-n="'+n+'"]');return !!(c&&c.checked)},v=[1,2,3].map(on),sec=RSS_N.map(function(q){return q[0]}).filter(on);
+    uApi('reset_access_set',{p_user:t.dataset.id,p_l1:v[0],p_l2:v[1],p_l3:v[2]}).then(function(){return uApi('reset_access_sec_set',{p_user:t.dataset.id,p_sec:sec})}).then(function(){var x=(RS.admins||[]).filter(function(q){return q.id===t.dataset.id})[0];if(x){x.l1=v[0];x.l2=v[1];x.l3=v[2];x.sec=sec}flash('Saved.');renderApp()},function(e){flash(e.status===404?'Run the V2 update 47 SQL first.':(e.message||'Failed.'),'err');renderApp()})}
 }
 function tabSecurity(){
   if(!ME.is_owner)return '';
