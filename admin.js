@@ -243,7 +243,7 @@ function closePop(){if(popEl){popEl.remove();popEl=null}}
 function pop(anchor,items,pick){
   closePop();
   var p=document.createElement('div');p.className='dd-pop';p.setAttribute('role','listbox');
-  p.innerHTML=items.map(function(it,i){return '<button type="button" role="option" data-i="'+i+'" class="'+(it.on?'on':'')+(it.danger?' dg':'')+'">'+esc(it.t)+'</button>'}).join('');
+  p.innerHTML=items.map(function(it,i){return '<button type="button" role="option" data-i="'+i+'" class="'+(it.on?'on':'')+(it.danger?' dg':'')+'">'+(it.dot?'<i class="dd-dot" style="background:'+it.dot+'"></i>':'')+esc(it.t)+'</button>'}).join('');
   document.body.appendChild(p);popEl=p;
   var r=anchor.getBoundingClientRect(),h=p.offsetHeight,w=Math.max(r.width,180),top=r.bottom+6;
   if(top+h>innerHeight-8)top=Math.max(8,r.top-h-6);
@@ -258,10 +258,10 @@ function enhance(root){
     if(sel.dataset.on)return;sel.dataset.on='1';sel.hidden=true;
     var btn=document.createElement('button');btn.type='button';btn.className='dd-btn';btn.disabled=sel.disabled;
     btn.setAttribute('aria-haspopup','listbox');btn.setAttribute('aria-label',sel.getAttribute('aria-label')||'Choose');
-    function label(){var o=sel.options[sel.selectedIndex];btn.innerHTML='<span>'+esc(o?o.text:'')+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'}
+    function label(){var o=sel.options[sel.selectedIndex];btn.innerHTML='<span>'+(o&&o.dataset.dot?'<i class="dd-dot" style="background:'+o.dataset.dot+'"></i>':'')+esc(o?o.text:'')+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'}
     label();sel.addEventListener('sk-sync',label);sel.parentNode.insertBefore(btn,sel.nextSibling);
     btn.addEventListener('click',function(e){e.stopPropagation();
-      pop(btn,[].map.call(sel.options,function(o){return {v:o.value,t:o.text,on:o.value===sel.value}}),function(v){sel.value=v;label();sel.dispatchEvent(new Event('change',{bubbles:true}))})});
+      pop(btn,[].map.call(sel.options,function(o){return {v:o.value,t:o.text,dot:o.dataset.dot||'',on:o.value===sel.value}}),function(v){sel.value=v;label();sel.dispatchEvent(new Event('change',{bubbles:true}))})});
   });
 }
 
@@ -3453,7 +3453,7 @@ function upIsSold(s){return !!upSoldOf(s.id)&&!s.keep}
 var UP_PAGES=[['home','Home and Portfolio'],['graphics','Graphics page'],['video','Video page'],['code','Code page']];
 var UP_POS=[['tl','Top left'],['tc','Top middle'],['tr','Top right'],['ml','Middle left'],['mc','Centre'],['mr','Middle right'],['bl','Bottom left'],['bc','Bottom middle'],['br','Bottom right']];
 var UP_SW=[[25,'25% (one quarter)'],[33,'33% (one third)'],[50,'50% (half)'],[66,'66% (two thirds)'],[75,'75% (three quarters)'],[100,'100% (full width)']];
-var UP_DOT=[['','–','#9a9aa5'],['green','●','#1fb58f'],['red','●','#ef4444'],['grey','●','#8a8f98'],['yellow','●','#f5b800']];
+var UP_DOT=[['','No dot','#9a9aa5'],['green','Green','#1fb58f'],['red','Red','#ef4444'],['grey','Grey','#8a8f98'],['yellow','Yellow','#f5b800']];
 function upDef(){return {v:1,cfg:{cardStyle:'classic',rowH:190,gap:16,hoverMode:'pop',hoverScale:1.25,hoverShow:{title:true,text:true,tags:true,buttons:true},previewFit:'contain',previewRatio:'16/10',previewLayout:'side',labelPulse:true,wm:{on:false,img:'',pos:'br',size:18,op:60}},slots:[]}}
 function upNorm(d){var D=upDef(),o=d&&d.slots?JSON.parse(JSON.stringify(d)):D;o.cfg=Object.assign(D.cfg,o.cfg||{});o.cfg.hoverShow=Object.assign(D.cfg.hoverShow,o.cfg.hoverShow||{});o.cfg.wm=Object.assign(D.cfg.wm,o.cfg.wm||{});return o}
 function upPub(){return upNorm(LV.d&&LV.d.uploads)}
@@ -3464,7 +3464,7 @@ function upId(){var s='u',c='abcdefghijklmnopqrstuvwxyz0123456789';for(var i=0;i
 function upSw(s){return +s.sw||Math.min(100,Math.max(25,(+s.w||1)*25))}
 function upDotPick(s){
   var cur=s.labelDot||'';
-  return '<span class="up-dotrow" role="radiogroup" aria-label="Dot colour">'+UP_DOT.map(function(o){return '<button type="button" class="up-dotb'+(o[0]===cur?' on':'')+'" data-act="up-dot" data-id="'+s.id+'" data-v="'+o[0]+'" role="radio" aria-checked="'+(o[0]===cur)+'" title="'+(o[0]||'No dot')+'" style="--dc:'+o[2]+'"><i>'+(o[0]?'':'–')+'</i></button>'}).join('')+'</span>'}
+  return '<select data-dd data-up="labelDot" aria-label="Small label on the card">'+UP_DOT.map(function(o){return '<option value="'+o[0]+'" data-dot="'+(o[0]?o[2]:'')+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
 function upNew(o){return Object.assign({id:upId(),page:UP.pg==='all'?'home':UP.pg,on:true,title:'New project',text:'',more:'',tags:'',label:'',labelDot:'',year:'',img:'',bg:'',sw:33,h:2,hoverMode:'',hoverScale:'',buyOn:false,buyText:'Buy',price:0,viewOn:true,viewText:'View',deliver:''},o||{})}
 function upSel(id,opts,val){return '<select data-up="'+id+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select>'}
 function upFindIn(d,id){for(var i=0;i<d.slots.length;i++)if(d.slots[i].id===id)return i;return -1}

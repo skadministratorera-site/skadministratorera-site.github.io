@@ -1435,3 +1435,8 @@ body.nav-off .sb-i em.cn{position:absolute;top:2px;right:4px;width:auto;height:a
 
 .ch2-o{border:2px solid transparent}.ch2-o.on{outline:0!important;border-color:#16a34a;background:rgba(22,163,74,.12)}.ch2-o.on b{color:#15803d}
 .ch2-tk{width:18px;height:18px;vertical-align:-4px;margin-right:.45rem}.ch2-tk circle{fill:#16a34a}.ch2-tk path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+.dd-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:.55rem;vertical-align:-1px;flex:none}
+.dd-btn>span{display:inline-flex;align-items:center}
+.dd-dot{width:8px!important;height:8px!important;margin-right:.6rem!important;vertical-align:1px}
+.up-g3 .dd-btn,.dd-pop button:has(.dd-dot){font-weight:500}
