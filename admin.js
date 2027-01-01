@@ -3453,7 +3453,7 @@ function upIsSold(s){return !!upSoldOf(s.id)&&!s.keep}
 var UP_PAGES=[['home','Home and Portfolio'],['graphics','Graphics page'],['video','Video page'],['code','Code page']];
 var UP_POS=[['tl','Top left'],['tc','Top middle'],['tr','Top right'],['ml','Middle left'],['mc','Centre'],['mr','Middle right'],['bl','Bottom left'],['bc','Bottom middle'],['br','Bottom right']];
 var UP_SW=[[25,'25% (one quarter)'],[33,'33% (one third)'],[50,'50% (half)'],[66,'66% (two thirds)'],[75,'75% (three quarters)'],[100,'100% (full width)']];
-var UP_DOT=[['','–','#9a9aa5'],['green','●','#1fb58f'],['red','●','#ef4444'],['grey','●','#8a8f98'],['yellow','●','#f5b800']];
+var UP_DOT=[['','No category','#9a9aa5'],['green','New / Live (green)','#1fb58f'],['yellow','Popular / Featured (yellow)','#f5b800'],['orange','Premium / Hot (orange)','#ff8a1f'],['red','Sale / Limited (red)','#ef4444'],['blue','Client work (blue)','#3b82f6'],['purple','Creative / Concept (purple)','#8b5cf6'],['grey','Archive / Classic (grey)','#8a8f98']];
 function upDef(){return {v:1,cfg:{cardStyle:'classic',rowH:190,gap:16,hoverMode:'pop',hoverScale:1.25,hoverShow:{title:true,text:true,tags:true,buttons:true},previewFit:'contain',previewRatio:'16/10',previewLayout:'side',labelPulse:true,wm:{on:false,img:'',pos:'br',size:18,op:60}},slots:[]}}
 function upNorm(d){var D=upDef(),o=d&&d.slots?JSON.parse(JSON.stringify(d)):D;o.cfg=Object.assign(D.cfg,o.cfg||{});o.cfg.hoverShow=Object.assign(D.cfg.hoverShow,o.cfg.hoverShow||{});o.cfg.wm=Object.assign(D.cfg.wm,o.cfg.wm||{});return o}
 function upPub(){return upNorm(LV.d&&LV.d.uploads)}
@@ -3463,8 +3463,7 @@ function upGet(){if(!UP.draft){var l=upLs();UP.draft=upNorm(l&&l.slots?l:LV.d&&L
 function upId(){var s='u',c='abcdefghijklmnopqrstuvwxyz0123456789';for(var i=0;i<5;i++)s+=c.charAt(Math.floor(Math.random()*c.length));return s}
 function upSw(s){return +s.sw||Math.min(100,Math.max(25,(+s.w||1)*25))}
 function upDotPick(s){
-  var cur=UP_DOT.filter(function(o){return o[0]===(s.labelDot||'')})[0]||UP_DOT[0],pl=s.labelPulse!==false;
-  return '<details class="up-dd2"><summary title="Dot colour" aria-label="Dot colour"><i class="up-dtc'+(s.labelDot&&pl?' pl':'')+'" style="background:'+cur[2]+';color:'+cur[2]+'">'+(s.labelDot?'':'–')+'</i></summary><div class="up-dpop" role="listbox">'+UP_DOT.map(function(o){return '<button type="button" class="up-dp'+(o[0]===(s.labelDot||'')?' on':'')+'" data-act="up-dot" data-id="'+s.id+'" data-v="'+o[0]+'" aria-label="'+(o[0]||'No dot')+'"><i class="up-dtc" style="background:'+o[2]+'">'+(o[0]?'':'–')+'</i>'+(o[0]===(s.labelDot||'')?'<b>✓</b>':'')+'</button>'}).join('')+'</div></details>'}
+  return '<select class="up-catsel" data-up="labelDot" aria-label="Label category">'+UP_DOT.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===(s.labelDot||'')?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
 function upNew(o){return Object.assign({id:upId(),page:UP.pg==='all'?'home':UP.pg,on:true,title:'New project',text:'',more:'',tags:'',label:'',labelDot:'',year:'',img:'',bg:'',sw:33,h:2,hoverMode:'',hoverScale:'',buyOn:false,buyText:'Buy',price:0,viewOn:true,viewText:'View',deliver:''},o||{})}
 function upSel(id,opts,val){return '<select data-up="'+id+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select>'}
 function upFindIn(d,id){for(var i=0;i<d.slots.length;i++)if(d.slots[i].id===id)return i;return -1}

@@ -1425,3 +1425,5 @@ body.nav-off .sb-i em.cn{position:absolute;top:2px;right:4px;width:auto;height:a
 .tp-n{flex:none;width:26px;height:26px;border-radius:50%;background:rgba(47,107,255,.12);display:grid;place-items:center;font-weight:800;font-size:.8rem}
 .tp-fs{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.5rem}
 .tp-bt{display:flex;flex-direction:column;gap:.3rem}
+
+.up-catsel{flex:none;max-width:190px;padding:.45rem .5rem;border-radius:10px;border:1px solid rgba(0,0,0,.18);background:#fff;font:600 .8rem var(--f-body,inherit)}
