@@ -1237,12 +1237,12 @@ function chS(id){return CH[id]||(CH[id]={list:undefined,form:chNew(),busy:'',err
 function chLoad(id){var s=chS(id);s.list=null;uApi('admin_chat_list',{p_order:id}).then(function(r){s.list=r||[];s.err='';if(O.open===id&&ui.tab==='orders')renderApp()},function(e){s.list=[];s.err=e.status===404?'Run the V2 update 11 SQL first.':(e.message||'Could not load the chat.');if(O.open===id&&ui.tab==='orders')renderApp()})}
 /* the customer's poll answers: re-read the open order's chat every 15 s (no flicker, only repaint when something changed) */
 setInterval(function(){try{if(document.hidden||!loggedIn()||ui.tab!=='orders'||!O.open)return;var id=O.open,s=chS(id);if(!s||!Array.isArray(s.list))return;
-  if(document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))return;
-  uApi('admin_chat_list',{p_order:id}).then(function(r){r=r||[];if(O.open!==id||JSON.stringify(r)===JSON.stringify(s.list))return;s.list=r;renderApp()},function(){})}catch(e){}},15000);
+  if(document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)&&document.activeElement.value)return;
+  uApi('admin_chat_list',{p_order:id}).then(function(r){r=r||[];if(O.open!==id||JSON.stringify(r)===JSON.stringify(s.list))return;s.list=r;renderApp()},function(){})}catch(e){}},6000);
 function chMsg(o,m){
   var h='<div class="ch2-m"><div class="ch2-b">'+(m.body?'<p>'+esc(m.body)+'</p>':'');
   if(m.files&&m.files.length)h+='<div class="ch2-f">'+m.files.map(function(f){return '<button type="button" class="ch2-file" data-act="oc-open" data-id="'+o.id+'" data-p="'+esc(f.path)+'">'+esc(f.name)+' <small>'+fsize(f.size)+'</small></button>'}).join('')+'</div>';
-  if(m.kind==='poll'){var pk=m.picks||[];h+='<div class="ch2-poll"><small>'+(m.multi?'The customer can choose more than one answer':'The customer can choose one answer')+'</small>'+(m.options||[]).map(function(t,i){var on=pk.indexOf(i)>-1;return '<div class="ch2-o'+(on?' on':'')+'"><span>'+esc(t)+'</span><b>'+(on?'Chosen':'')+'</b></div>'}).join('')+'<small>'+(m.picks?'The customer answered: <b>'+m.picks.map(function(i){return esc((m.options||[])[i]||'')}).join(', ')+'</b>':'No answer yet. This updates by itself every few seconds.')+'</small></div>'}
+  if(m.kind==='poll'){var pk=m.picks||[];h+='<div class="ch2-poll"><small>'+(m.multi?'The customer can choose more than one answer':'The customer can choose one answer')+'</small>'+(m.options||[]).map(function(t,i){var on=pk.indexOf(i)>-1;return '<div class="ch2-o'+(on?' on':'')+'"><span>'+(on?'<svg class="ch2-tk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>':'')+esc(t)+'</span><b>'+(on?'Chosen'+(m.picked_at?' · '+esc(dtFmt(m.picked_at)):''):'')+'</b></div>'}).join('')+'<small>'+(m.picks?'The customer answered: <b>'+m.picks.map(function(i){return esc((m.options||[])[i]||'')}).join(', ')+'</b>':'No answer yet. This updates by itself every few seconds.')+'</small></div>'}
   return h+'</div><footer><small>'+esc(dtFmt(m.created_at))+'</small><button class="ad-link u-danger" type="button" data-act="oc-del" data-id="'+o.id+'" data-m="'+m.id+'">Delete</button></footer></div>';
 }
 function chatSec(o){
@@ -3453,7 +3453,7 @@ function upIsSold(s){return !!upSoldOf(s.id)&&!s.keep}
 var UP_PAGES=[['home','Home and Portfolio'],['graphics','Graphics page'],['video','Video page'],['code','Code page']];
 var UP_POS=[['tl','Top left'],['tc','Top middle'],['tr','Top right'],['ml','Middle left'],['mc','Centre'],['mr','Middle right'],['bl','Bottom left'],['bc','Bottom middle'],['br','Bottom right']];
 var UP_SW=[[25,'25% (one quarter)'],[33,'33% (one third)'],[50,'50% (half)'],[66,'66% (two thirds)'],[75,'75% (three quarters)'],[100,'100% (full width)']];
-var UP_DOT=[['','No category','#9a9aa5'],['green','New / Live (green)','#1fb58f'],['yellow','Popular / Featured (yellow)','#f5b800'],['orange','Premium / Hot (orange)','#ff8a1f'],['red','Sale / Limited (red)','#ef4444'],['blue','Client work (blue)','#3b82f6'],['purple','Creative / Concept (purple)','#8b5cf6'],['grey','Archive / Classic (grey)','#8a8f98']];
+var UP_DOT=[['','–','#9a9aa5'],['green','●','#1fb58f'],['red','●','#ef4444'],['grey','●','#8a8f98'],['yellow','●','#f5b800']];
 function upDef(){return {v:1,cfg:{cardStyle:'classic',rowH:190,gap:16,hoverMode:'pop',hoverScale:1.25,hoverShow:{title:true,text:true,tags:true,buttons:true},previewFit:'contain',previewRatio:'16/10',previewLayout:'side',labelPulse:true,wm:{on:false,img:'',pos:'br',size:18,op:60}},slots:[]}}
 function upNorm(d){var D=upDef(),o=d&&d.slots?JSON.parse(JSON.stringify(d)):D;o.cfg=Object.assign(D.cfg,o.cfg||{});o.cfg.hoverShow=Object.assign(D.cfg.hoverShow,o.cfg.hoverShow||{});o.cfg.wm=Object.assign(D.cfg.wm,o.cfg.wm||{});return o}
 function upPub(){return upNorm(LV.d&&LV.d.uploads)}
@@ -3463,7 +3463,8 @@ function upGet(){if(!UP.draft){var l=upLs();UP.draft=upNorm(l&&l.slots?l:LV.d&&L
 function upId(){var s='u',c='abcdefghijklmnopqrstuvwxyz0123456789';for(var i=0;i<5;i++)s+=c.charAt(Math.floor(Math.random()*c.length));return s}
 function upSw(s){return +s.sw||Math.min(100,Math.max(25,(+s.w||1)*25))}
 function upDotPick(s){
-  return '<select class="up-catsel" data-up="labelDot" aria-label="Label category">'+UP_DOT.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===(s.labelDot||'')?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
+  var cur=s.labelDot||'';
+  return '<span class="up-dotrow" role="radiogroup" aria-label="Dot colour">'+UP_DOT.map(function(o){return '<button type="button" class="up-dotb'+(o[0]===cur?' on':'')+'" data-act="up-dot" data-id="'+s.id+'" data-v="'+o[0]+'" role="radio" aria-checked="'+(o[0]===cur)+'" title="'+(o[0]||'No dot')+'" style="--dc:'+o[2]+'"><i>'+(o[0]?'':'–')+'</i></button>'}).join('')+'</span>'}
 function upNew(o){return Object.assign({id:upId(),page:UP.pg==='all'?'home':UP.pg,on:true,title:'New project',text:'',more:'',tags:'',label:'',labelDot:'',year:'',img:'',bg:'',sw:33,h:2,hoverMode:'',hoverScale:'',buyOn:false,buyText:'Buy',price:0,viewOn:true,viewText:'View',deliver:''},o||{})}
 function upSel(id,opts,val){return '<select data-up="'+id+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select>'}
 function upFindIn(d,id){for(var i=0;i<d.slots.length;i++)if(d.slots[i].id===id)return i;return -1}
@@ -4082,3 +4083,10 @@ document.addEventListener('error',function(e){var i=e.target;if(i&&i.tagName==='
 /* scrolling room: none when the page is short; when it is long the last item may reach the middle of the screen */
 function fitScroll(){var m=document.querySelector('.ad-main');if(!m)return;m.classList.remove('pad-end');var de=document.documentElement;if(de.scrollHeight>de.clientHeight+4)m.classList.add('pad-end')}
 (function(){var t;var go=function(){clearTimeout(t);t=setTimeout(fitScroll,120)};window.addEventListener('resize',go);new MutationObserver(go).observe(document.getElementById('app')||document.body,{childList:true,subtree:true})})();
+
+/* remember the size of the project text boxes, so they open at the size last used */
+(function(){var K='sk_ta_h',st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){}
+function apply(){[].forEach.call(document.querySelectorAll('textarea[data-up=text],textarea[data-up=more]'),function(t){var h=st[t.dataset.up];if(h&&!t.dataset.hset){t.dataset.hset='1';t.style.height=h+'px'}})}
+function save(e){var t=e.target;if(!t||!t.matches||!t.matches('textarea[data-up=text],textarea[data-up=more]'))return;var h=Math.round(t.offsetHeight);if(h>40&&h!==st[t.dataset.up]){st[t.dataset.up]=h;try{localStorage.setItem(K,JSON.stringify(st))}catch(x){}}}
+document.addEventListener('mouseup',save,true);document.addEventListener('touchend',save,true);
+var q;new MutationObserver(function(){clearTimeout(q);q=setTimeout(apply,30)}).observe(document.body||document.documentElement,{childList:true,subtree:true});apply()})();
