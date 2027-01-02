@@ -1440,3 +1440,7 @@ body.nav-off .sb-i em.cn{position:absolute;top:2px;right:4px;width:auto;height:a
 .dd-btn>span{display:inline-flex;align-items:center}
 .dd-dot{width:8px!important;height:8px!important;margin-right:.6rem!important;vertical-align:1px}
 .up-g3 .dd-btn,.dd-pop button:has(.dd-dot){font-weight:500}
+.ad-card .up-lbl.up-lbl2{flex-wrap:wrap;overflow:visible;gap:.5rem;padding:.3rem;border:0;background:none}
+.up-lbl2 .dd-btn{min-width:0;flex:0 0 auto;padding:.45rem .6rem .45rem .8rem}
+.up-lbl2 input[type=text]{flex:1 1 9rem;min-width:9rem;background:var(--soft2,#f3f3f5)!important;border-radius:12px!important;padding:.55rem .8rem}
+.up-lbl2 .up-pt{flex:none}
